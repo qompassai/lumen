@@ -9,8 +9,12 @@ VRM license defaults must be set deliberately, Mixamo naming provisional.
 ## Testing
 
 - Unit suite: 372 tests (after raw-bytes-bridge + Godot-loop fixes).
-- Live interop gate: 5 passed, 3 failed (the 3 failures are the curative-fix
-  list in current.md). Never call interop proven until live gate passes.
+- Live interop gate: Aseprite half run live (inbox 20261013T030835Z):
+  3 passed / 0 failed - current.md live-interop item 1 (Aseprite
+  truncated-file behavior) CLOSED with live evidence. Bevy half not
+  runnable (fixture /home/phaedrus/bevy_mcp absent); current.md items 2-3
+  UNVERIFIED, not passing and not failing. Never call interop proven
+  until the full live gate passes.
 - Treat external tools' actual behavior as the contract, not assumptions.
 
 ## Push
