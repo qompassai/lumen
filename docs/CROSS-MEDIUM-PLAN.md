@@ -455,7 +455,12 @@ Lumen never bakes simulation.
 
 ### Family L — the bar, operationalized
 
-Nothing here invents a threshold. The measuring tool is the
+**Thresholds exist for the flagship set (D-1264).** Their canonical
+home is `~/.local/share/ntranch/assets/animation-laplace-parity-20261027/PARITY.md` (sha256 `a37645bd…e532e7`):
+the bar characterized, per-leg verdicts, and quality criteria with the
+instrument behind each number. This family starts from that document;
+it invents no threshold, and it adds thresholds for the other six bar
+families only from measurement. The measuring tool going forward is the
 motion-study instrument (fathom plan §6), run on the bar library
 and on estate output alike. **Every module in this family is
 blocked until that instrument is validated**; until then only the
@@ -464,8 +469,9 @@ period and a camera class and nothing else. The bar artists'
 production techniques are not public and no module may claim
 technique parity (renderer brief Appendix B item 1).
 
-**L1 — Criteria extraction.** From the instrument's motion
-records of the bar library, per family: a list of measurable criteria in three
+**L1 — Criteria extraction.** Start from PARITY.md §3 for the
+flagship set; extend per family from the instrument's motion
+records of the bar library: a list of measurable criteria in three
 groups — **motion quality** (cycle regularity, velocity and
 acceleration continuity, foot and contact stability), **contact
 believability** (penetration depth and duration, contact
