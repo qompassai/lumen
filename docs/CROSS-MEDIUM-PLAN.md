@@ -1,7 +1,9 @@
 # Lumen cross-medium plan — with fathom and the fleet (D-1252)
 
 **Status: DRAFT for gate review. Nothing here is built, merged,
-released or published.** Written 2026-11-10. Every gate number
+released or published by this plan.** Written 2026-11-10; amended
+2026-11-11 under D-1295 (D-1271, D-1276, D-1283 to D-1288), planning
+only. Every gate number
 is a proposal until ratified at the module's first gate. A plan
 may propose gates; it never declares a keeper. This file is
 Markdown: not-LSP-validated.
@@ -274,6 +276,70 @@ generation from the terminal instead.
   proposer. Nothing it emits is an artifact of record until it
   passes the freeze step (G1).
 
+### 2.7 PERFORMANCE CHANNELS — one frozen record, every medium (D-1283 to D-1288)
+
+*In one line:* a performance is stored once, as a small set of
+curves over time ("channels"); every medium — 3D, sprite, and the
+graphic-symbolic register — draws those same curves in its own
+way, and each channel is measured on the finished file.
+
+**Lane note (D-1257).** The directive asks for these addenda to be
+folded into this plan. This document is in the spec register, so
+it carries the *mechanism*: channel schema, staging, signatures as
+data, gates, the rendering targets. Everything specific to adult
+content — channel 4's content, the progressive mode's reference
+case, the per-character signature tables, the device catalogue,
+the per-title scenes — is planned in the NTRanch-lane document
+under the same ids, and is only pointed to here. If the Owner
+wants that content in this file instead, that is a one-line
+ruling and a move, not a rewrite.
+
+**The seven channels** (D-1285 one to six; D-1287 adds the
+seventh). Each gets the treatment `PARITY.md` already gives the
+eyes: a bar-library curve, an authoring control, a deterministic
+freeze form, and a measurement gate on the final artifact.
+
+| # | Channel | Curves | Control today | Freeze form |
+|---|---|---|---|---|
+| 1 | Eyes (**lead**, D-1284) | visible-iris fraction, per-eye aperture, gaze / roll angle | lids by morph; **gaze by eye joints** on the union skeleton | joint rotation tracks + morph weight tracks |
+| 2 | Mouth | aperture, shape, lip and tongue state | morph targets | morph weight tracks |
+| 3 | Blush | intensity, coverage | texture-side; estate datum: on-surface cap about 0.14 (D-1164, as stated in D-1285 — not re-read here) | scalar track into a material parameter |
+| 4 | Chest | secondary-motion amplitude and phase lag; event tracks | spring parameters (NTRanch-lane R5); events **no control yet** | parameter set + event list |
+| 5 | Full body | tremor amplitude and frequency band; pelvic and postural response | **no tremor control yet**; posture by joints | joint tracks + a tremor descriptor |
+| 6 | Staging | named thresholds, each a beat with a channel bundle; the peak as a simultaneous multi-channel event; decay curves | beat vocabulary (grammar atlas) | beat list with per-channel targets |
+| 7 | Voice | pitch, breath pattern, coherence, vocalization class | authored cue data; synthesis downstream under the per-character voice locks | cue table (sound-server format) |
+
+Rules that follow:
+
+- **Freeze stays medium-neutral.** No channel is authored for one
+  medium first. A renderer is a function of the frozen record.
+- **A reaction is data:** `reaction = base channels × character
+  profile × stimulus class`. A profile ("signature") is a
+  parameter set in the freeze format, never prose.
+- **Indistinguishable is a defect.** Two characters whose
+  signatures cannot be told apart by measurement, or two registers
+  whose renderings cannot, fail a gate (C6, M8).
+- **Every number is the bar's or is labelled estate-authored.**
+  Where the bar library has no source for a parameter, the record
+  says so; the distinction is never blurred.
+- **Measurement first.** Whether eye fidelity — or any channel —
+  is what separates bar from sub-bar is a claim to confirm or
+  refute (U4); package priorities follow that result.
+
+### 2.8 ENGINE INTERCHANGE — both directions (D-1271)
+
+Engines are export target profiles (D-1263) **and** import
+sources of equal standing. Lumen and torogao import, work with
+and export files of Unity, Unreal, Ren'Py, RPG Maker and Godot,
+with glTF canonical in between; fathom reads the engine formats,
+lumen converts, torogao builds. Independence is not refusal:
+round-trips with the real engines stay supported and tested where
+the estate uses them; the estate's own stack is never blocked on
+one. The terminal stack of §2.6 likewise aims **past** ComfyUI,
+not at it: any capability gap is a build item (M7), never an
+accepted limit, and node-graph workflows become deterministic
+code pipelines in Rust under the TUI.
+
 ## 3. Modules
 
 One agent session each. Fields: **Purpose · In · Out (evidence) ·
@@ -425,6 +491,34 @@ unmappable with the reason. Needs: F1.
 **M6 — Composite emitter.** Layered output with a manifest;
 gates: layers recompose to the reference frame bit-exactly.
 
+**M8 — The graphic-symbolic register (D-1288).** Purpose: a
+third rendering target beside 3D and sprite — the doujin
+register — consuming the same frozen channel record. 3D draws
+channels physically; sprites in pixel grammar; this register
+draws them as a conventional sign system: every mark is an
+*effect with parameters driven by channel data and fired by
+channel thresholds — never decoration*. Device classes at spec
+level: drawn blush (hatch density and spread from channel 3),
+sweat marks (count and size from exertion), breath marks
+(channel 7), pupil devices and highlight states (channel 1 and
+the face state), peak-band bursts (frequency from peak
+intensity; from cycle count in progressive mode), emphasis and
+tremor lines (channel 5), drawn tears, and effect glyphs
+(shipped text in English, D-472). The catalogue, its
+calibration against the bar and the per-character device
+priorities are NTRanch-lane (DJ1 to DJ3). Out: a deterministic
+emitter from channel record to device layers over a line-art
+base. Gates: twin runs byte-identical; **register separation** —
+the same scene in this register and in 3D must differ
+measurably in device usage (device-layer coverage and event
+counts are non-zero here and absent there, per device class);
+if the pass is the 3D pass with a filter, the register has
+failed; **channel-driven** — zeroing a channel removes its
+devices and nothing else; no device fires without a threshold
+crossing in the record. Needs: C1, C3, G1; a line-art base
+(emitter M4's lineage). Law unchanged: bar material is
+measurement and grammar only.
+
 **M7 — Terminal generation stack (D-1268).** In the
 animation-conversion priority. (a) Duty census: every job the
 broker — and the folded atelier — sent to ComfyUI, as a table.
@@ -574,9 +668,351 @@ for any model-written step (M2, A3 transcripts, L-instrument
 reads), per the MATE ladder: verified every time before anyone
 relies on it; one factual failure demotes.
 
-**Module count: 43 named ids planned here** (S 2 · X 8 · F 7 ·
-M 7 · A 6 · L 5 · H 3 · G 5); nine more (R1–R7, A4, A8) are
-planned in the NTRanch-lane document. S2 and X6 each stand for
+### Family U — the union skeleton, adopted and used (D-1282, D-1283, D-1284)
+
+**State of record (not re-derived here).** The union skeleton is
+built and landed: **54 articulation joints + 13 landmark nodes**
+(67 nodes); `*_End` markers are nodes only, never in the skin;
+`LeftEye` / `RightEye` are skin joints. Lumen `main` `15d3440`
+(factory: 396-vertex eyeballs at weight 1.000 on the eye joints,
+skull pinned off them; five 12-segment fingers per hand; all 54
+joints carry weight; suite 281/0 per its commit message) and
+torogao `main` `aaeb666` (`UNION_SKIN_JOINTS` 54,
+`UNION_LANDMARK_NODES` 13), landed per D-1293. The lane's
+`UNION-TABLE.md` is the count's source of record; it was **not
+found on this machine**, so the numbers above are from the two
+commit messages and the factory test file — if the table differs,
+the table governs. The 65-versus-54 escalation (D-1278) is
+**closed: resolved by union**. No bridge between the two older
+joint sets will be built; X2's "54-joint skeleton" now means the
+union table.
+
+**U1 — Adoption.** Purpose: the union skeleton is the estate
+standard in every contract. In: the union table; the two landed
+commits. Out: X2 (character contract) and F1 (rig parity audit)
+restated against the union table; the factory export census and
+the torogao load proof cited as evidence by hash. Gates: one
+factory character loads in the renderer's cast loader with zero
+unmapped joints and zero skin weight on any landmark; the six
+cast GLBs are censused against the same table and every
+difference is listed. Staged prerequisite: the export census and
+load proof as *artifacts* (this plan has read commit messages,
+not the artifacts). Needs: nothing. Stop: any count that
+disagrees with the union table.
+
+**U2 — Gaze as skeletal articulation (the lead item).** Purpose:
+eye roll and gaze become rotation tracks on the eye joints;
+blink and lid shape stay morph-driven. Stages that change:
+*authoring* (gaze is a joint channel with a roll angle, not a
+texture offset or mask); *freeze-to-rig* (the freeze step writes
+eye joint rotation tracks, and the lid follows the roll through
+the coupling table — aperture 0.85 → 0.52 over roll 0 → 1 in
+`PARITY.md` — as a **derived** morph track, so the coupling is
+one table, not two hand-keyed curves); *evaluator* (eye joints
+are evaluated with the rest of the pose by the motion-clip
+evaluator; the renderer adds nothing). What the beat evaluator
+measures differently: roll timing is read from joint angle
+(exact, in the record) **and** from the rendered frame (U3) —
+the two must agree, which the texture route could never offer.
+Gates, on one factory character and one cast character: both
+eyes ganged within the `PARITY.md` bound (0.05); rise 10–90 %,
+hold and return inside the L1 tolerances (±0.3 s on onset and
+recovery) against the bar envelope (1.9 s / 6.4 s / 2.0 s);
+recovery lands on the afterglow aperture, not baseline; twin
+evaluations byte-identical. Needs: U1.
+
+**U3 — Eye channels measured on the final artifact.** Purpose:
+iris fraction, per-eye aperture and roll timing measured on the
+rendered video, gated against the L1 tolerances with the same
+curves the bar was measured with. In: finding F-1 of `PARITY.md`
+(an estate eye assembly reached 0.103 visible-iris fraction
+against the 0.20–0.35 band; plate proportions, not effort, were
+the limit; the characterized fix was lid re-anchor plus iris
+disc ×1.45, reaching 0.149 on paper). Out: a per-frame eye
+record for our output. Gates: at hold, visible-iris fraction
+inside 0.20–0.35 and sclera field 0.63–0.73; aperture nodes
+within ±0.05; the frame-measured roll onset within one frame of
+the joint-angle onset. **Instrument gap, named:** the
+motion-study instrument (fathom S1–S14) has no eye-state stage —
+its stages are census, cuts, loop period, flow, layers, timing
+chart, spring fit, audio timing. A *region-channel stage*
+(tracked face region → iris fraction, aperture; the same stage
+serves mouth aperture and blush chroma) is a build item to
+propose to the fathom plan as S15; until it exists the eye
+numbers come from the parity workspace's existing tooling and
+manual grid reads, and are labelled so. Needs: U2; renderer M2
+for a textured face.
+
+**U4 — Is eye fidelity the differentiator? (verification of the
+Owner's hypothesis; widened to all channels by D-1285).**
+Purpose: measure the channels across the bar library and across
+sub-bar material and report which channels' fidelity separates
+them. This is a claim to confirm **or refute**. Design: per clip,
+per channel, envelope error against that family's own reference
+envelope; then rank channels by separation between the bar set
+and a stated sub-bar set (the library's quarantine folder is one
+candidate comparison set; using it for measurement only is
+consistent with its status, but that choice is the gate's to
+ratify). Out: a table, channels by separation, with clip counts
+and the cases where a channel could not be measured. Gates: every
+cell is a number with its clip count or the word *unmeasured*;
+the result is reported whichever way it falls. The run itself is
+NTRanch-lane analysis material and lives in the sibling document
+(module HV1). Needs: fathom S13 and the region-channel stage.
+**Consequence:** U2/U3 lead *now* on the Owner's stated goal; if
+U4 refutes it, the order of C2's rows follows the measurement.
+
+**U5 — Finger chains in authoring and in contact.** Purpose: use
+the fully weighted finger joints. *Authoring:* hand poses become
+a small named library (rest fan, grip, splay, point, per-finger
+curl) stored as joint tracks; retargeting between factory and
+cast hands is by joint name over the union table. *Contact:* the
+two-body contact annotations (NTRanch-lane R2) gain
+finger-level geometry — the evaluator samples, per distal
+phalanx, the distance from the fingertip landmark and from the
+pad midpoint to the partner's collision proxy, per frame.
+Gates: contact persistence — a contact declared held stays
+within a stated distance band on every frame of its interval,
+with **zero** frames of penetration beyond the proxy tolerance
+and zero frames of visible gap; per-finger curl reaches its
+authored angle within tolerance; a hand pose applied to two
+different characters lands every fingertip within a stated
+distance of its target. Tolerances are proposals for the gate.
+Needs: U1; renderer M2 scene system for two bodies.
+
+**U6 — Other union-only articulation.** Purpose: whatever else
+the union table's Stage 1 weight evidence surfaces gets the same
+treatment — which stage uses it, what is measured, what gate
+proves it. Entry: **blocked on reading the union table**; this
+plan will not guess the list. Known from the commit record only:
+toe and head-top ends are landmarks, not articulation.
+
+**U7 — Factory eye and hand geometry: recommendation of record
+(answers the union-fixes inquiry).** The fix landed before this
+answer (D-1290, D-1293), so this is a review against the landed
+approach, not a gate on it. **I concur with the
+measured-evidence approach; nothing below contradicts it.**
+
+- *Eyeball construction.* A separate sphere per eye, rigid on
+  the eye joint, in a socket — as landed (396 vertices, weight
+  1.000, radius 17.2 mm asserted in the factory test, socket
+  funnel at ball + 0.7 mm). The alternative, a morph- or
+  mask-driven painted eye on the head surface, cannot roll
+  rigidly and was the cause of the 0.7985 maximum weight; it is
+  rightly dropped.
+- *Painted look.* The landed route is a ball-local paint chart
+  at flat-face proportions. This is the right first form, with
+  one named risk: **finding F-1 repeats on a sphere.** A flat
+  painted iris wrapped on a ball foreshortens as it rolls, and
+  the flat-face proportion is the one that measured 0.103. So
+  the iris disc's size on the chart must be set from the *rolled*
+  measurement (U3's band), not from the neutral face — expect the
+  ×1.45 lineage to apply. Residual gate: neutral-pose face render
+  matches the pre-fix painted face within a stated image
+  tolerance (the look survived), **and** U3's hold-band gate
+  passes (the look works where it matters).
+- *Pivot.* Joint at the sphere centre — as landed. Gate: under a
+  pure joint rotation every eyeball vertex keeps its distance to
+  the joint (rigid), the silhouette of the ball in the socket
+  does not change, and no head vertex moves (the landed tests
+  assert the weights; a posed-frame version of the same check
+  belongs in U1's export census).
+- *Lids.* Not part of the geometry fix and still the open half:
+  lids stay morph-driven and must follow the roll (U2's derived
+  coupling). A socket funnel with a rigid ball and a lid that
+  does not track it will show sclera gaps at high roll — check
+  this at the hold frame, both eyes.
+- *Fingers.* D-643's adopted construction is the route, and the
+  landed hands read as that method (palm loft, pre-formed
+  webbing, 12-segment fingers, one weight scheme taken from a
+  cast character). Weight scheme per phalanx: each phalanx owns
+  its mid-segment outright (weight 1.000), with a two-joint
+  blend only across the ring of vertices at each knuckle; the
+  landed test asserts each distal joint owns at least one vertex
+  outright, which is weaker — tighten it to *a stated fraction of
+  the segment*. Composition with the parametric build: finger
+  length and thickness must be functions of the same body
+  parameters as the palm, so a parameter sweep cannot open the
+  bridge loops — gate: sweep the hand-affecting parameters to
+  both extremes, assert the mesh stays closed and no weight
+  falls on a landmark.
+- *Sequencing.* Geometry belonged with the adoption, as done:
+  U2, U3 and U5 are meaningless on a mitten hand and a painted
+  eye. Downstream dependants: U2/U3 on the eyeballs; U5 and the
+  two-body contact test on the fingers; C2 rows 1 and 5.
+- *Not verified by this lane:* nothing was built or run; the
+  claims about the landed fix are from its commit message and its
+  test file's assertions.
+
+### Family C — performance channels (D-1285, D-1286, D-1287)
+
+**C1 — Channel record schema.** Purpose: the seven channels of
+§2.7 as one versioned, content-addressed record with canonical
+serialization, beside the action contract (X4). Fields per
+channel: curve samples on the fixed clock, units, source label
+(*bar-measured* with the motion-record hash, or
+*estate-authored*), and the control it drives. Gates: freeze
+hash stable twice; a channel with no source label does not
+construct; a record round-trips byte-identically. Needs: G1.
+
+**C2 — The parity treatment, per channel.** One row per channel,
+each a session: (a) the bar curve — what the library's clips
+actually do, from motion records; (b) the authoring control;
+(c) the freeze form; (d) the final-artifact measurement and its
+gate. State today: channel 1 has (a) and tolerances
+(`PARITY.md`); channels 2 to 7 have **no bar curve** — (a) is
+blocked on the instrument and its region-channel stage; channel
+6's beat vocabulary exists in the grammar atlas. Gates: a
+channel is *planned* only when all four parts are written; a
+channel with no measurement gate is listed unverified in §5.
+
+**C3 — Threshold staging.** Purpose: the build as beats.
+Thresholds are named beats carrying a channel bundle — which
+channels move, how fast, in what order; the peak is one beat in
+which all channels hit their peak targets inside a stated
+window; decay is a curve per channel to an *afterglow* value,
+not to baseline (the bar's recovery to aperture ≈ 0.80 is the
+precedent). The estate's sheet vocabulary (BUILD → BUILD II →
+PEAK → AFTERGLOW) is the starting ladder. Gates: every
+threshold names its bundle; simultaneity at the peak measured
+as the spread of per-channel peak times (tolerance a proposal);
+order of channel onsets measured against the authored order.
+Needs: C1.
+
+**C4 — Progressive mode (D-1286).** An authoring option per
+scene; the default stays C3's single build. Named parameters,
+all in the frozen record: per-cycle threshold drift, per-channel
+baseline ratchet (the afterglow of peak N is the floor of build
+N+1), peak growth factor, recovery fraction between peaks, and
+the held channel values of the terminal regime (held, not
+spiked). Each parameter is **bar-measured where the library has
+multi-peak scenes, otherwise labelled estate-authored** —
+whether the library has any is not known to this plan (the
+flagship envelope reads sparse → train → collapse → climax
+cluster → decay, one scene); finding out is part of U4's run.
+Gates: with the mode off, C3's output is unchanged bit for bit;
+with it on, successive baselines are non-decreasing and
+successive peak amplitudes non-decreasing, by measurement on the
+rendered artifact; the terminal regime holds its values within
+tolerance for its whole interval. First consumer and reference
+case: NTRanch-lane module PG1. Needs: C3.
+
+**C5 — Signatures as data (D-1287).** Purpose: `reaction = base
+× profile × stimulus class` as a function over C1 records. A
+signature is a set of named modifiers per channel — gain, onset
+shift, envelope shape, gating by named events, step responses to
+named cues, suppression with release — in the freeze format. A
+stimulus class is an enumerated input with its own modifier row.
+Derivation rule for a cell with no worked example: the
+character's modifiers apply first, then the stimulus class's,
+and any cell so derived is marked *derived* until reviewed.
+Composition with C4: a signature may set the progressive
+parameters (ratchet, or waves instead of a ratchet) and nothing
+else of C4. Gates: every modifier row cites its canon source;
+the function is pure — same three inputs, same record hash.
+Tables: NTRanch-lane modules K1 to K3. Needs: C1, C3.
+
+**C6 — Signature separation gate.** The same stimulus applied to
+two characters must give measurably different channel curves.
+Measure: per channel, a distance between the two frozen curves
+and between the two *rendered* curves; a pair below the floor on
+every channel is a defect in the signature data, fixed there.
+Gates: the full pair matrix for the characters sharing a
+stimulus class; the floor is a proposal for the gate; a planted
+pair of identical signatures must fail (positive control).
+Needs: C5; U3-class measurement for the rendered half.
+
+**C7 — Voice as channel 7.** Purpose: voice curves are authored
+channel data in the same record and leave lumen as a cue table
+for the sound server (X-family seam; plans TR-2, NE-1). The
+standing audio rules are unchanged: per-character voice locks
+govern any synthesis; nothing here plays audio; cues never cross
+projects detached from their record (D-1265). Gates: cue-to-frame
+error at most one frame at 60 Hz, measured from files; a cue
+without a voice lock does not construct. Waiting on: the voice
+route ruling.
+
+**C8 — Controls that do not exist yet.** A census, then one
+build item each: tremor (a descriptor — amplitude, band — that
+the evaluator turns into deterministic joint offsets from a
+seeded, fixed-step generator; never wall-clock noise); event
+tracks on channel 4 (NTRanch-lane CH1); blush as a material
+scalar reaching the renderer; pelvic and postural response as
+named joint groups. Gates: each control has an authoring input,
+a freeze form and a twin-run byte-identical evaluation before
+any channel that needs it is called planned. Staged
+prerequisite for C2 rows 4 and 5.
+
+### Family V — one new video per title (D-1273, D-1274; order D-1276)
+
+**The package.** One proof-length video per title, from that
+title's own art, in the estate's style, at the `PARITY.md` bar,
+by the deterministic lumen + torogao route. Diffusion
+image-to-video is reference-class only and carries none of it.
+Order as ruled: **Strobe, then MoonDeep, then Hands-On.** All
+three titles are NTRanch-lane: art sources, the proposed scene
+and the per-title gaps are in the sibling document (VS1 to VS3).
+The lane plans; it does not build these and does not rule on art.
+
+**V0 — Shared stages the three need (build items, in order).**
+(1) the renderer's M2 scene system — textured cast, more than
+one body, camera, background; (2) the channel record and
+staging (C1, C3) so the scene is authored once; (3) U2 for the
+eyes; (4) a 60 fps video export gate — every frame distinct,
+frame step 16.7 ms, twin exports byte-identical (the estate's
+shipped loops run at 10–14.3 fps; `PARITY.md` ranks that gap);
+(5) the verdict-pack assembler (plan TG-4); (6) the region
+channel measurement (U3) so the pack has numbers.
+
+**V1 — Strobe (first).** Staged prerequisite stated plainly: the
+ten keepers exist as built, cured and textured 3D characters,
+but **none has been through the renderer's cast intake** — the
+M2 gate plan takes one of them first for exactly that reason.
+So V1 starts after that intake passes. Needs: V0 (1)–(4).
+
+**V2 — MoonDeep (second).** Staged prerequisite: its art is 2D
+plates registered as candidates, not rigs. Two honest routes,
+costs differ: (a) the 2D-rig route — plates → layered puppet →
+lumen's 2D evaluator → frames; cheaper, but it is **not** the
+route the bar was measured on and its two-body depth is
+unproven; (b) the sprite-to-3D factory route — plates as
+identity reference → factory character on the union skeleton →
+renderer; dearer, and "identity held" then needs its own gate
+(F-family). Recommendation: (b) for the bar claim, with (a) as
+the fallback only if identity cannot be held. Needs: F-family
+identity gate; V0.
+
+**V3 — Hands-On (third).** Staged prerequisite: its identity is
+a terminal interface and a cast-of-record document whose every
+verdict reads *pending — Owner play*; this plan found **no
+finished character art of record** for it. Until there is, V3
+is a prerequisite, not a scene. Needs: an art source of record.
+
+**Gate, all three.** A verdict pack against `PARITY.md`:
+expected-versus-seen per criterion, an honest FAIL exemplar
+beside each item, the measured channel table, the replay hash.
+The Owner's eye is the verdict; the plan never declares it.
+
+### Family I — engine intake (D-1271)
+
+**I1 — Import direction, per engine.** Purpose: the mirror of
+the export profiles. Per engine: what fathom reads today (Unity
+bundles and serialized files, Ren'Py archives, RPG Maker
+archives and data, Unreal pak / uasset, Godot pck inspection),
+what lumen must convert it to (glTF canonical: mesh, skeleton
+mapped to the union table, clips, materials), and what round
+trip is tested. Gates: per engine, one estate-authored fixture
+exported to the profile and imported back with an equal census
+(joints, clips, frame counts) — a real-engine round trip where
+the estate has that engine installed, otherwise marked
+unproven. Lane: an import of third-party material stays
+analysis-only under the standing clean-room law; this module's
+fixtures are estate-authored. Needs: plans FA-7, LU-6.
+
+**Module count: 64 named ids planned here** (S 2 · X 8 · F 7 ·
+M 8 · A 6 · L 5 · H 3 · G 5 · U 7 · C 8 · V 4 · I 1); nine more
+(R1–R7, A4, A8) moved earlier and thirteen new ones (CH, PG, K,
+DJ, HV, VS) are planned in the NTRanch-lane document. S2 and X6 each stand for
 several sessions.
 
 ---
@@ -603,6 +1039,16 @@ the D-1243 lane.
 **Waiting on nothing but a session:** M7 step (a), the duty
 census — text work. Steps (b) and (c) wait on a disk
 confirmation and on the D-1243 lane not being disturbed.
+
+**Added by D-1295 (planning only — nothing here is a build
+commission):** *unblocked as text or measurement design:* U1
+(restating X2 and F1 against the union table), U7's two residual
+gates, C1's schema, C5's modifier vocabulary. *Waiting on the
+instrument and a region-channel stage:* U3, U4, C2 (a), C6's
+rendered half, M8's calibration. *Waiting on the renderer's M2:*
+U2 on a textured face, U5's contact half, all of family V.
+*Waiting on a ruling:* C7 (voice route), V3 (an art source of
+record), and whether §2.7's lane split stands.
 
 **First three, and why:**
 
@@ -642,5 +1088,17 @@ confirmation and on the D-1243 lane not being disturbed.
 - **Stages with no gate shape** (§2.4): cel has none at all; the
   sprite, GIF, composite and audio rows have shapes on paper and
   no emitter to run them on. All are reported unverified.
+- **Lane split of D-1283 to D-1288 (§2.7).** The directive says
+  fold them into this plan; D-1257 says adult-specific planning
+  lives in the NTRanch-lane document with only a pointer here.
+  This amendment follows D-1257. Is that the wanted reading?
+- **The union table** was not found on this machine; counts here
+  are from commit messages. Where is it?
+- **Sub-bar comparison set for U4.** Which material is the
+  "sub-bar" the bar is separated from?
+- **Face-state bands.** The per-state record the eye work is
+  gated against was not located; the per-state table in the
+  sibling document is drafted from the two states the addendum
+  describes and is otherwise staged.
 - **Ardor** (§2.5): every claim is from tool names. Should a
   probe session on a scratch project come before X7?
