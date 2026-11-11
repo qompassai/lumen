@@ -14,13 +14,29 @@ publishes lumen.
 audio, video or image and convert accurately between every medium
 the studio works in — 2D rig, sprites and pixel art, 3D skeletal,
 cel, GIF, composite — up to a fully animatable, fully controllable
-3D character on a complete rig, at keeper quality. Animation bar:
-Laplace3D or better (D-196). Universal stress test: a believable
-two-body scene. "Average" is reported as *not reached*.
+3D character on a complete rig, at keeper quality.
 
-**Sibling document.** The renderer's M2 gate plan —
-`torogao` repo, `docs/render3d/m2/M2-GATE-PLAN.md`. This plan
-cross-references it and does not repeat it.
+**The quality target is singular (D-1258): the estate's animation
+bar library**, primo `~/.local/share/pax/animation-bar-20261110/`
+(index `BAR-LIBRARY.md`, per-file specs and SHA-256 in
+`manifest.json`): 16 clips in seven artist-family directories, all
+60 fps, 720p to 4K. The whole library is the bar for style,
+aesthetic and effects; its flagship two-body set (D-196) is the
+standard for the universal stress test, a believable two-body
+scene. The library's `unattributed/` folder is quarantine and is
+not bar. The library is analysis material only: it is measured,
+never used as training input, never shipped, and its characters
+are never recreated — estate-original characters perform.
+"Average" is reported as *not reached*.
+
+**Sibling documents.** The renderer's M2 gate plan — `torogao`
+repo, `docs/render3d/m2/M2-GATE-PLAN.md`. The NTRanch-lane style
+and effects plan — `torogao` repo,
+`docs/render3d/NTRANCH-STYLE-EFFECTS-PLAN.md` (D-1257: anything
+specific to adult content is planned there; this document carries
+pointers only). The fathom capability plan — `fathom` repo,
+`docs/CAPABILITY-PLAN.md`, whose §6 specifies the motion-study
+instrument this plan's quality gates measure with.
 
 ---
 
@@ -77,7 +93,7 @@ scene record. [C] has the PMX import and GLB→ingest records that
 
 | Reference | Its numbers | Lumen today |
 |---|---|---|
-| Torogao cast programme | six GLBs; 54 joints, 59 nodes; 39 weighted target sets; per-girl replay hashes; twin renders 360/360 (renderer M1 evidence, see sibling plan §1) | the factory has **never produced a GLB that passed those gates**. No factory output has been loaded by `render3d-cast` |
+| Torogao cast programme | six GLBs; 54 joints, 59 nodes; 39 weighted target sets; per-character replay hashes; twin renders 360/360 (renderer M1 evidence, see sibling plan §1) | the factory has **never produced a GLB that passed those gates**. No factory output has been loaded by `render3d-cast` |
 | Strobe fleet | painted atlases 4 × 2048², 36 Body targets (37 keys in Blender), blink occlusion 1.0000 (D-1206 pack) | factory textures are procedural palette paint; no atlas pipeline of that class |
 | Animation-grammar atlas | per-clip motion / camera / face-state measurements; E1–E8 battery | lumen has no hook to it |
 | Renderer rung 1 / rung 2 | deterministic skinning, GPU-vs-CPU ≤ 1e-4 m, replay hashes | lumen's own determinism gate is byte-identical GLB — compatible in spirit, never joined in practice |
@@ -101,7 +117,7 @@ config does not carry it — so it could not be probed.
 | ardor | 46 tools (project state, canon, safety surfaces, playtests) | yes for canon and safety gates on content |
 | periscope, rustgraph, slipway, lupin, phaedrus, neemu, zotero, agentmemory, nvidia-cuda-docs | tool lists only | supporting roles; none is on the main chain |
 | broadside | in the config; no tools visible this session | not established |
-| **atelier, rose, seahawk, lovense** | **named, not found** in the client config (repos `atelier` and `rose` exist on disk; lumen's state root is under `atelier/`) | cannot be claimed |
+| **atelier, rose, seahawk, and the device-sync server** | **named, not found** in the client config (repos `atelier` and `rose` exist on disk; lumen's state root is under `atelier/`) | cannot be claimed |
 
 ### 1.6 Headline gaps
 
@@ -114,7 +130,8 @@ config does not carry it — so it could not be probed.
 4. **No action or reaction data model.** Motion exists as 2D
    parameter curves; 3D clips come from a show generator outside
    lumen. [C]
-5. **The Laplace bar is not a gate anywhere** — it is a sentence.
+5. **The bar is not a gate anywhere** — it is a sentence, and the
+   instrument that would measure it is not built (fathom plan §6).
 6. **The surfaces disagree**: the TUI and the oracle are on [M],
    the PMX route on [C], and [D] is ahead of both in version.
 7. **Orchestration and several named servers are not there to
@@ -165,13 +182,69 @@ describe *contracts and gates* only; title content, scripts,
 reference material and evidence live in NTRanch-lane trees and
 never enter this repo. Every record a module emits carries
 `origin_lane` + `content_label` + `evidence` from birth;
-unclassified defaults to the restrictive label. Standing content
-law the ntranch modules inherit, by reference: adult characters
-only; the D-798 kink fold; the Crescendo ladders; the hypnosis
-honesty register (**disclosed technique, never claimed effect**);
-the seizure-risk holds (OE-1b / D-785); the **Audio Silence
-Rule**. Clean-room law: techniques and measured specs transfer;
-assets, curves and code never do.
+unclassified defaults to the restrictive label. The content law
+those modules inherit is stated in the NTRanch-lane document and
+is not repeated here. Two laws bind every lane: the **Audio
+Silence Rule**, and clean-room law — techniques and measured specs
+transfer; assets, curves, code, characters, likenesses and voice
+performances never do.
+
+### 2.4 COMBINED GENERATION — who proposes, what freezes
+
+*In one line:* a neural model may sketch; only frozen, hashed rig
+and curve data is ever the record, and only the deterministic
+renderer makes the final picture.
+
+A **freeze point** is the step where a proposal becomes a data
+file with a SHA-256, produced twice and compared (module G1). After
+it, nothing neural touches the artifact. Per medium in scope:
+
+| Medium | Neural stages (proposals only) | Deterministic stages (of record) | Freeze point → artifact | Gate shape | State |
+|---|---|---|---|---|---|
+| 2D rig (puppet) | pose and in-between candidates; texture drafts | rig model, parameter curves, fade law, evaluation (`lumen-rig-core`) | curve fit → motion file; texture accept → atlas | conformance suite + same-route oracle; bar comparison by the instrument's timing chart | evaluator gated; **bar comparison unverified** |
+| Sprite / pixel | palette and frame drafts (`lumen_txt2img` / `img2img`) | palette, sheet layout, tag timing, emitter (M3) | palette + sheet accept → PNG sheet + tag table | twin-run byte-identical PNGs; frame timing exact against the clip | emitter not built — **unverified** |
+| 3D skeletal | motion proposals from text or reference measurements (M2); texture and material drafts | skeleton, skin weights, morph targets, keyframes, channel tracks, timing of record | retarget + curve fit → clip + channels (X4); texture accept → atlas (F4) | renderer cast gates (X1); replay hash twice; bar instruments (family L) | cast gates exist renderer-side; **bar comparison unverified** |
+| Cel | line and fill drafts | 3D pose of record, toon ramp, outline rule, render | shading parameters accept → parameter file | twin-run identical frames; expected-vs-seen against the bar family cited | **no gate shape yet — unverified** |
+| GIF | none | frame selection, palette quantization, timing table | quantization → GIF bytes | twin-run identical bytes; timing exact | emitter not built — **unverified** |
+| Composite | background and effects-plate drafts | layer manifest, blend order, final composite | layer accept → manifest with per-layer hashes | layers recompose to the reference frame bit-exactly (M6) | not built — **unverified** |
+| Audio | line reads, vocal and effects drafts (engine per A2) | cue table, timing against frames, loudness targets | take accept → audio file + metrics record | file metrics; event-to-frame error (A6); silent QC only | engine route unruled — **unverified** |
+| Effects (particles, fluids, secondary motion) | parameter proposals fitted from bar measurements | renderer simulation (its M4, M5) from authored parameters | parameter accept → parameter file | the instrument's spring-fit and layer stages run on reference and on output | instrument not built — **unverified** |
+
+Video is reference only in every row: it enters as measurements
+(a motion record), never as frames or audio.
+
+**Every quality claim carries its verification (D-221).** A claim
+that an output "meets the bar" has this shape and no other: the
+bar family named by directory; the measured quantities from the
+motion-study instrument on the reference clip and on the output;
+expected-vs-seen crops at viewing size with an honest FAIL
+exemplar; the two-body scene as the stress case; the verdict left
+to the Owner's eye. A row above marked **unverified** has no such
+shape today and is not planned-and-assumed.
+
+### 2.5 ARDOR — the fourth system
+
+Fathom extracts, lumen builds and evaluates puppets, torogao is
+the build and runtime engine, **ardor is the authoring state**:
+the project graph, canon and safety gates. Claims below cite
+ardor's tool names from this session's tool list; **none was
+exercised here — behaviour is unprobed**.
+
+| Direction | What crosses | Ardor tools named |
+|---|---|---|
+| Pipeline → ardor | frozen characters and their identity records | `upsert_character`, `get_character` |
+| | frozen assets with hashes and lane labels | `register_asset`, `record_asset_handoff`, `list_assets` |
+| | reaction tables | `set_reaction_profile`, `preview_reaction` |
+| | defects found by gates | `record_defect`, `list_defects` |
+| Ardor → pipeline | canon decisions on proposed content | `check_canon`, `list_canon` |
+| | safety-surface state and audits | `get_safety`, `audit_safety`, `set_safety_surface` |
+| | the authored scene graph: which actions, in what order, under which flags | `list_nodes`, `get_node`, `validate_story` |
+| | deterministic playtests under a seed, as regression input | `generate_playtest`, `run_playtest`, `verify_replay` |
+| | release hand-off records | `prepare_handoff`, `publish_preflight` |
+
+The seam: ardor never renders and never evaluates motion; the
+pipeline never writes canon. Modules X7 and X8 make the two
+directions testable.
 
 ---
 
@@ -248,6 +321,20 @@ the session's job is to define the named checks);
 *sound* — torori (SFX lane holds; voice lane does not);
 *Unreal route, device sync, rose* — **not configured**: the
 session's output is a request to connect them, not a claim.
+
+**X7 — Hand-off `pipeline → ardor`.** Purpose: a frozen asset
+(character, clip, audio file) is registered in an ardor project
+with its hash and lane label. Gates: one asset of each kind
+registered and read back with identical hash; an asset with no
+label refused. Needs: X5. Lane: per asset. Stop: ardor's record
+has no field for the hash or the label — report, do not work
+around.
+
+**X8 — Hand-off `ardor → pipeline`.** Purpose: an ardor playtest
+under a seed names the action sequence the renderer replays.
+Gates: the same seed gives the same sequence twice
+(`verify_replay`); the sequence resolves to X4 actions with
+recorded hashes. Needs: X4, X7.
 
 ### Family F — the factory, to a complete controllable character
 
@@ -337,10 +424,8 @@ intelligibility). Gates: transcript match rate proposed ≥ 0.98 on
 a fixed line set; twin generation behaviour recorded (identical
 or not — measured, not assumed). Needs: A1, A2.
 
-**A4 — Reaction vocalizations.** A graded, non-lexical set per
-character tied to reaction levels (R-family). Gates: each file
-labelled with level and duration; levels separable by a measured
-feature. Lane: ntranch.
+**A4 — moved (D-1257).** Planned in the NTRanch-lane document
+under the same id.
 
 **A5 — SFX synthesis.** Through torori's DSP lane (probe: lane
 `available`). Gates: file + metrics; no playback path.
@@ -356,83 +441,41 @@ until the device server is connected. Needs: X4.
 track validates; mouth-open channel correlates with the audio
 envelope above a stated bound (proposal: r ≥ 0.8).
 
-**A8 — Hypnosis-audio honesty gate.** Any session audio carries a
-disclosure record of the techniques used and makes no effect
-claim; seizure-risk holds apply. Gates: a session without a
-disclosure record is refused. Lane: ntranch.
+**A8 — moved (D-1257).** Planned in the NTRanch-lane document
+under the same id.
 
-### Family R — actions, reactions and effects for Torogao (ntranch)
+### Family R — actions, reactions and effects (moved, D-1257)
 
-All modules here are **ntranch** lane, adult characters only, and
-specify *data and gates*, not content. Content specs follow the
-estate canon in their own trees.
+R1–R7 are planned in the NTRanch-lane document under the same ids.
+What stays here is the seam they obey: lumen supplies **authored,
+frozen data** (characters X2, actions X4, tables, proxy shapes,
+material and simulation parameters); the renderer **evaluates**
+(contact and IK, soft body, cloth, hair, fluids, particles).
+Lumen never bakes simulation.
 
-**The seam, stated once.** Lumen supplies **authored, frozen
-data**: characters (X2), actions (X4), reaction tables, proxy
-shapes and material parameters. The renderer **evaluates**:
-contact and IK (its M3), soft body, cloth and hair (M4), fluids
-and particles (M5). Lumen never bakes simulation — simulation
-state is evaluated state and enters through the renderer's
-packets. If a module here needs a solver, it is on the wrong side
-of the seam.
+### Family L — the bar, operationalized
 
-**R1 — Action library schema.** Entries: id, participants, clip
-references, contact annotations, intensity level on the Crescendo
-ladder, prerequisites. Gates: schema fail-closed; every entry's
-clips replay to recorded hashes.
+Nothing here invents a threshold. The measuring tool is the
+motion-study instrument (fathom plan §6), run on the bar library
+and on estate output alike. **Every module in this family is
+blocked until that instrument is validated**; until then only the
+interim sketch exists (fathom plan §5.1), which measures loop
+period and a camera class and nothing else. The bar artists'
+production techniques are not public and no module may claim
+technique parity (renderer brief Appendix B item 1).
 
-**R2 — Two-body contact annotations.** For an action, which
-proxy pairs are expected in contact, when, and with what
-tolerance. Out: annotation tracks. Gates: annotations agree with
-the renderer's measured contact intervals once its M3 exists;
-until then: internal consistency only, said plainly. The existing
-`actlab-probe` contact-pair probe on [M] is the starting
-instrument. Needs: X4.
-
-**R3 — Collision proxy authoring.** Per-character capsule and
-sphere sets **measured from the GLB**, not guessed (the brief's
-own wording). Gates: proxy surface within a stated distance of
-the skinned mesh at rest (proposal: ≤ 5 mm, the brief's
-penetration class). Needs: X2.
-
-**R4 — Reaction system data.** A table from stimulus (contact
-pair, intensity, duration) to whole-body response channels (F6),
-face targets (F2) and vocalization level (A4). Gates: every
-response channel exists in the contract; deterministic lookup;
-no reaction is face-only.
-
-**R5 — Secondary-motion parameters.** Per-character soft-body,
-cloth and hair parameter sets as data for the renderer's M4.
-Gates: parameters inside the renderer's accepted ranges; no
-constant that a fathom commission is chartered to measure is
-guessed — such fields stay empty and named.
-
-**R6 — Fluid and particle effect descriptors.** Emitter
-placement, timing and material descriptors for the renderer's
-M5. Same gate shape as R5.
-
-**R7 — One end-to-end beat.** One action, two characters, one
-reaction, through X4 → renderer, prepared as a verdict pack.
-Needs: R1–R4, renderer M2–M3.
-
-### Family L — the Laplace bar, operationalized
-
-Nothing here invents a threshold. The estate's Laplace3D
-reference is measured under the renderer brief's F3 commission;
-its internal production techniques are not public and no module
-may claim technique parity (brief Appendix B item 1).
-
-**L1 — Criteria extraction.** From F3's measurements and the
-grammar-atlas method: a list of measurable criteria in three
+**L1 — Criteria extraction.** From the instrument's motion
+records of the bar library, per family: a list of measurable criteria in three
 groups — **motion quality** (cycle regularity, velocity and
 acceleration continuity, foot and contact stability), **contact
 believability** (penetration depth and duration, contact
 persistence, relative sliding), **reaction legibility** (latency
 from stimulus to response, amplitude separation between levels,
 whole-body participation). Out: each criterion with its
-instrument and the reference's measured range. Gates: every
-criterion has an instrument that runs on a frame sequence; none
-has a number not traceable to a measurement. Needs: F3.
+instrument stage and the measured range per bar family. Gates:
+every criterion maps to an instrument stage that runs on a frame
+sequence; none has a number not traceable to a motion record.
+Needs: fathom S13.
 
 **L2 — Instruments.** Implement the measurements over rendered
 frames and evaluated pose data. Gates: self-test on synthetic
@@ -450,7 +493,7 @@ exemplar beside it, measurements listed. Prepared for the Owner's
 eye. The agent's read is an input; the verdict is not the
 agent's.
 
-**L5 — Standing gate.** L2 + L4 run on every R7-class beat;
+**L5 — Standing gate.** L2 + L4 run on every two-body beat;
 "below the reference range" is reported as *not reached*.
 
 ### Family H — the two hats
@@ -481,9 +524,10 @@ for any model-written step (M2, A3 transcripts, L-instrument
 reads), per the MATE ladder: verified every time before anyone
 relies on it; one factual failure demotes.
 
-**Module count: 49 named ids** (S 2 · X 6 · F 7 · M 6 · A 8 ·
-R 7 · L 5 · H 3 · G 5). S2 and X6 each stand for several
-sessions, so the session count is higher.
+**Module count: 42 named ids planned here** (S 2 · X 8 · F 7 ·
+M 6 · A 6 · L 5 · H 3 · G 5); nine more (R1–R7, A4, A8) are
+planned in the NTRanch-lane document. S2 and X6 each stand for
+several sessions.
 
 ---
 
@@ -495,11 +539,11 @@ GLBs), M3, A1, A5, G1, G2, G4, H2 (the evidence half).
 **Waiting on the renderer's M2 build:** X1 for a *textured*
 character (an untextured one can be attempted with
 today's cast loader, which also needs a clip and skeleton def), F4,
-F7, R7. **Waiting on the renderer's M3–M5:** the measured halves
-of R2, R5, R6.
+F7. **Waiting on the instrument (fathom S-family):** all of
+family L, and every "bar comparison" in §2.4.
 
 **Waiting on the fathom programme:** X3 (fathom C1, C4), M1,
-L1 (the F3 measurement).
+L1 (fathom S13).
 
 **Waiting on a ruling:** A2 (engine route), H1 and H3 (which
 surface, which token), M4's tool registration if it counts as new
@@ -532,12 +576,16 @@ the D-1243 lane.
   unconfigured, with zero voice identities. Which is the route of
   record? (A2 waits on this.)
 - **Named servers not connected**: atelier, rose, seahawk,
-  lovense. Are they to be connected, or are their seats to be
+  and the device-sync server. Are they to be connected, or are their seats to be
   planned without probes?
 - **eigenstyle's seat.** It is a writing-style profile; the
   commission lists it under voice. Is its seat script register
   only?
-- **Lane.** This plan sits in a qompassai repo and contains
-  ntranch-labelled module *contracts*. If that is too close to
-  the lane wall, the R family and A4/A8 should move to an
-  NTRanch-lane document and be referenced from here.
+- **Lane — resolved by D-1257.** The actions / reactions / effects
+  family and two audio modules have moved to the NTRanch-lane
+  document; this plan keeps pointers and the seam.
+- **Stages with no gate shape** (§2.4): cel has none at all; the
+  sprite, GIF, composite and audio rows have shapes on paper and
+  no emitter to run them on. All are reported unverified.
+- **Ardor** (§2.5): every claim is from tool names. Should a
+  probe session on a scratch project come before X7?
