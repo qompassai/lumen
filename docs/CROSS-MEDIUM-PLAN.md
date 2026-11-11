@@ -283,16 +283,14 @@ curves over time ("channels"); every medium — 3D, sprite, and the
 graphic-symbolic register — draws those same curves in its own
 way, and each channel is measured on the finished file.
 
-**Lane note (D-1257).** The directive asks for these addenda to be
-folded into this plan. This document is in the spec register, so
-it carries the *mechanism*: channel schema, staging, signatures as
-data, gates, the rendering targets. Everything specific to adult
-content — channel 4's content, the progressive mode's reference
-case, the per-character signature tables, the device catalogue,
-the per-title scenes — is planned in the NTRanch-lane document
-under the same ids, and is only pointed to here. If the Owner
-wants that content in this file instead, that is a one-line
-ruling and a move, not a rewrite.
+**Lane note (D-1257; confirmed by Owner ruling 2026-11-11).** This
+document is in the spec register, so it carries the *mechanism*:
+channel schema, staging, signatures as data, gates, the rendering
+targets. Everything specific to adult content — channel 4's
+content, the progressive mode's reference case, the per-character
+signature tables, the device catalogue, the per-title scenes — is
+planned in the NTRanch-lane document under the same ids, and is
+only pointed to here.
 
 **The seven channels** (D-1285 one to six; D-1287 adds the
 seventh). Each gets the treatment `PARITY.md` already gives the
@@ -952,6 +950,8 @@ image-to-video is reference-class only and carries none of it.
 Order as ruled: **Strobe, then MoonDeep, then Hands-On.** All
 three titles are NTRanch-lane: art sources, the proposed scene
 and the per-title gaps are in the sibling document (VS1 to VS3).
+A fourth entry there, VS4, plans the Prima scenes ordered
+2026-11-10; it uses the same route, stages (V0) and gate.
 The lane plans; it does not build these and does not rule on art.
 
 **V0 — Shared stages the three need (build items, in order).**
@@ -1047,8 +1047,8 @@ gates, C1's schema, C5's modifier vocabulary. *Waiting on the
 instrument and a region-channel stage:* U3, U4, C2 (a), C6's
 rendered half, M8's calibration. *Waiting on the renderer's M2:*
 U2 on a textured face, U5's contact half, all of family V.
-*Waiting on a ruling:* C7 (voice route), V3 (an art source of
-record), and whether §2.7's lane split stands.
+*Waiting on a ruling:* C7 (voice route) and V3 (an art source
+of record).
 
 **First three, and why:**
 
@@ -1088,10 +1088,6 @@ record), and whether §2.7's lane split stands.
 - **Stages with no gate shape** (§2.4): cel has none at all; the
   sprite, GIF, composite and audio rows have shapes on paper and
   no emitter to run them on. All are reported unverified.
-- **Lane split of D-1283 to D-1288 (§2.7).** The directive says
-  fold them into this plan; D-1257 says adult-specific planning
-  lives in the NTRanch-lane document with only a pointer here.
-  This amendment follows D-1257. Is that the wanted reading?
 - **The union table** was not found on this machine; counts here
   are from commit messages. Where is it?
 - **Sub-bar comparison set for U4.** Which material is the
