@@ -63,7 +63,7 @@ scene record. [C] has the PMX import and GLB→ingest records that
 | Stage | What exists | Surface | Gap |
 |---|---|---|---|
 | Intake — image / sprite | sprite ops, Aseprite, palette, pack, upscale, inspect (`src/*.rs`); `sprite_info`, `validate_atlas` | [C], [D] | three live interop failures still listed in `.ai/memory/current.md` |
-| Intake — text | generation broker (`lumen_txt2img`, `lumen_img2img`), anchored by canon records; ComfyUI backend, engine **stopped**, models admitted: `iris`, `wai` | [D] | text→image only; no text→motion, no text→rig |
+| Intake — text | generation broker (`lumen_txt2img`, `lumen_img2img`), anchored by canon records; ComfyUI backend (**being exited, D-1268 — a migration source, see §2.6**), engine **stopped**, models admitted: `iris`, `wai` | [D] | text→image only; no text→motion, no text→rig |
 | Intake — video | none in lumen | — | lives in fathom (`ingest_youtube_video`, media capture) and the grammar-atlas tooling; no contract between them and lumen |
 | Intake — audio | none (only a motion-format `audio reference` field, not emitted) | [C] | whole modality absent |
 | Identity lock | `canon_resolve` / `canon_gate` / `canon_generate` / `canon_convert`; register bands; provenance receipts | [C], [D] | 2D identity only; no check that a 3D build still *is* the character beyond the G-L2 metric |
@@ -117,7 +117,7 @@ config does not carry it — so it could not be probed.
 | ardor | 46 tools (project state, canon, safety surfaces, playtests) | yes for canon and safety gates on content |
 | periscope, rustgraph, slipway, lupin, phaedrus, neemu, zotero, agentmemory, nvidia-cuda-docs | tool lists only | supporting roles; none is on the main chain |
 | broadside | in the config; no tools visible this session | not established |
-| **atelier, rose, seahawk, and the device-sync server** | **named, not found** in the client config (repos `atelier` and `rose` exist on disk; lumen's state root is under `atelier/`) | cannot be claimed |
+| **atelier, rose, seahawk, and the device-sync server** | **named, not found** in the client config (repos `atelier` and `rose` exist on disk; lumen's state root is under `atelier/`). *Since ruled (D-1268, D-1269): atelier is folded into lumen; seahawk exists (D-171) but is not deployed on this machine.* | cannot be claimed |
 
 ### 1.6 Headline gaps
 
@@ -247,6 +247,32 @@ pipeline never writes canon. Modules X7 and X8 make the two
 directions testable.
 
 ---
+
+### 2.6 GENERATION BACKEND — the ComfyUI exit (D-1268)
+
+*In one line:* lumen is the estate's only owner of generated
+proposals, and it stops driving a node-graph backend; it runs
+generation from the terminal instead.
+
+- **Ownership.** Atelier is folded into lumen. There is no second
+  owner of image proposals, and none of video or animation
+  proposals.
+- **ComfyUI duties are migration sources, not foundations.** No
+  module in this plan may be designed on top of the ComfyUI
+  backend. Whatever it did is censused as a duty and given a
+  terminal route, or listed as unmigrated.
+- **Target.** A terminal-based image / video / animation creation
+  stack, on par with or better than ComfyUI. "On par or better" is
+  a per-duty expected-versus-seen judgement for the Owner; this
+  plan proposes the gate and never declares the result.
+- **Starting evidence, not a separate programme:** the diffusers
+  pipelines, the sd.cpp spike, and the Wan lane — evidence
+  directories on the bench machine, named in module M7. Their
+  results have not been evaluated by this plan: REVIEW.
+- **What does not change.** §2.4 stands: neural stages propose,
+  deterministic stages freeze. A terminal route is still a
+  proposer. Nothing it emits is an artifact of record until it
+  passes the freeze step (G1).
 
 ## 3. Modules
 
@@ -399,6 +425,24 @@ unmappable with the reason. Needs: F1.
 **M6 — Composite emitter.** Layered output with a manifest;
 gates: layers recompose to the reference frame bit-exactly.
 
+**M7 — Terminal generation stack (D-1268).** In the
+animation-conversion priority. (a) Duty census: every job the
+broker — and the folded atelier — sent to ComfyUI, as a table.
+(b) One terminal route per duty, each a bounded child process
+with a deadline, a done-marker and a reaped process group.
+(c) Retire the ComfyUI path duty by duty; the broker's tool
+shapes (`lumen_txt2img`, `lumen_img2img`) do not change.
+Starting evidence on the bench machine: `gen-takeover-20261103/`
+and `wai-diffusers/` (diffusers), `sd-cpp-spike-20261110/`,
+`wan5b-rerun-20261110/`, all under the estate's `pax` data home.
+Gates: every censused duty has a route or is listed unmigrated;
+same request, seed and model hash give the same output hash
+twice, or the route is labelled non-reproducible; every output is
+labelled a proposal and reaches a pack only through G1; a
+generated video is reference-only; no model download without a
+disk confirmation. Needs: G1 for anything that ships. Licence:
+each route's model licences recorded per §2.2 before first use.
+
 ### Family A — audio development and synthesis
 
 **The Audio Silence Rule binds every module here: generation and
@@ -530,8 +574,8 @@ for any model-written step (M2, A3 transcripts, L-instrument
 reads), per the MATE ladder: verified every time before anyone
 relies on it; one factual failure demotes.
 
-**Module count: 42 named ids planned here** (S 2 · X 8 · F 7 ·
-M 6 · A 6 · L 5 · H 3 · G 5); nine more (R1–R7, A4, A8) are
+**Module count: 43 named ids planned here** (S 2 · X 8 · F 7 ·
+M 7 · A 6 · L 5 · H 3 · G 5); nine more (R1–R7, A4, A8) are
 planned in the NTRanch-lane document. S2 and X6 each stand for
 several sessions.
 
@@ -555,6 +599,10 @@ L1 (fathom S13).
 surface, which token), M4's tool registration if it counts as new
 surface, X6's unconfigured seats, and anything S1 finds against
 the D-1243 lane.
+
+**Waiting on nothing but a session:** M7 step (a), the duty
+census — text work. Steps (b) and (c) wait on a disk
+confirmation and on the D-1243 lane not being disturbed.
 
 **First three, and why:**
 
@@ -581,9 +629,10 @@ the D-1243 lane.
   the fleet voice server's only TTS lane is `qwen_tts`,
   unconfigured, with zero voice identities. Which is the route of
   record? (A2 waits on this.)
-- **Named servers not connected**: atelier, rose, seahawk,
-  and the device-sync server. Are they to be connected, or are their seats to be
-  planned without probes?
+- **Named servers not connected**: rose and the device-sync
+  server remain open. *Answered (D-1268, D-1269):* atelier is
+  folded into lumen — no seat; seahawk exists (D-171) and is not
+  deployed on this machine.
 - **eigenstyle's seat.** It is a writing-style profile; the
   commission lists it under voice. Is its seat script register
   only?
