@@ -1463,11 +1463,12 @@ dependencies = [
 
 [[package]]
 name = "lumen-fbx-trial"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "fbx-rs",
  "lumen-ingest",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

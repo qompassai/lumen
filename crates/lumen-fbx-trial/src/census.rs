@@ -1,4 +1,4 @@
-//! FBX census over the fbx-rs scene: the trial's per-file
+//! FBX census over the fbx-rs scene: the adapter's per-file
 //! accounting of what the parser actually exposes, class by
 //! class. Pure reporting; conversion lives in `glb.rs`.
 
@@ -24,7 +24,12 @@ pub fn sniff_header(bytes: &[u8]) -> (String, Option<u32>) {
     }
 }
 
-pub fn census(scene: &fbx_rs::Scene, bytes_len: usize, kind: &str, header_version: Option<u32>) -> Value {
+pub fn census(
+    scene: &fbx_rs::Scene,
+    bytes_len: usize,
+    kind: &str,
+    header_version: Option<u32>,
+) -> Value {
     let settings = scene.settings();
     let mut meshes = Vec::new();
     for mesh in scene.meshes() {
