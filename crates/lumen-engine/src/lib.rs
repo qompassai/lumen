@@ -27,6 +27,14 @@
 //!   `torogao-motion-clip`).
 //! - M5: the post-physics pass slot exists in the lifecycle as an
 //!   explicit no-op hook; no physics content is carried.
+//! - M6 (`blend`): the `lumen-blend-graph/1` blend-composition
+//!   format — layers with masks, per-layer state graphs,
+//!   pose-source graphs, and the rule/weight/index parameter
+//!   vocabulary, frozen under the same canonical-form law and
+//!   evaluated by deterministic replay (specification of
+//!   record: the Fyrox adaptation review's C1 spec; the model
+//!   is Fyrox's documented ABSM, adapted clean-room — no
+//!   Fyrox code is carried).
 //!
 //! Equivalence with the torogao implementation is proven by the
 //! cross-check harness (`tests/clip_golden.rs`, env-gated, plus
@@ -34,6 +42,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blend;
 pub mod canonical;
 pub mod clip;
 pub mod eval;

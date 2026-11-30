@@ -147,7 +147,7 @@ fn q_slerp(a: Quat, b: Quat, t: f32) -> Quat {
     ]
 }
 
-fn mat_identity() -> Mat4 {
+pub(crate) fn mat_identity() -> Mat4 {
     let mut m = [0.0f32; 16];
     m[0] = 1.0;
     m[5] = 1.0;
@@ -156,7 +156,7 @@ fn mat_identity() -> Mat4 {
     m
 }
 
-fn mat_mul(a: Mat4, b: Mat4) -> Mat4 {
+pub(crate) fn mat_mul(a: Mat4, b: Mat4) -> Mat4 {
     let mut out = [0.0f32; 16];
     for row in 0..4 {
         for col in 0..4 {
@@ -170,7 +170,7 @@ fn mat_mul(a: Mat4, b: Mat4) -> Mat4 {
     out
 }
 
-fn mat_from_trs(t: Vec3, q: Quat, s: Vec3) -> Mat4 {
+pub(crate) fn mat_from_trs(t: Vec3, q: Quat, s: Vec3) -> Mat4 {
     let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
     let (xx, yy, zz) = (x * x, y * y, z * z);
     let (xy, xz, yz) = (x * y, x * z, y * z);
@@ -202,7 +202,7 @@ fn mat_column(m: Mat4, col: usize) -> Vec3 {
 /// Decomposes an affine matrix into translation, rotation
 /// (unit quaternion), and scale (column lengths; a mirrored
 /// axis reports a negative x scale, by the usual convention).
-fn mat_decompose(m: Mat4) -> (Vec3, Quat, Vec3) {
+pub(crate) fn mat_decompose(m: Mat4) -> (Vec3, Quat, Vec3) {
     let t = mat_translation(m);
     let c0 = mat_column(m, 0);
     let c1 = mat_column(m, 1);
