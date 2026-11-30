@@ -42,7 +42,7 @@ fn modern_meta() -> Value {
 /// modern session: `server/discover`, then each request in order
 /// with `_meta` stamped in. Returns the JSON-RPC replies in order.
 fn stdio_session(env: &[(&str, &std::ffi::OsStr)], requests: &[(&str, Value)]) -> Vec<Value> {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lumen-mcp-server"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lumen"));
     command
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())
@@ -288,7 +288,7 @@ fn fold_configured_status_and_models_keep_lumen_shape() {
         serde_json::from_str(&reply_text(&replies[0])).expect("status returns JSON");
     assert_eq!(status["profile"], "qompass");
     assert_eq!(status["content_class"], "sfw");
-    assert_eq!(status["server"]["name"], "atelier");
+    assert_eq!(status["server"]["name"], "lumen");
     assert_eq!(status["admitted_models"], json!(["iris", "wai"]));
     assert_eq!(status["backend"], "comfyui");
 

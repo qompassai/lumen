@@ -368,7 +368,7 @@ pub fn build_graph(
         ("sampler_name", json!(params.sampler_name)),
         ("scheduler", json!(params.scheduler)),
         ("denoise", json!(params.denoise)),
-        ("filename_prefix", json!(format!("atelier-{job_id}"))),
+        ("filename_prefix", json!(format!("lumen-{job_id}"))),
     ];
     match (template.kind, uploaded_image) {
         (TemplateKind::Img2Img, Some(name)) => values.push(("image", json!(name))),
@@ -552,12 +552,12 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
         json!({
             "profile": self.config.profile.as_str(),
             "content_class": self.config.profile.content_class(),
-            "server": {"name": "atelier", "version": env!("CARGO_PKG_VERSION")},
+            "server": {"name": "lumen", "version": env!("CARGO_PKG_VERSION")},
             "config": {"status": "valid", "state_root": self.config.state_root},
             "backend": self.backend.kind(),
             "engine": {
                 "state": engine_state,
-                "lifecycle_owner": if owned { "atelier" } else { "none" },
+                "lifecycle_owner": if owned { "lumen" } else { "none" },
                 "degraded_reason": degraded,
                 "address": self.config.engine.base_url(),
             },
@@ -785,7 +785,7 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             )?;
             let upload = self
                 .backend
-                .upload_image(&format!("atelier-{job_id}.png"), source.bytes.clone())
+                .upload_image(&format!("lumen-{job_id}.png"), source.bytes.clone())
                 .await?;
             if !upload.subfolder.is_empty() || upload.kind != "input" {
                 return err(

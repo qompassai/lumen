@@ -110,7 +110,10 @@ pub enum GenerationSetup {
 /// following the startup posture in the module docs. A present but
 /// invalid config is an error, never a silent fallback.
 pub fn setup() -> Result<GenerationSetup, AtelierError> {
-    let env_path = std::env::var(config::CONFIG_ENV).ok();
+    let env_path = std::env::var(config::CONFIG_ENV)
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| std::env::var(config::LEGACY_CONFIG_ENV).ok());
     let named = env_path.as_deref().is_some_and(|value| !value.is_empty());
     let home = std::env::var("HOME").ok();
     let path = config::resolve_path(env_path.as_deref(), home.as_deref())?;

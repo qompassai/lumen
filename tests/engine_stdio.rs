@@ -10,7 +10,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 const META: &str = r#""_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "engine-test", "version": "0"}, "io.modelcontextprotocol/clientCapabilities": {}}"#;
 
 fn lumen_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_lumen-mcp-server")
+    env!("CARGO_BIN_EXE_lumen")
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
