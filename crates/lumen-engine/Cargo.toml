@@ -11,7 +11,11 @@ name = "lumen_engine"
 path = "src/lib.rs"
 
 [dependencies]
-serde_json = "1"
+# float_roundtrip: the parser must be correctly rounded, or a
+# clip frozen by torogao-format (which enables it) fails this
+# core's freeze-hash check by 1 ULP on hard decimals (found by
+# the clip census gate, 2026-11-30).
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 
 [lints.rust]
