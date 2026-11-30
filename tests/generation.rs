@@ -9,8 +9,8 @@
 //!   atelier @ 11f027a) — fixtures in
 //!   `tests/fixtures/generation-baseline-tools.json`, captured by the
 //!   probes in `~/workspace/mcp-atelier-fold-20261027/`.
-//! - Under a fixture atelier config, `atelier_models` /
-//!   `atelier_status` answer with atelier's shapes, the lane profiles
+//! - Under a fixture atelier config, `lumen_models` /
+//!   `lumen_status` answer with atelier's shapes, the lane profiles
 //!   and roster (vera/aria unimplemented) intact.
 //! - Refusals keep atelier's typed error shapes (`model_unknown`,
 //!   `argument_invalid`, the SDK deserialization refusal).
@@ -119,7 +119,7 @@ fn reply_is_error(reply: &Value) -> bool {
 /// roots, two dummy checkpoints (iris, wai) whose SHA-256 the config
 /// pins, engine-visible names as symlinks (admission compares
 /// canonical paths). Returns the config path.
-fn write_atelier_fixture(root: &Path) -> PathBuf {
+fn write_lumen_fixture(root: &Path) -> PathBuf {
     for profile in ["qompass", "ntranch"] {
         for sub in ["src", "staged", "out", "log"] {
             std::fs::create_dir_all(root.join(profile).join(sub)).expect("profile roots");
@@ -237,7 +237,7 @@ fn call(name: &str, arguments: Value) -> (&'static str, Value) {
 fn fold_tools_list_matches_both_baselines() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(project.path(), &config, &[("tools/list", json!({}))]);
     let tools = replies[0]["result"]["tools"]
         .as_array()
@@ -271,16 +271,16 @@ fn fold_tools_list_matches_both_baselines() {
 }
 
 #[test]
-fn fold_configured_status_and_models_keep_atelier_shape() {
+fn fold_configured_status_and_models_keep_lumen_shape() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
         &[
-            call("atelier_status", json!({})),
-            call("atelier_models", json!({})),
+            call("lumen_status", json!({})),
+            call("lumen_models", json!({})),
         ],
     );
     let status: Value =
@@ -329,8 +329,8 @@ fn fold_unconfigured_lane_refuses_but_lumen_serves() {
             ("HOME", home.path().as_os_str()),
         ],
         &[
-            call("atelier_status", json!({})),
-            call("atelier_models", json!({})),
+            call("lumen_status", json!({})),
+            call("lumen_models", json!({})),
             call("style_list", json!({})),
         ],
     );
@@ -353,15 +353,15 @@ fn fold_unconfigured_lane_refuses_but_lumen_serves() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn fold_txt2img_unknown_model_refused_with_atelier_shape() {
+fn fold_txt2img_unknown_model_refused_with_lumen_shape() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
         &[call(
-            "atelier_txt2img",
+            "lumen_txt2img",
             json!({"model": "nope", "prompt": "a cat"}),
         )],
     );
@@ -376,11 +376,11 @@ fn fold_txt2img_unknown_model_refused_with_atelier_shape() {
 fn fold_models_bad_lane_refused() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
-        &[call("atelier_models", json!({"lane": "sound"}))],
+        &[call("lumen_models", json!({"lane": "sound"}))],
     );
     assert!(reply_is_error(&replies[0]));
     let body: Value = serde_json::from_str(&reply_text(&replies[0])).expect("refusal is JSON");
@@ -392,12 +392,12 @@ fn fold_models_bad_lane_refused() {
 fn fold_txt2img_unknown_field_refused() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
         &[call(
-            "atelier_txt2img",
+            "lumen_txt2img",
             json!({"prompt": "a cat", "profile": "ntranch"}),
         )],
     );

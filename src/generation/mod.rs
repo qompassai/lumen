@@ -4,12 +4,14 @@
 //! profile system survives intact inside lumen's generation module").
 //!
 //! Scope of the fold (D-144/D-145): atelier is **images only**. The
-//! four S1 tools — `atelier_status`, `atelier_models`,
-//! `atelier_txt2img`, `atelier_img2img` — are ported with their
-//! names, schemas, and behavior against atelier's measured baseline
+//! four S1 tools — `lumen_status`, `lumen_models`,
+//! `lumen_txt2img`, `lumen_img2img` — are ported with their
+//! schemas and behavior against atelier's measured baseline
+//! (they carried atelier's `atelier_*` names until the rename to
+//! `lumen_*` on 2026-11-29, Owner ruling of 2026-11-29)
 //! (primo `~/atelier` @ `11f027a`, branch `pax/atelier-s1`). Atelier
 //! never shipped video or music tools: `vera`/`aria` exist only as
-//! unimplemented roster names inside `atelier_models` output, and
+//! unimplemented roster names inside `lumen_models` output, and
 //! they are carried as data, unchanged. Audio belongs to torori
 //! (finishing/delivery) and the composition lane (music authoring);
 //! nothing of it is ported here.

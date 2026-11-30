@@ -257,7 +257,7 @@ async fn txt2img_end_to_end_through_fake_comfy() {
         (64, 48)
     );
     assert!(result.output.image.pixel_stddev > 1.0);
-    assert!(seen.saw("GET /view?filename=atelier_00001_.png"));
+    assert!(seen.saw("GET /view?filename=lumen_00001_.png"));
     assert!(seen.saw("GET /history/fake-prompt-1"));
     assert!(result.cleanup.ok, "{:?}", result.cleanup);
     let manifest: serde_json::Value =

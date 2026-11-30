@@ -86,7 +86,7 @@ pub fn style_negative(negative: &str) -> String {
     out.join(", ")
 }
 
-/// `atelier_txt2img` arguments. Unknown fields (e.g. `profile`) are refused.
+/// `lumen_txt2img` arguments. Unknown fields (e.g. `profile`) are refused.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Txt2ImgRequest {
@@ -105,7 +105,7 @@ pub struct Txt2ImgRequest {
     pub scheduler: Option<String>,
 }
 
-/// `atelier_img2img` arguments. Unknown fields are refused.
+/// `lumen_img2img` arguments. Unknown fields are refused.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Img2ImgRequest {
@@ -127,7 +127,7 @@ pub struct Img2ImgRequest {
     pub scheduler: Option<String>,
 }
 
-/// `atelier_models` arguments.
+/// `lumen_models` arguments.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModelsRequest {
@@ -536,7 +536,7 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
         )
     }
 
-    /// `atelier_status`. Never starts the engine.
+    /// `lumen_status`. Never starts the engine.
     pub async fn status(&self) -> Value {
         let (engine_state, owned, degraded, gpu) = {
             let lifecycle = self.lifecycle.lock().await;
@@ -580,7 +580,7 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
         })
     }
 
-    /// `atelier_models`. Lists every registered model (admitted ones under
+    /// `lumen_models`. Lists every registered model (admitted ones under
     /// `models`, the rest under `not_admitted`) with its modality and
     /// availability (checkpoint file present now). Never starts the engine.
     pub fn models(&self, request: &ModelsRequest) -> Result<Value> {

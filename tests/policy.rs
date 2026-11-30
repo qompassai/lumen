@@ -18,10 +18,10 @@ use lumen::policy::{
 use serde_json::{Map, Value, json};
 
 const REGISTERED: &[&str] = &[
-    "atelier_img2img",
-    "atelier_models",
-    "atelier_status",
-    "atelier_txt2img",
+    "lumen_img2img",
+    "lumen_models",
+    "lumen_status",
+    "lumen_txt2img",
     "bevy_discover",
     "canon_convert",
     "canon_gate",
