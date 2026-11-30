@@ -1,0 +1,113 @@
+// Lumen U4 game shell — the Slint face (estate pin 1.19.1).
+// One window: stage view, transport, and live readouts fed
+// from the playback core. All playback state lives in Rust
+// (lumen_shell::Playback); this file is presentation only.
+
+import { Button, Slider } from "std-widgets.slint";
+
+export component ShellWindow inherits Window {
+    title: "Lumen";
+    width: 480px;
+    height: 720px;
+    background: #10131c;
+
+    in property <string> rig-label: "";
+    in property <string> clip-label: "";
+    in property <image> frame-image;
+    in property <length> frame-width: 256px;
+    in property <length> frame-height: 384px;
+    in property <string> frame-text: "";
+    in property <string> hash-text: "";
+    in property <string> cell-text: "";
+    in property <string> face-text: "";
+    in property <int> frame-max: 0;
+    in-out property <bool> playing: true;
+    in-out property <float> frame-pos: 0;
+
+    callback toggle-play();
+    callback step-once();
+    callback restart();
+    callback seek(float);
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+
+        Text {
+            text: "LUMEN";
+            font-size: 20px;
+            font-weight: 700;
+            color: #e8ecf4;
+        }
+        Text {
+            text: root.rig-label;
+            font-size: 12px;
+            color: #9aa7bd;
+        }
+        Text {
+            text: root.clip-label;
+            font-size: 12px;
+            color: #9aa7bd;
+        }
+
+        Rectangle {
+            background: #05070c;
+            border-radius: 6px;
+            HorizontalLayout {
+                alignment: center;
+                padding: 8px;
+                Image {
+                    source: root.frame-image;
+                    width: root.frame-width;
+                    height: root.frame-height;
+                    image-fit: contain;
+                }
+            }
+        }
+
+        GridLayout {
+            spacing: 4px;
+            Row {
+                Text { text: "pose"; font-size: 12px; color: #9aa7bd; }
+                Text { text: root.hash-text; font-size: 12px; color: #e8ecf4; }
+            }
+            Row {
+                Text { text: "cell"; font-size: 12px; color: #9aa7bd; }
+                Text { text: root.cell-text; font-size: 12px; color: #e8ecf4; }
+            }
+            Row {
+                Text { text: "face"; font-size: 12px; color: #9aa7bd; }
+                Text { text: root.face-text; font-size: 12px; color: #e8ecf4; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 0;
+            Button {
+                text: root.playing ? "Pause" : "Play";
+                clicked => { root.toggle-play(); }
+            }
+            Button {
+                text: "Step";
+                clicked => { root.step-once(); }
+            }
+            Button {
+                text: "Restart";
+                clicked => { root.restart(); }
+            }
+            Slider {
+                minimum: 0;
+                maximum: root.frame-max;
+                value <=> root.frame-pos;
+                changed(value) => { root.seek(value); }
+            }
+            Text {
+                text: root.frame-text;
+                font-size: 12px;
+                color: #e8ecf4;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

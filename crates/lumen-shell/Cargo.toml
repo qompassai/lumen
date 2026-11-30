@@ -1,0 +1,37 @@
+[package]
+name = "lumen-shell"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen U4: the Slint game shell hosting the deterministic sprite renderer (lumen-render) over the lumen-engine evaluator. One playback core drives the window and the headless --verify mode; lumen-shell-refcheck is the independent reference driver."
+
+[lib]
+name = "lumen_shell"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-shell"
+path = "src/bin/lumen-shell.rs"
+
+[[bin]]
+name = "lumen-shell-refcheck"
+path = "src/bin/lumen-shell-refcheck.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+lumen-render = { version = "1.0.0", path = "../lumen-render" }
+serde_json = "1"
+sha2 = "0.10"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No workspace-style [lints] forbid here: the lumen-shell
+# binary embeds Slint-generated code whose items carry
+# #[allow(unsafe_code)], which a crate-level forbid overrules
+# (E0453). The library and the refcheck binary forbid unsafe
+# in-source instead; the shell binary's hand-written code
+# contains no unsafe blocks.

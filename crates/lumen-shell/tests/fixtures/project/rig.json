@@ -1,0 +1,74 @@
+{
+ "format": "lumen-rig/1",
+ "name": "seraphine-stage",
+ "nodes": [
+  {
+   "id": "stage",
+   "parent": null,
+   "translation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "companion",
+   "parent": "stage",
+   "translation": [
+    0.0,
+    0.2,
+    0.0
+   ]
+  }
+ ],
+ "parameters": [
+  {
+   "id": "bob",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "bind": {
+    "field": "translation_xy",
+    "node": "companion"
+   }
+  },
+  {
+   "id": "cell",
+   "default": [
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "morphs": [
+  {
+   "id": "Fac_EyeBlink_L",
+   "node": "companion",
+   "face": true
+  },
+  {
+   "id": "Fac_EyeBlink_R",
+   "node": "companion",
+   "face": true
+  },
+  {
+   "id": "Fac_MouthSmile",
+   "node": "companion",
+   "face": true
+  },
+  {
+   "id": "mat.flush",
+   "node": "companion",
+   "face": true
+  }
+ ],
+ "sprites": [
+  {
+   "node": "companion",
+   "atlas": "assets/seraphine_sheet_fullbody.png",
+   "cell_parameter": "cell",
+   "cells": 24
+  }
+ ]
+}

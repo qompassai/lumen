@@ -1,0 +1,19 @@
+[package]
+name = "lumen-render"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen U4: the deterministic CPU sprite renderer — atlas cells rasterized under lumen-engine evaluator poses. The render half of lumen's Slint face (DESIGN section 5); an independent implementation from the design contract, no torogao renderer code carried."
+
+[lib]
+name = "lumen_render"
+path = "src/lib.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
