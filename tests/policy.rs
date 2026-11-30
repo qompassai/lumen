@@ -27,6 +27,7 @@ const REGISTERED: &[&str] = &[
     "canon_gate",
     "canon_generate",
     "canon_resolve",
+    "hf_dataset_upload",
     "sprite_info",
     "style_apply",
     "style_list",
@@ -366,7 +367,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 25"));
+    assert!(out.contains("registered tools: 26"));
 }
 
 #[test]
