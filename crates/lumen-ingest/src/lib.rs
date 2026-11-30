@@ -13,9 +13,11 @@
 //! integer-frame grid with per-channel deviation bounds that
 //! refuse rather than ship a quiet approximation.
 //!
-//! Phase 0 carries no format parser: adapters (SMD, BVH,
-//! ASF/AMC, VMD — plan Phases 1–3) read foreign bytes into a
-//! [`motion::SourceMotion`] and call [`retarget::ingest`].
+//! Phase 0 carried no format parser; Phase 2 adds the
+//! first two native readers — [`bvh`] and [`asfamc`] — which
+//! read foreign bytes into a [`motion::SourceMotion`] and
+//! call [`retarget::ingest`] (SMD and VMD remain later
+//! phases).
 //! Ingestion is not canonisation: the only output is a frozen
 //! motion-clip/2 document plus its ingest record.
 //!
@@ -30,6 +32,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod asfamc;
+pub mod bvh;
 pub mod census;
 pub mod mapping;
 pub mod math;
