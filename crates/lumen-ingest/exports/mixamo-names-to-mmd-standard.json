@@ -1,0 +1,44 @@
+{
+  "bounds": {
+    "morph": 0.01,
+    "rotation_deg": 0.75,
+    "translation_m": 0.002
+  },
+  "drop_joints": [],
+  "drop_morphs": [],
+  "drop_parameters": [],
+  "format": "lumen-ingest-export-mapping/1",
+  "joints": {
+    "mixamorig:Head": "頭",
+    "mixamorig:Hips": "センター",
+    "mixamorig:LeftArm": "左腕",
+    "mixamorig:LeftForeArm": "左ひじ",
+    "mixamorig:LeftLeg": "左ひざ",
+    "mixamorig:LeftUpLeg": "左足",
+    "mixamorig:RightArm": "右腕",
+    "mixamorig:Spine": "上半身"
+  },
+  "model_name": "estate-mmd-standard",
+  "morphs": {
+    "Fac_Eye_Close": {
+      "note": "Direct counterpart: both-eye close.",
+      "profile_morph": "まばたき"
+    },
+    "Fac_Mth_Open": {
+      "note": "Direct counterpart: MMD's canonical open-mouth vowel morph.",
+      "profile_morph": "あ"
+    },
+    "Fac_Mth_Smile": {
+      "note": "SEMANTIC SHIFT, recorded: MMD 笑い is canonically a smiling-eyes morph, not a mouth smile. It is the profile's only smile-expression morph, so the smile beat is carried on it; the geometric realisation differs by model. This is a bounded, named approximation, never a silent one.",
+      "profile_morph": "笑い"
+    }
+  },
+  "name": "mixamo-names->mmd-standard",
+  "notes": "Export mapping for frozen motion-clip/2 documents whose joint channels carry Mixamo names (the estate's bench-converter output). Rotations transfer as rest-relative deltas: canonical rigs carry identity rest rotations, and a VMD key's quaternion is likewise the bone's rotation relative to the target model's rest pose, so the delta is re-expressed through the profile basis (math::q_change_basis with the transposed basis) and written directly. Channels with no entry here and no authored drop are refused by name (LMN-EXP-UNMAPPED) — the export mirror of the ingest core's H5 refusal.",
+  "root": {
+    "joint": "mixamorig:Hips",
+    "note": "The clip's Hips translation channel becomes the VMD root (センター) translation, expressed as an offset from the channel's value at the clip range start (the canonical rest anchor), converted canonical -> profile frame and scaled from metres to profile units (1 / unit_meters).",
+    "profile_joint": "センター"
+  },
+  "target_profile": "mmd-standard"
+}

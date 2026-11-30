@@ -31,11 +31,13 @@
 #![forbid(unsafe_code)]
 
 pub mod census;
+pub mod export;
 pub mod mapping;
 pub mod math;
 pub mod motion;
 pub mod profile;
 pub mod retarget;
+pub mod vmd;
 
 use std::fmt;
 
