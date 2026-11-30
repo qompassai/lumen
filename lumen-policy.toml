@@ -127,6 +127,10 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+[tools.engine_deliver_asset]
+reads = ["low"]
+sink = "trusted"
+
 [tools.engine_pose]
 reads = ["low"]
 sink = "trusted"

@@ -320,6 +320,24 @@ pub struct EngineClipLoadRequest {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineDeliverAssetRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Project-relative path to the sprite/atlas asset to deliver.
+    pub source_path: String,
+    /// Canon handle: canon://<lane>/<character>@<version>.
+    pub handle: String,
+    /// SHA-256 pin of the canon record bytes.
+    pub record_sha256: String,
+    /// Caller lane: qompass or ntranch.
+    pub caller_lane: String,
+    /// Anchor hash the asset declares lineage from; absent = refused.
+    pub anchor_sha256: Option<String>,
+    /// Measured metrics keyed by band metric (proportion + register).
+    pub measurements: serde_json::Value,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct EngineSeekRequest {
     /// Engine session id from engine_session_open.
     pub session_id: u64,
@@ -368,6 +386,72 @@ fn resolve_json_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf,
         ));
     }
     Ok(resolved)
+}
+
+/// Resolves a project-relative asset path against the project
+/// root, fail closed: the target must exist and canonicalize
+/// inside the root. Unlike [`resolve_json_path`] any extension
+/// is accepted — a delivered asset is sprite/atlas bytes, not a
+/// JSON document.
+fn resolve_engine_asset_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf, String> {
+    if user_path.is_empty() {
+        return Err(engine_err("LMN-PATH", "empty path"));
+    }
+    let root = root
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH", format!("project root not accessible: {e}")))?;
+    let candidate = root.join(user_path);
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))?;
+    if !resolved.starts_with(&root) {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} escapes the project root"),
+        ));
+    }
+    Ok(resolved)
+}
+
+/// The delivery ledger's project-relative path (U2):
+/// append-only, one JSON object per delivered asset.
+const DELIVERY_LEDGER_PATH: &str = "engine/deliveries.jsonl";
+
+/// Appends one entry to the delivery ledger under the project
+/// root, stamping it with its sequence number, and returns that
+/// number. The sequence is the count of entries already in the
+/// ledger plus one, so it is monotonic across server restarts.
+/// No wall-clock field is ever written: nothing in the ledger
+/// depends on when a delivery happened (determinism
+/// discipline).
+fn append_delivery_ledger(
+    root: &std::path::Path,
+    mut entry: serde_json::Value,
+) -> Result<u64, String> {
+    let path = root.join(DELIVERY_LEDGER_PATH);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| engine_err("LMN-LEDGER", format!("ledger directory: {e}")))?;
+    }
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(engine_err("LMN-LEDGER", format!("ledger read: {e}"))),
+    };
+    let seq = existing.lines().filter(|l| !l.trim().is_empty()).count() as u64 + 1;
+    entry["seq"] = serde_json::json!(seq);
+    let mut line = serde_json::to_string(&entry)
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger entry: {e}")))?;
+    line.push('\n');
+    use std::io::Write as _;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger open: {e}")))?;
+    file.write_all(line.as_bytes())
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger append: {e}")))?;
+    Ok(seq)
 }
 
 /// Serializes a session pose in the engine tools' output
@@ -799,6 +883,151 @@ impl Lumen {
     }
 
     #[tool(
+        description = "Canon-gate a sprite/atlas asset (project-relative) against a canon record and, on PASS only, bind it into an engine session as a sprite delivery with a provenance record (canon record hash, asset SHA-256, keeper-chain head), appending one entry to the project delivery ledger (engine/deliveries.jsonl). On gate FAIL nothing is bound and nothing is written: drift returns the gate's drift_detected refusal, an absent or unadopted anchor its typed refusal, an unknown record pin record_stale.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_deliver_asset(
+        &self,
+        Parameters(req): Parameters<EngineDeliverAssetRequest>,
+    ) -> String {
+        // (a) Session first: an unknown session refuses before
+        // any file is read, gated, bound, or written.
+        {
+            let registry = match self.engine_sessions.lock() {
+                Ok(registry) => registry,
+                Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+            };
+            if !registry.sessions.contains_key(&req.session_id) {
+                return engine_err(
+                    "LMN-SESSION-UNKNOWN",
+                    format!("no engine session {}", req.session_id),
+                );
+            }
+        }
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        // (a) The asset, resolved + read under the project root.
+        let resolved = match resolve_engine_asset_path(&root, &req.source_path) {
+            Ok(path) => path,
+            Err(e) => return e,
+        };
+        let bytes = match std::fs::read(&resolved) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                return engine_err("LMN-PATH-NOT-FOUND", format!("{}: {e}", req.source_path));
+            }
+        };
+        let asset_sha256 = canon_record::sha256_hex(&bytes);
+        let measurements: canon_record::Measurements =
+            match serde_json::from_value(req.measurements) {
+                Ok(m) => m,
+                Err(e) => return err_json(format!("bad measurements: {e}")),
+            };
+        // (b) The canon gate, the same lumen::canon::canon_gate
+        // the canon_gate tool serves — no parallel gate. FAIL
+        // is a typed refusal and nothing below runs, so on FAIL
+        // nothing is bound and nothing is written.
+        let verdict = match lumen::canon::canon_gate(
+            &root,
+            &lumen::canon::GateRequest {
+                handle: req.handle.clone(),
+                record_sha256: req.record_sha256.clone(),
+                caller_lane: req.caller_lane.clone(),
+                anchor_sha256: req.anchor_sha256.clone(),
+                measurements,
+            },
+        ) {
+            Ok(verdict) => verdict,
+            Err(e) => return canon_err(e),
+        };
+        if let canon_record::GateVerdict::Refused(refusal) = verdict {
+            return canon_err(refusal);
+        }
+        // Provenance: the record's keeper-chain head, read back
+        // through the same resolved-record surface canon_resolve
+        // serves.
+        let keeper_chain_sha256 = match lumen::canon::canon_resolve(
+            &root,
+            &lumen::canon::ResolveRequest {
+                handle: req.handle.clone(),
+                record_sha256: req.record_sha256.clone(),
+                caller_lane: req.caller_lane.clone(),
+            },
+        ) {
+            Ok(summary) => summary.chain_head_sha256,
+            Err(e) => return canon_err(e),
+        };
+        // (c)+(d) Ledger, then binding, under the registry lock:
+        // the ledger append runs first so a ledger failure
+        // leaves the session untouched, and the bind cannot
+        // fail once the session is in hand. A session closed
+        // since step (a) refuses here with nothing written.
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        let session = match registry.sessions.get_mut(&req.session_id) {
+            Some(session) => session,
+            None => {
+                return engine_err(
+                    "LMN-SESSION-UNKNOWN",
+                    format!("no engine session {}", req.session_id),
+                );
+            }
+        };
+        let (rig_name, node) = {
+            let rig = session.rig();
+            let node = rig
+                .sprites
+                .iter()
+                .find(|sprite| sprite.atlas == req.source_path)
+                .map(|sprite| rig.nodes[sprite.node].id.clone());
+            (rig.name.clone(), node)
+        };
+        let entry = serde_json::json!({
+            "session_id": req.session_id,
+            "rig_name": rig_name,
+            "handle": req.handle,
+            "node": node,
+            "source_path": req.source_path,
+            "asset_sha256": asset_sha256,
+            "record_sha256": req.record_sha256,
+            "keeper_chain_sha256": keeper_chain_sha256,
+            "anchor_sha256": req.anchor_sha256,
+            "caller_lane": req.caller_lane,
+        });
+        let seq = match append_delivery_ledger(&root, entry) {
+            Ok(seq) => seq,
+            Err(e) => return e,
+        };
+        session.bind_delivery(lumen_engine::eval::DeliveredAsset {
+            handle: req.handle.clone(),
+            node: node.clone(),
+            source_path: req.source_path.clone(),
+            asset_sha256: asset_sha256.clone(),
+            record_sha256: req.record_sha256.clone(),
+            keeper_chain_sha256: keeper_chain_sha256.clone(),
+            caller_lane: req.caller_lane.clone(),
+        });
+        ok_json(&serde_json::json!({
+            "session_id": req.session_id,
+            "handle": req.handle,
+            "node": node,
+            "source_path": req.source_path,
+            "asset_sha256": asset_sha256,
+            "record_sha256": req.record_sha256,
+            "keeper_chain_sha256": keeper_chain_sha256,
+            "anchor_sha256": req.anchor_sha256,
+            "caller_lane": req.caller_lane,
+            "gate": "pass",
+            "ledger_path": DELIVERY_LEDGER_PATH,
+            "ledger_seq": seq,
+        }))
+    }
+
+    #[tool(
         description = "Current pose of an engine session: per-node world transforms, parameter values, morph weights and sprite cell selections, plus the canonical pose hash.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
@@ -916,6 +1145,15 @@ impl Lumen {
                     "frozen": c.freeze_sha256.is_some(),
                     "channels": c.channels.len(),
                     "keys": c.channels.iter().map(|ch| ch.keys.len()).sum::<usize>(),
+                })).collect::<Vec<_>>(),
+                "deliveries": session.deliveries().iter().map(|d| serde_json::json!({
+                    "handle": d.handle,
+                    "node": d.node,
+                    "source_path": d.source_path,
+                    "asset_sha256": d.asset_sha256,
+                    "record_sha256": d.record_sha256,
+                    "keeper_chain_sha256": d.keeper_chain_sha256,
+                    "caller_lane": d.caller_lane,
                 })).collect::<Vec<_>>(),
             }))
         });

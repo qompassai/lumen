@@ -139,6 +139,7 @@ fn stdio_tools_list_includes_style_ops() {
             "canon_generate",
             "canon_resolve",
             "engine_clip_load",
+            "engine_deliver_asset",
             "engine_pose",
             "engine_seek",
             "engine_session_close",

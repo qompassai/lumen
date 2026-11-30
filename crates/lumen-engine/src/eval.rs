@@ -1110,6 +1110,34 @@ impl From<RigError> for EvalError {
     }
 }
 
+/// One asset delivered into a session through the canon gate
+/// (U2): a project asset bound into the session under its canon
+/// handle, with the provenance the gate produced. Deliveries
+/// are session state beside the pose, never inside it — a pose
+/// stays a pure function of (rig, clips, frame); deliveries are
+/// read back via session status.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeliveredAsset {
+    /// Canon handle the asset was gated under
+    /// (`canon://<lane>/<character>@<version>`).
+    pub handle: String,
+    /// Rig node id of the sprite binding whose declared atlas
+    /// is the delivered source path, when the rig declares one.
+    pub node: Option<String>,
+    /// Project-relative source path of the delivered asset.
+    pub source_path: String,
+    /// SHA-256 of the delivered asset bytes.
+    pub asset_sha256: String,
+    /// SHA-256 pin of the canon record the gate ran against.
+    pub record_sha256: String,
+    /// Keeper-chain head of the canon record at delivery time
+    /// (the provenance reference), when the record carries a
+    /// keeper chain.
+    pub keeper_chain_sha256: Option<String>,
+    /// Lane that delivered the asset (`qompass` or `ntranch`).
+    pub caller_lane: String,
+}
+
 /// One engine session: an evaluator plus its current frame
 /// and current pose. Stepping advances the frame and
 /// re-evaluates from scratch (evaluation is stateless), so
@@ -1119,6 +1147,7 @@ pub struct EngineSession {
     evaluator: Evaluator,
     frame: i64,
     pose: Pose,
+    deliveries: Vec<DeliveredAsset>,
 }
 
 impl EngineSession {
@@ -1131,6 +1160,7 @@ impl EngineSession {
             evaluator,
             frame: 0,
             pose,
+            deliveries: Vec::new(),
         }
     }
 
@@ -1152,6 +1182,19 @@ impl EngineSession {
     /// The session's current pose.
     pub fn pose(&self) -> &Pose {
         &self.pose
+    }
+
+    /// Assets delivered into this session through the canon
+    /// gate (U2), in delivery order.
+    pub fn deliveries(&self) -> &[DeliveredAsset] {
+        &self.deliveries
+    }
+
+    /// Binds one canon-gated asset into the session. Called by
+    /// the server only after the gate has passed; the binding
+    /// itself performs no gating and cannot fail.
+    pub fn bind_delivery(&mut self, asset: DeliveredAsset) {
+        self.deliveries.push(asset);
     }
 
     /// Loads a clip document into the session and re-evaluates

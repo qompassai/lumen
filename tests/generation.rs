@@ -249,9 +249,9 @@ fn fold_tools_list_matches_both_baselines() {
     // The 11 fold-baseline tools below must still match byte-for-byte.
     assert_eq!(
         tools.len(),
-        22,
+        23,
         "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), \
-         plus 7 engine tools (U1)"
+         plus 8 engine tools (U1 + U2)"
     );
     let baseline: Value =
         serde_json::from_str(include_str!("fixtures/generation-baseline-tools.json"))
