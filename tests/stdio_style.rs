@@ -148,6 +148,7 @@ fn stdio_tools_list_includes_style_ops() {
             "engine_session_open",
             "engine_session_status",
             "engine_step",
+            "hf_dataset_upload",
             "lumen_img2img",
             "lumen_models",
             "lumen_status",

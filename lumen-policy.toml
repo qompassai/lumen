@@ -121,6 +121,17 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Generated-media backup (src/hf_upload.rs): finished generated media
+# flows OUT to a Hugging Face dataset — the estate's one external
+# sink. The tool's contract keeps every request path relative to the
+# server working directory, so its arguments label `low` (absolute
+# paths would label `restricted` and fail A4, by design); the token
+# comes from `pass` at runtime and is never an argument, so no secret
+# ever becomes a label. R1 still denies any `high` in context.
+[tools.hf_dataset_upload]
+reads = ["low"]
+sink = "external"
+
 # Engine core (crates/lumen-engine, U1): local evaluator
 # sessions over project rig/clip documents.
 [tools.engine_capture]

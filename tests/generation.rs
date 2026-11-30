@@ -249,8 +249,9 @@ fn fold_tools_list_matches_both_baselines() {
     // The 11 fold-baseline tools below must still match byte-for-byte.
     assert_eq!(
         tools.len(),
-        25,
+        26,
         "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), \
+         plus hf_dataset_upload (Decision 24 re-registration), \
          plus 10 engine tools (U1 + U2 + U3)"
     );
     let baseline: Value =
