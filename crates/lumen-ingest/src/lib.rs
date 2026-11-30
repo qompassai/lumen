@@ -36,6 +36,7 @@ pub mod math;
 pub mod motion;
 pub mod profile;
 pub mod retarget;
+pub mod smd;
 
 use std::fmt;
 
