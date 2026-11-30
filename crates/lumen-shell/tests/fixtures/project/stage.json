@@ -1,0 +1,33 @@
+{
+ "atlases": {
+  "assets/seraphine_sheet_fullbody.png": {
+   "columns": 4
+  }
+ },
+ "background": [
+  24,
+  28,
+  44,
+  255
+ ],
+ "canvas": {
+  "height": 384,
+  "width": 256
+ },
+ "clip": "clips/seraphine-idle.clip.json",
+ "format": "lumen-stage/1",
+ "origin": [
+  77.5,
+  82.0
+ ],
+ "pins": {
+  "atlas_sha256": {
+   "assets/seraphine_sheet_fullbody.png": "ad49af357a80448432eb6a6dbea731d94e5ad8da44929c458e1ea6454a4f8693"
+  },
+  "clip_freeze": "6ce8188262c7f1542b3e47e812f892d5fe8d072a18c6472f3774a648bc72f910",
+  "clip_rig": "6838d16336f1703b2f56ad97456f08d20f976a887e6ddb4c771f5ce620196ffd",
+  "rig_sha256": "980c203e0fd7cb204dbd5840cbe594f9165632c95e62bb69f0ef8a2e9be89f7a"
+ },
+ "pixels_per_unit": 512.0,
+ "rig": "rig.json"
+}
