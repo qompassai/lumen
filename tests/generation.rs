@@ -8,14 +8,11 @@
 //!   (lumen's seven from the migration baseline, atelier's four from
 //!   atelier @ 11f027a) — fixtures in
 //!   `tests/fixtures/generation-baseline-tools.json`, captured by the
-//!   probes in `~/workspace/mcp-atelier-fold-20261027/`. (D-1041:
-//!   the four generation tools were renamed atelier_* -> lumen_*;
-//!   the baseline comparison applies exactly that rename to the
-//!   fixture's expected objects — schemas and annotations unchanged.)
-//! - Under a fixture lane config, `lumen_models` /
-//!   `lumen_status` answer with the fold's shapes, the lane profiles
+//!   probes in `~/workspace/mcp-atelier-fold-20261027/`.
+//! - Under a fixture atelier config, `lumen_models` /
+//!   `lumen_status` answer with atelier's shapes, the lane profiles
 //!   and roster (vera/aria unimplemented) intact.
-//! - Refusals keep the fold's typed error shapes (`model_unknown`,
+//! - Refusals keep atelier's typed error shapes (`model_unknown`,
 //!   `argument_invalid`, the SDK deserialization refusal).
 //! - With no config anywhere, the lane refuses per call with
 //!   `config_missing` while lumen's own tools serve normally.
@@ -44,14 +41,9 @@ fn modern_meta() -> Value {
 /// Spawn the server with a fully explicit environment and drive a
 /// modern session: `server/discover`, then each request in order
 /// with `_meta` stamped in. Returns the JSON-RPC replies in order.
-fn stdio_session_with_args(
-    env: &[(&str, &std::ffi::OsStr)],
-    requests: &[(&str, Value)],
-    args: &[&str],
-) -> Vec<Value> {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lumen"));
+fn stdio_session(env: &[(&str, &std::ffi::OsStr)], requests: &[(&str, Value)]) -> Vec<Value> {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lumen-mcp-server"));
     command
-        .args(args)
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())
         .stdin(Stdio::piped())
@@ -127,7 +119,7 @@ fn reply_is_error(reply: &Value) -> bool {
 /// roots, two dummy checkpoints (iris, wai) whose SHA-256 the config
 /// pins, engine-visible names as symlinks (admission compares
 /// canonical paths). Returns the config path.
-fn write_atelier_fixture(root: &Path) -> PathBuf {
+fn write_lumen_fixture(root: &Path) -> PathBuf {
     for profile in ["qompass", "ntranch"] {
         for sub in ["src", "staged", "out", "log"] {
             std::fs::create_dir_all(root.join(profile).join(sub)).expect("profile roots");
@@ -223,30 +215,13 @@ queue_depth_max = 4
 /// One session under the fixture config: project tempdir + atelier
 /// fixture tempdir, both kept alive by the caller.
 fn configured_session(project: &Path, config: &Path, requests: &[(&str, Value)]) -> Vec<Value> {
-    stdio_session_with_args(
+    stdio_session(
         &[
             ("LUMEN_PROJECT_ROOT", project.as_os_str()),
-            ("LUMEN_CONFIG", config.as_os_str()),
+            ("ATELIER_CONFIG", config.as_os_str()),
             ("HOME", project.as_os_str()),
         ],
         requests,
-        &["--profile", "full"],
-    )
-}
-
-fn configured_full_session(
-    project: &Path,
-    config: &Path,
-    requests: &[(&str, Value)],
-) -> Vec<Value> {
-    stdio_session_with_args(
-        &[
-            ("LUMEN_PROJECT_ROOT", project.as_os_str()),
-            ("LUMEN_CONFIG", config.as_os_str()),
-            ("HOME", project.as_os_str()),
-        ],
-        requests,
-        &["--profile", "full"],
     )
 }
 
@@ -262,8 +237,8 @@ fn call(name: &str, arguments: Value) -> (&'static str, Value) {
 fn fold_tools_list_matches_both_baselines() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
-    let replies = configured_full_session(project.path(), &config, &[("tools/list", json!({}))]);
+    let config = write_lumen_fixture(fixture.path());
+    let replies = configured_session(project.path(), &config, &[("tools/list", json!({}))]);
     let tools = replies[0]["result"]["tools"]
         .as_array()
         .expect("tools array")
@@ -271,66 +246,36 @@ fn fold_tools_list_matches_both_baselines() {
     // B2 (D-292/D-312): the canon tools (canon_resolve, canon_gate,
     // canon_generate) are additive on top of the folded surface;
     // 1.0.0 (R-607) adds canon_convert as the fourth canon tool.
-    // hf_dataset_upload (generated-media backup, 2026-11-11) is
-    // additive the same way: a sixteenth tool, lumen-native rather
-    // than folded, so it has no standalone baseline below.
     // The 11 fold-baseline tools below must still match byte-for-byte.
-    // lumen_img2img_regional (L7, 2026-11-15) is additive the same way: a
-    // seventeenth tool, lumen-native, so it has no standalone baseline.
     assert_eq!(
         tools.len(),
-        17,
-        "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), plus hf_dataset_upload, plus lumen_img2img_regional"
+        25,
+        "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), \
+         plus 10 engine tools (U1 + U2 + U3)"
     );
     let baseline: Value =
         serde_json::from_str(include_str!("fixtures/generation-baseline-tools.json"))
             .expect("baseline fixture parses");
     let expected: Vec<Value> = baseline["tools"].as_array().expect("tools").clone();
     assert_eq!(expected.len(), 11);
-    // D-1041 (2026-11-05): the four generation tools were renamed
-    // atelier_* -> lumen_* by Owner ruling and their descriptions
-    // follow. The fixture is the standalone servers' captured record
-    // and is not rewritten; for those four tools the expected object
-    // is the baseline with exactly the sanctioned rename applied —
-    // the name, and the two description references — so schemas and
-    // annotations still compare byte-for-byte.
-    const RENAMED: [(&str, &str); 4] = [
-        ("atelier_status", "lumen_status"),
-        ("atelier_models", "lumen_models"),
-        ("atelier_txt2img", "lumen_txt2img"),
-        ("atelier_img2img", "lumen_img2img"),
-    ];
     for want in &expected {
-        let mut want = want.clone();
-        if let Some((_, new_name)) = RENAMED
-            .iter()
-            .find(|(old_name, _)| want["name"] == *old_name)
-        {
-            want["name"] = json!(new_name);
-            let description = want["description"]
-                .as_str()
-                .expect("tool description")
-                .replace("atelier_txt2img", "lumen_txt2img")
-                .replace("Report atelier's", "Report lumen's");
-            want["description"] = json!(description);
-        }
         let name = want["name"].as_str().expect("tool name");
         let got = tools
             .iter()
             .find(|t| t["name"] == want["name"])
             .unwrap_or_else(|| panic!("folded server is missing {name}"));
         assert_eq!(
-            got, &want,
+            got, want,
             "tool {name} differs from its standalone baseline"
         );
     }
 }
 
 #[test]
-fn fold_configured_status_and_models_keep_lane_shape() {
+fn fold_configured_status_and_models_keep_lumen_shape() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
@@ -343,7 +288,7 @@ fn fold_configured_status_and_models_keep_lane_shape() {
         serde_json::from_str(&reply_text(&replies[0])).expect("status returns JSON");
     assert_eq!(status["profile"], "qompass");
     assert_eq!(status["content_class"], "sfw");
-    assert_eq!(status["server"]["name"], "lumen");
+    assert_eq!(status["server"]["name"], "atelier");
     assert_eq!(status["admitted_models"], json!(["iris", "wai"]));
     assert_eq!(status["backend"], "comfyui");
 
@@ -379,7 +324,7 @@ fn fold_configured_status_and_models_keep_lane_shape() {
 fn fold_unconfigured_lane_refuses_but_lumen_serves() {
     let project = tempfile::tempdir().expect("tempdir");
     let home = tempfile::tempdir().expect("tempdir");
-    let replies = stdio_session_with_args(
+    let replies = stdio_session(
         &[
             ("LUMEN_PROJECT_ROOT", project.path().as_os_str()),
             ("HOME", home.path().as_os_str()),
@@ -389,7 +334,6 @@ fn fold_unconfigured_lane_refuses_but_lumen_serves() {
             call("lumen_models", json!({})),
             call("style_list", json!({})),
         ],
-        &["--profile", "full"],
     );
     for reply in &replies[..2] {
         assert!(
@@ -410,10 +354,10 @@ fn fold_unconfigured_lane_refuses_but_lumen_serves() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn fold_txt2img_unknown_model_refused_with_lane_shape() {
+fn fold_txt2img_unknown_model_refused_with_lumen_shape() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
@@ -433,7 +377,7 @@ fn fold_txt2img_unknown_model_refused_with_lane_shape() {
 fn fold_models_bad_lane_refused() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,
@@ -449,7 +393,7 @@ fn fold_models_bad_lane_refused() {
 fn fold_txt2img_unknown_field_refused() {
     let project = tempfile::tempdir().expect("tempdir");
     let fixture = tempfile::tempdir().expect("tempdir");
-    let config = write_atelier_fixture(fixture.path());
+    let config = write_lumen_fixture(fixture.path());
     let replies = configured_session(
         project.path(),
         &config,

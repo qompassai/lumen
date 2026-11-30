@@ -1,0 +1,118 @@
+{
+ "format": "torogao-motion-clip/2",
+ "name": "mannequin-loop-hold",
+ "rig": "28bcc7fe9d1a0821b2da1b988f62a6cc675857db5c819bc5bd9f1ddbbf4ec2a7",
+ "rate": {
+  "num": 60,
+  "den": 1
+ },
+ "range": {
+  "start": 0,
+  "end": 48
+ },
+ "loop": {
+  "start": 0,
+  "end": 48
+ },
+ "channels": [
+  {
+   "target": {
+    "kind": "joint",
+    "name": "head",
+    "property": "rotation"
+   },
+   "keys": [
+    {
+     "frame": 0,
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "interp": "cubic",
+     "out_tangent": [
+      0.0,
+      0.0,
+      0.02,
+      0.0
+     ]
+    },
+    {
+     "frame": 24,
+     "value": [
+      0.0,
+      0.0,
+      0.0998337,
+      0.9949919
+     ],
+     "interp": "cubic",
+     "in_tangent": [
+      0.0,
+      0.0,
+      0.01,
+      0.0
+     ],
+     "out_tangent": [
+      0.0,
+      0.0,
+      -0.01,
+      0.0
+     ],
+     "key_type": "moving_hold"
+    },
+    {
+     "frame": 48,
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "interp": "step",
+     "in_tangent": [
+      0.0,
+      0.0,
+      -0.02,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "target": {
+    "kind": "joint",
+    "name": "root",
+    "property": "translation"
+   },
+   "keys": [
+    {
+     "frame": 0,
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "interp": "linear"
+    },
+    {
+     "frame": 48,
+     "value": [
+      0.0,
+      0.5,
+      0.0
+     ],
+     "interp": "step"
+    }
+   ]
+  }
+ ],
+ "op_log": [
+  {
+   "seq": 0,
+   "actor": "agent",
+   "session": "lumen-u1",
+   "op": "author"
+  }
+ ]
+}

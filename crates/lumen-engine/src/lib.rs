@@ -1,0 +1,41 @@
+//! lumen-engine — the shared animation core of lumen, torogao's
+//! SFW sibling engine (Owner ruling 2026-11-29; DESIGN
+//! `lumen-engine-upgrade-20261129` sections 3-6, stage U1).
+//!
+//! Mechanisms carried across the Bloch wall as SFW mechanism
+//! extracts, each implemented independently here from the
+//! specifications and contract documents of record — no torogao
+//! source, fixture, character, rig, or clip is copied:
+//!
+//! - M1 (`clip`): the `torogao-motion-clip/2` document format —
+//!   canonical JSON, freeze hash, typed `TG-CLIP-*` refusals,
+//!   normative bounds (specification of record:
+//!   `torogao-format`'s `FORMATS.md` registry entry plus its
+//!   `limits.rs` bound table).
+//! - M2 (`eval`): the evaluator frame lifecycle and fixed-step
+//!   determinism discipline (contract of record: `torogao-rig`
+//!   crate docs, D-869/D-876).
+//! - M3 (`rig`): the constraint model — ride + two-bone IK,
+//!   versioned declaration JSON under lumen's own key
+//!   (`ai.qompass.lumen.constraints`), TRG-EXT-style validation
+//!   posture with lumen's own `LMN-EXT-*` codes.
+//! - M4 (`face`): facestate — the clip's face group (`Fac_*`
+//!   panel morph channels plus the closed `mat.*` material
+//!   table) solved per frame into channel values consumed by
+//!   `eval` (specification of record: `torogao-format`'s
+//!   `FORMATS.md` `fac` entry plus the facetrack taxonomy in
+//!   `torogao-motion-clip`).
+//! - M5: the post-physics pass slot exists in the lifecycle as an
+//!   explicit no-op hook; no physics content is carried.
+//!
+//! Equivalence with the torogao implementation is proven by the
+//! cross-check harness (`tests/clip_golden.rs`, env-gated, plus
+//! the recorded manual gate), never assumed.
+
+#![forbid(unsafe_code)]
+
+pub mod canonical;
+pub mod clip;
+pub mod eval;
+pub mod face;
+pub mod rig;

@@ -25,11 +25,11 @@ own count (11,479 chars) was a character count, not a token
 count — this is the first real-tokenizer measurement of this
 surface (PROGRAM §3 G-L3 named exactly that gap).
 
-Per-tool (tokens): canon_generate 464, atelier_txt2img 398,
-atelier_img2img 357, canon_convert 289, canon_gate 205,
+Per-tool (tokens): canon_generate 464, lumen_txt2img 398,
+lumen_img2img 357, canon_convert 289, canon_gate 205,
 canon_resolve 163, vrm_grade 162, style_apply 152,
-atelier_models 145, bevy_discover 114, validate_atlas 91,
-vrm_inspect 88, atelier_status 86, sprite_info 73,
+lumen_models 145, bevy_discover 114, validate_atlas 91,
+vrm_inspect 88, lumen_status 86, sprite_info 73,
 style_list 51.
 
 ## Waiver recommendation (for the Owner's record)

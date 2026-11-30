@@ -6,7 +6,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Generate one image with a registered image model (`model` id; omitted = the configured img2img default) from one PNG source under the active profile's allowed source roots, at the requested denoise, through the pinned img2img template. The same default anime style steering as atelier_txt2img is applied to the prompts. Returns the txt2img fields plus the source SHA-256.",
+   "description": "Generate one image with a registered image model (`model` id; omitted = the configured img2img default) from one PNG source under the active profile's allowed source roots, at the requested denoise, through the pinned img2img template. The same default anime style steering as lumen_txt2img is applied to the prompts. Returns the txt2img fields plus the source SHA-256.",
    "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
@@ -97,7 +97,7 @@
     ],
     "type": "object"
    },
-   "name": "atelier_img2img"
+   "name": "lumen_img2img"
   },
   {
    "annotations": {
@@ -119,7 +119,7 @@
     },
     "type": "object"
    },
-   "name": "atelier_models"
+   "name": "lumen_models"
   },
   {
    "annotations": {
@@ -131,7 +131,7 @@
     "properties": {},
     "type": "object"
    },
-   "name": "atelier_status"
+   "name": "lumen_status"
   },
   {
    "annotations": {
@@ -217,7 +217,7 @@
     ],
     "type": "object"
    },
-   "name": "atelier_txt2img"
+   "name": "lumen_txt2img"
   },
   {
    "description": "Probe a Bevy Remote Protocol endpoint and classify it: BRP-confirmed, JSON-RPC-speaking, unreachable, or not-BRP.",

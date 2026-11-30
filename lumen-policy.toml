@@ -121,20 +121,51 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Engine core (crates/lumen-engine, U1): local evaluator
+# sessions over project rig/clip documents.
+[tools.engine_capture]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_clip_load]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_deliver_asset]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_face_state]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_pose]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_seek]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_close]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_open]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_status]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_step]
+reads = ["low"]
+sink = "trusted"
+
 [tools.bevy_discover]
 reads = ["low"]
 sink = "brp"
-
-# Generated-media backup (src/hf_upload.rs): finished generated media
-# flows OUT to a Hugging Face dataset — the estate's one external
-# sink. The tool's contract keeps every request path relative to the
-# server working directory, so its arguments label `low` (absolute
-# paths would label `restricted` and fail A4, by design); the token
-# comes from `pass` at runtime and is never an argument, so no secret
-# ever becomes a label. R1 still denies any `high` in context.
-[tools.hf_dataset_upload]
-reads = ["low"]
-sink = "external"
 
 # Generation lane folded from atelier (src/generation/): local engine,
 # local files. img2img takes an absolute source path under the active
@@ -154,11 +185,6 @@ reads = ["low"]
 sink = "trusted"
 
 [tools.lumen_img2img]
-reads = ["low"]
-sink = "trusted"
-
-# L7 (2026-11-15): regional img2img — same reads/sink as lumen_img2img.
-[tools.lumen_img2img_regional]
 reads = ["low"]
 sink = "trusted"
 

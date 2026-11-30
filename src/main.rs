@@ -14,17 +14,16 @@
 //! `lumen::guard`) with the typed `-32022` unsupported-version
 //! error. The tools, the policy gate, and the CLI are unchanged.
 //!
-//! As of 0.3.0 the standalone atelier image-generation lane is
-//! folded in (D-143), served from `lumen::generation` with its
-//! schemas and semantics; atelier retires as a standalone server.
-//! As of 2.0.0 (D-1041) the lane's tools carry lumen names —
-//! `lumen_status`, `lumen_models`, `lumen_txt2img`, `lumen_img2img`.
-//! Images only (D-144/D-145) — no video or music tools existed in
-//! atelier or are added here.
-//!
-//! As of 2.1.0 the MCP launch is profile-scoped: a bare launch serves
-//! the conversion core; `--profile generation` and `--profile canon`
-//! each add one opt-in pack; `--profile full` serves all 17 tools.
+//! As of 0.3.0 the atelier image-generation lane is folded in
+//! (D-143): `lumen_status`, `lumen_models`, `lumen_txt2img`,
+//! and `lumen_img2img` are served from `lumen::generation` with
+//! atelier's schemas and semantics; atelier retires as a
+//! standalone server. The four tools carried atelier's names
+//! (`atelier_*`) from the fold until 2026-11-29, when they were
+//! renamed to the `lumen_*` names under the Owner's ruling of
+//! 2026-11-29 — the rename client registries had attributed to
+//! D-1041 (2026-11-05) had never landed in this source. Images only (D-144/D-145) — no video or music
+//! tools existed in atelier or are added here.
 
 #![forbid(unsafe_code)]
 
@@ -36,80 +35,27 @@ use clap::{Parser, Subcommand};
 use lumen::cli::{self, CLI_DEFAULT_HEIGHT, CLI_DEFAULT_WIDTH};
 use lumen::generation::{
     self, GenerationLane, GenerationSetup,
-    service::{Img2ImgRequest, ModelsRequest, RegionalImg2ImgRequest, Txt2ImgRequest},
+    service::{Img2ImgRequest, ModelsRequest, Txt2ImgRequest},
 };
 use lumen::guard;
-use lumen::hf_upload::{self, HfDatasetUploadRequest, HfUploadContext};
 use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
+use lumen_engine::eval::EngineSession;
+use lumen_engine::rig::Rig;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
     model::{
-        CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, Implementation,
-        IntoContents, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ResultType,
-        ServerCapabilities, ServerConfig, Tool,
+        CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, IntoContents,
+        ProtocolVersion, ServerCapabilities, ServerConfig,
     },
     schemars,
     service::RequestContext,
     tool, tool_handler, tool_router,
     transport::async_rw::AsyncRwTransport,
 };
-
-/// Conversion-core tools: the default MCP surface.
-const CORE_TOOLS: [&str; 7] = [
-    "bevy_discover",
-    "sprite_info",
-    "style_apply",
-    "style_list",
-    "validate_atlas",
-    "vrm_grade",
-    "vrm_inspect",
-];
-
-/// Folded generation tools: served only by the generation/full profiles.
-const GENERATION_TOOLS: [&str; 5] = [
-    "lumen_img2img",
-    "lumen_img2img_regional",
-    "lumen_models",
-    "lumen_status",
-    "lumen_txt2img",
-];
-
-/// Canon and Hugging Face tools: served only by the canon/full profiles.
-const CANON_TOOLS: [&str; 5] = [
-    "canon_convert",
-    "canon_gate",
-    "canon_generate",
-    "canon_resolve",
-    "hf_dataset_upload",
-];
-
-/// Launch-time MCP tool profile. Profiles decide presence only; the
-/// policy gate still decides whether a served tool may run.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, clap::ValueEnum)]
-pub enum ToolProfile {
-    /// Conversion core only (the bare-launch default).
-    #[default]
-    Core,
-    /// Conversion core plus the folded generation pack.
-    Generation,
-    /// Conversion core plus the canon/Hugging Face pack.
-    Canon,
-    /// The complete 17-tool surface.
-    Full,
-}
-
-impl ToolProfile {
-    fn serves(self, tool: &str) -> bool {
-        CORE_TOOLS.contains(&tool)
-            || self == Self::Full
-            || (self == Self::Generation && GENERATION_TOOLS.contains(&tool))
-            || (self == Self::Canon && CANON_TOOLS.contains(&tool))
-    }
-}
 
 #[derive(Parser)]
 #[command(
@@ -118,9 +64,6 @@ impl ToolProfile {
     about = "Lux in motu — sprite artistry MCP server and pipeline CLI"
 )]
 struct Cli {
-    /// MCP tool profile to serve when no subcommand is given.
-    #[arg(long, value_enum, default_value = "core")]
-    profile: ToolProfile,
     /// Subcommand. With none, serves the MCP server on stdio.
     #[command(subcommand)]
     command: Option<Command>,
@@ -219,7 +162,7 @@ enum PolicyAction {
     Replay,
 }
 
-/// The generation lane's runtime state: live under a loaded lane
+/// The generation lane's runtime state: live under a loaded atelier
 /// config, or registered-but-unconfigured when no default config
 /// exists (see `lumen::generation` for the startup posture).
 #[derive(Debug, Clone)]
@@ -228,14 +171,30 @@ pub enum GenerationState {
     Unconfigured { expected_path: PathBuf },
 }
 
+/// The engine session registry (U1): bounded at 8 live
+/// sessions, ids monotonic from 1 and never reused. The std
+/// Mutex is only ever held for registry bookkeeping and one
+/// session call at a time — never across an `.await` (every
+/// engine tool is synchronous).
+#[derive(Debug)]
+pub struct EngineSessions {
+    next_id: u64,
+    sessions: std::collections::BTreeMap<u64, EngineSession>,
+}
+
+/// Maximum live engine sessions per server process.
+pub const ENGINE_SESSIONS_MAX: usize = 8;
+
 #[derive(Debug, Clone)]
 pub struct Lumen {
     tool_router: ToolRouter<Self>,
     /// Policy check run before every tools/call; shared by clones so the
     /// session's label history is one per server process.
     enforcer: Arc<Enforcer>,
-    /// The folded generation image lane (D-143; lumen names, D-1041).
+    /// The folded atelier image lane (D-143).
     generation: GenerationState,
+    /// Engine evaluator sessions (U1, lumen-engine core).
+    engine_sessions: Arc<std::sync::Mutex<EngineSessions>>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -340,6 +299,189 @@ pub struct CanonGenerateRequest {
     pub outputs: Option<Vec<CanonOutputRequest>>,
 }
 
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSessionOpenRequest {
+    /// Project-relative path to a lumen-rig/1 JSON document.
+    pub rig_path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSessionIdRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineClipLoadRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Project-relative path to a torogao-motion-clip/2 JSON document.
+    pub path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineDeliverAssetRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Project-relative path to the sprite/atlas asset to deliver.
+    pub source_path: String,
+    /// Canon handle: canon://<lane>/<character>@<version>.
+    pub handle: String,
+    /// SHA-256 pin of the canon record bytes.
+    pub record_sha256: String,
+    /// Caller lane: qompass or ntranch.
+    pub caller_lane: String,
+    /// Anchor hash the asset declares lineage from; absent = refused.
+    pub anchor_sha256: Option<String>,
+    /// Measured metrics keyed by band metric (proportion + register).
+    pub measurements: serde_json::Value,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSeekRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Absolute integer frame to evaluate (0..=36000).
+    pub frame: i64,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineStepRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Frames to advance (1..=3600). Defaults to 1.
+    pub frames: Option<i64>,
+}
+
+/// A typed engine refusal in the tools' error-JSON shape:
+/// the stable code leads the message.
+fn engine_err(code: &str, message: impl std::fmt::Display) -> String {
+    serde_json::json!({"error": format!("{code}: {message}")}).to_string()
+}
+
+/// Resolves a project-relative JSON path against the project
+/// root, fail closed: the target must exist, canonicalize
+/// inside the root, and carry a `.json` extension.
+fn resolve_json_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf, String> {
+    if user_path.is_empty() {
+        return Err(engine_err("LMN-PATH", "empty path"));
+    }
+    let root = root
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH", format!("project root not accessible: {e}")))?;
+    let candidate = root.join(user_path);
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))?;
+    if !resolved.starts_with(&root) {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} escapes the project root"),
+        ));
+    }
+    if resolved.extension().and_then(|e| e.to_str()) != Some("json") {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} is not a .json document"),
+        ));
+    }
+    Ok(resolved)
+}
+
+/// Resolves a project-relative asset path against the project
+/// root, fail closed: the target must exist and canonicalize
+/// inside the root. Unlike [`resolve_json_path`] any extension
+/// is accepted — a delivered asset is sprite/atlas bytes, not a
+/// JSON document.
+fn resolve_engine_asset_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf, String> {
+    if user_path.is_empty() {
+        return Err(engine_err("LMN-PATH", "empty path"));
+    }
+    let root = root
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH", format!("project root not accessible: {e}")))?;
+    let candidate = root.join(user_path);
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))?;
+    if !resolved.starts_with(&root) {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} escapes the project root"),
+        ));
+    }
+    Ok(resolved)
+}
+
+/// The delivery ledger's project-relative path (U2):
+/// append-only, one JSON object per delivered asset.
+const DELIVERY_LEDGER_PATH: &str = "engine/deliveries.jsonl";
+
+/// Appends one entry to the delivery ledger under the project
+/// root, stamping it with its sequence number, and returns that
+/// number. The sequence is the count of entries already in the
+/// ledger plus one, so it is monotonic across server restarts.
+/// No wall-clock field is ever written: nothing in the ledger
+/// depends on when a delivery happened (determinism
+/// discipline).
+fn append_delivery_ledger(
+    root: &std::path::Path,
+    mut entry: serde_json::Value,
+) -> Result<u64, String> {
+    let path = root.join(DELIVERY_LEDGER_PATH);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| engine_err("LMN-LEDGER", format!("ledger directory: {e}")))?;
+    }
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(engine_err("LMN-LEDGER", format!("ledger read: {e}"))),
+    };
+    let seq = existing.lines().filter(|l| !l.trim().is_empty()).count() as u64 + 1;
+    entry["seq"] = serde_json::json!(seq);
+    let mut line = serde_json::to_string(&entry)
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger entry: {e}")))?;
+    line.push('\n');
+    use std::io::Write as _;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger open: {e}")))?;
+    file.write_all(line.as_bytes())
+        .map_err(|e| engine_err("LMN-LEDGER", format!("ledger append: {e}")))?;
+    Ok(seq)
+}
+
+/// Serializes a session pose in the engine tools' output
+/// shape (bounded by the rig's own node/parameter caps).
+fn pose_json(pose: &lumen_engine::eval::Pose) -> serde_json::Value {
+    serde_json::json!({
+        "frame": pose.frame,
+        "pose_hash": pose.hash(),
+        "nodes": pose.nodes.iter().map(|n| serde_json::json!({
+            "id": n.id,
+            "translation": n.translation,
+            "rotation": n.rotation,
+            "scale": n.scale,
+            "matrix": n.matrix,
+        })).collect::<Vec<_>>(),
+        "parameters": pose.parameters.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "value": v,
+        })).collect::<Vec<_>>(),
+        "morphs": pose.morphs.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "weight": v,
+        })).collect::<Vec<_>>(),
+        "face": pose.face.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "value": v,
+        })).collect::<Vec<_>>(),
+        "sprites": pose.sprites.iter().map(|s| serde_json::json!({
+            "node": s.node, "atlas": s.atlas, "cell": s.cell,
+        })).collect::<Vec<_>>(),
+    })
+}
+
 fn canon_err(e: canon_record::Refusal) -> String {
     serde_json::to_string(&e).unwrap_or_else(|_| e.to_string())
 }
@@ -365,25 +507,51 @@ impl Lumen {
             }
         }
     }
+
+    /// Runs `f` against one engine session under the registry
+    /// lock. Unknown ids are the typed `LMN-SESSION-UNKNOWN`
+    /// refusal. The lock is never held across an `.await`:
+    /// every engine tool is synchronous.
+    fn with_engine_session<R>(
+        &self,
+        session_id: u64,
+        f: impl FnOnce(&mut EngineSession) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let mut registry = self
+            .engine_sessions
+            .lock()
+            .map_err(|_| engine_err("LMN-SESSION", "session registry lock poisoned"))?;
+        let session = registry.sessions.get_mut(&session_id).ok_or_else(|| {
+            engine_err(
+                "LMN-SESSION-UNKNOWN",
+                format!("no engine session {session_id}"),
+            )
+        })?;
+        f(session)
+    }
+
+    /// Reads a project-relative JSON document for an engine
+    /// tool: resolves under the project root, then reads the
+    /// bytes (bounded by the format validators downstream).
+    fn read_engine_document(&self, user_path: &str) -> Result<Vec<u8>, String> {
+        let root = project_root().map_err(err_json)?;
+        let resolved = resolve_json_path(&root, user_path)?;
+        std::fs::read(&resolved)
+            .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))
+    }
 }
 
 #[tool_router]
 impl Lumen {
-    pub fn new(enforcer: Arc<Enforcer>, generation: GenerationState, profile: ToolProfile) -> Self {
-        let mut tool_router = Self::tool_router();
-        for tool in CORE_TOOLS
-            .iter()
-            .chain(GENERATION_TOOLS.iter())
-            .chain(CANON_TOOLS.iter())
-        {
-            if !profile.serves(tool) {
-                tool_router.disable_route(*tool);
-            }
-        }
+    pub fn new(enforcer: Arc<Enforcer>, generation: GenerationState) -> Self {
         Self {
-            tool_router,
+            tool_router: Self::tool_router(),
             enforcer,
             generation,
+            engine_sessions: Arc::new(std::sync::Mutex::new(EngineSessions {
+                next_id: 1,
+                sessions: std::collections::BTreeMap::new(),
+            })),
         }
     }
 
@@ -418,12 +586,13 @@ impl Lumen {
     }
 
     // Generation lane folded from atelier (D-143): descriptions,
-    // annotations, and semantics are the fold's, unchanged; the tool
-    // names are lumen's since D-1041. The tool semantics live in
-    // lumen::generation::service. Images only (D-144/D-145): atelier
-    // never shipped video or music tools.
+    // annotations, and semantics are atelier's, unchanged; the tool
+    // names were atelier's until the rename to lumen_* on 2026-11-29
+    // (Owner ruling, 2026-11-29); the tool
+    // semantics live in lumen::generation::service. Images only
+    // (D-144/D-145): atelier never shipped video or music tools.
     #[tool(
-        description = "Report lumen's active profile, version, config status, backend, engine state (stopped/owned_running/unowned_present/degraded), lifecycle owner, GPU, current job, queue depth, admitted models, and last job/cleanup result. Never starts the engine.",
+        description = "Report atelier's active profile, version, config status, backend, engine state (stopped/owned_running/unowned_present/degraded), lifecycle owner, GPU, current job, queue depth, admitted models, and last job/cleanup result. Never starts the engine.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn lumen_status(&self) -> Result<String, String> {
@@ -473,22 +642,6 @@ impl Lumen {
         let lane = self.generation_lane()?;
         lane.core()
             .img2img(request)
-            .await
-            .map(|value| generation::to_json(&value))
-            .map_err(|error| lane.refusal(&error))
-    }
-
-    #[tool(
-        description = "Regional img2img (L7): unify a composite while keeping each composited element in its own region. Img2img fields plus 1-4 `regions` (box [x0,y0,x1,y1] in source pixels, prompt, `hold` in [0,1] = share of global denoise withheld in the region, `strength` in [0,2], `feather_px`). Each region prompt applies only inside its mask; the region is denoised at denoise x (1 - hold). Masks are rasterised by lumen and recorded (sha256) in the manifest. Output width/height must keep the source aspect. Same model admission, source roots and style steering as lumen_img2img.",
-        annotations(read_only_hint = false, open_world_hint = false)
-    )]
-    async fn lumen_img2img_regional(
-        &self,
-        Parameters(request): Parameters<RegionalImg2ImgRequest>,
-    ) -> Result<String, String> {
-        let lane = self.generation_lane()?;
-        lane.core()
-            .img2img_regional(request)
             .await
             .map(|value| generation::to_json(&value))
             .map_err(|error| lane.refusal(&error))
@@ -561,7 +714,7 @@ impl Lumen {
     // only, existing conversion behaviour is unchanged without a
     // handle (SPEC §6).
     #[tool(
-        description = "Resolve a canon handle (canon://<lane>/<character>@<version> + record SHA-256) to a record summary. Lane law: nsfw records refused to qompass callers.",
+        description = "Resolve a canon handle (canon://<lane>/<character>@<version> + record SHA-256) to a record summary. Lane law enforced: nsfw records are refused to qompass callers.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn canon_resolve(&self, Parameters(req): Parameters<CanonResolveRequest>) -> String {
@@ -583,7 +736,7 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Gate an artifact's measurements against a canon record (proportion + register bands, per-metric deltas on drift). Requires declared anchor lineage; PASS releases to the eye sheet, never to adoption.",
+        description = "Gate an artifact's measurements against a canon record: proportion + register bands, per-metric deltas on drift. Requires declared anchor lineage; PASS releases to the eye sheet, never to adoption.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn canon_gate(&self, Parameters(req): Parameters<CanonGateRequest>) -> String {
@@ -612,7 +765,7 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Anchored generation broker: a job requires a canon handle, an anchor role, the keeper anchor + style-authority hashes, and turnaround + plate reference inputs. No unanchored mode. Validates pre-generation, gates supplied outputs, persists a workflow-JSON provenance receipt.",
+        description = "Anchored generation broker: a job requires a canon handle, an anchor role, the keeper anchor + style-authority hashes in its inputs, and turnaround + plate reference inputs. There is no unanchored mode. Validates pre-generation, gates any supplied outputs, and persists a workflow-JSON provenance receipt.",
         annotations(read_only_hint = false, open_world_hint = false)
     )]
     fn canon_generate(&self, Parameters(req): Parameters<CanonGenerateRequest>) -> String {
@@ -669,7 +822,7 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Convert a project PNG under a canon record: the record's palette governs a colour remap (nearest palette colour within tolerance); the result is gated against the record's proportion + register bands before anything is written. Requires a canon handle and adopted anchor lineage; lane law enforced. Without a handle this conversion does not exist.",
+        description = "Convert a project PNG under a canon record: the record's palette governs a colour remap (nearest palette colour within its tolerance), and the converted artifact is gated against the record's proportion + register bands before anything is written. Requires a canon handle and adopted anchor lineage; lane law enforced. Without a handle this conversion does not exist — the other conversion tools keep their unhandled behaviour.",
         annotations(read_only_hint = false, open_world_hint = false)
     )]
     fn canon_convert(&self, Parameters(req): Parameters<CanonConvertRequest>) -> String {
@@ -699,32 +852,381 @@ impl Lumen {
         }
     }
 
-    // Generated-media backup (src/hf_upload.rs): the estate rule
-    // that finished generated media uploads to Hugging Face
-    // immediately, labelled candidate. Lane-neutral machinery —
-    // dataset, manifest and metadata are all parameters; no content
-    // lives in the tool. MCP surface only (no A2A registration).
+    // Engine core (U1-U3, lumen-engine): thin wrappers over
+    // lumen_engine::eval::EngineSession. Alphabetical within
+    // this block.
     #[tool(
-        description = "Upload generated media to a Hugging Face dataset from a manifest (manifest_path, or manifest inline): every file's sha256 is asserted before upload, identical remote files are skipped, a different remote hash is a hard stop, metadata rows merge into the dataset's metadata file in the same commit, verified by LFS sha256 read-back; pending_flag_path is removed only after verification passes. Token read from `pass` at runtime (entry named by pass_entry), never logged or persisted. dry_run returns the validated plan (no token read, no network). Errors carry a machine-readable `kind` (secret_unavailable = pass entry unreadable; nothing attempted).",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = false,
-            idempotent_hint = true,
-            open_world_hint = true
-        )
+        description = "Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact. The snapshot is exactly the canonical pose serialization whose hash engine_step, engine_seek and engine_pose report (one serialization, one hash).",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
-    async fn hf_dataset_upload(
+    fn engine_capture(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let capture = self.with_engine_session(req.session_id, |session| {
+            let pose = session.pose();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "sha256": pose.hash(),
+                "pose_hash": pose.hash(),
+                "canonical": pose.canonical(),
+            }))
+        });
+        match capture {
+            Ok(capture) => ok_json(&capture),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Parse, validate and freeze-check a torogao-motion-clip/2 document (project-relative) into an engine session; returns the freeze hash and census. Malformed documents are refused with the format's typed TG-CLIP-* codes; channels targeting nodes, morphs or parameters the rig does not declare are refused.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_clip_load(&self, Parameters(req): Parameters<EngineClipLoadRequest>) -> String {
+        let bytes = match self.read_engine_document(&req.path) {
+            Ok(bytes) => bytes,
+            Err(e) => return e,
+        };
+        let loaded = self.with_engine_session(req.session_id, |session| {
+            let clip = session
+                .load_clip(&bytes)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "name": clip.name,
+                "freeze_sha256": clip.computed_sha256,
+                "frozen": clip.freeze_sha256.is_some(),
+                "channels": clip.channels.len(),
+                "keys": clip.channels.iter().map(|c| c.keys.len()).sum::<usize>(),
+                "range": [clip.range_start, clip.range_end],
+                "loop_range": clip.loop_range.map(|(s, e)| [s, e]),
+            }))
+        });
+        match loaded {
+            Ok(report) => ok_json(&report),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Canon-gate a sprite/atlas asset (project-relative) against a canon record and, on PASS only, bind it into an engine session as a sprite delivery with a provenance record (canon record hash, asset SHA-256, keeper-chain head), appending one entry to the project delivery ledger (engine/deliveries.jsonl). On gate FAIL nothing is bound and nothing is written: drift returns the gate's drift_detected refusal, an absent or unadopted anchor its typed refusal, an unknown record pin record_stale.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_deliver_asset(
         &self,
-        Parameters(req): Parameters<HfDatasetUploadRequest>,
+        Parameters(req): Parameters<EngineDeliverAssetRequest>,
     ) -> String {
+        // (a) Session first: an unknown session refuses before
+        // any file is read, gated, bound, or written.
+        {
+            let registry = match self.engine_sessions.lock() {
+                Ok(registry) => registry,
+                Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+            };
+            if !registry.sessions.contains_key(&req.session_id) {
+                return engine_err(
+                    "LMN-SESSION-UNKNOWN",
+                    format!("no engine session {}", req.session_id),
+                );
+            }
+        }
         let root = match project_root() {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        let ctx = HfUploadContext::production(&req.pass_entry);
-        match hf_upload::hf_dataset_upload(&root, &req, &ctx).await {
+        // (a) The asset, resolved + read under the project root.
+        let resolved = match resolve_engine_asset_path(&root, &req.source_path) {
+            Ok(path) => path,
+            Err(e) => return e,
+        };
+        let bytes = match std::fs::read(&resolved) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                return engine_err("LMN-PATH-NOT-FOUND", format!("{}: {e}", req.source_path));
+            }
+        };
+        let asset_sha256 = canon_record::sha256_hex(&bytes);
+        let measurements: canon_record::Measurements =
+            match serde_json::from_value(req.measurements) {
+                Ok(m) => m,
+                Err(e) => return err_json(format!("bad measurements: {e}")),
+            };
+        // (b) The canon gate, the same lumen::canon::canon_gate
+        // the canon_gate tool serves — no parallel gate. FAIL
+        // is a typed refusal and nothing below runs, so on FAIL
+        // nothing is bound and nothing is written.
+        let verdict = match lumen::canon::canon_gate(
+            &root,
+            &lumen::canon::GateRequest {
+                handle: req.handle.clone(),
+                record_sha256: req.record_sha256.clone(),
+                caller_lane: req.caller_lane.clone(),
+                anchor_sha256: req.anchor_sha256.clone(),
+                measurements,
+            },
+        ) {
+            Ok(verdict) => verdict,
+            Err(e) => return canon_err(e),
+        };
+        if let canon_record::GateVerdict::Refused(refusal) = verdict {
+            return canon_err(refusal);
+        }
+        // Provenance: the record's keeper-chain head, read back
+        // through the same resolved-record surface canon_resolve
+        // serves.
+        let keeper_chain_sha256 = match lumen::canon::canon_resolve(
+            &root,
+            &lumen::canon::ResolveRequest {
+                handle: req.handle.clone(),
+                record_sha256: req.record_sha256.clone(),
+                caller_lane: req.caller_lane.clone(),
+            },
+        ) {
+            Ok(summary) => summary.chain_head_sha256,
+            Err(e) => return canon_err(e),
+        };
+        // (c)+(d) Ledger, then binding, under the registry lock:
+        // the ledger append runs first so a ledger failure
+        // leaves the session untouched, and the bind cannot
+        // fail once the session is in hand. A session closed
+        // since step (a) refuses here with nothing written.
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        let session = match registry.sessions.get_mut(&req.session_id) {
+            Some(session) => session,
+            None => {
+                return engine_err(
+                    "LMN-SESSION-UNKNOWN",
+                    format!("no engine session {}", req.session_id),
+                );
+            }
+        };
+        let (rig_name, node) = {
+            let rig = session.rig();
+            let node = rig
+                .sprites
+                .iter()
+                .find(|sprite| sprite.atlas == req.source_path)
+                .map(|sprite| rig.nodes[sprite.node].id.clone());
+            (rig.name.clone(), node)
+        };
+        let entry = serde_json::json!({
+            "session_id": req.session_id,
+            "rig_name": rig_name,
+            "handle": req.handle,
+            "node": node,
+            "source_path": req.source_path,
+            "asset_sha256": asset_sha256,
+            "record_sha256": req.record_sha256,
+            "keeper_chain_sha256": keeper_chain_sha256,
+            "anchor_sha256": req.anchor_sha256,
+            "caller_lane": req.caller_lane,
+        });
+        let seq = match append_delivery_ledger(&root, entry) {
+            Ok(seq) => seq,
+            Err(e) => return e,
+        };
+        session.bind_delivery(lumen_engine::eval::DeliveredAsset {
+            handle: req.handle.clone(),
+            node: node.clone(),
+            source_path: req.source_path.clone(),
+            asset_sha256: asset_sha256.clone(),
+            record_sha256: req.record_sha256.clone(),
+            keeper_chain_sha256: keeper_chain_sha256.clone(),
+            caller_lane: req.caller_lane.clone(),
+        });
+        ok_json(&serde_json::json!({
+            "session_id": req.session_id,
+            "handle": req.handle,
+            "node": node,
+            "source_path": req.source_path,
+            "asset_sha256": asset_sha256,
+            "record_sha256": req.record_sha256,
+            "keeper_chain_sha256": keeper_chain_sha256,
+            "anchor_sha256": req.anchor_sha256,
+            "caller_lane": req.caller_lane,
+            "gate": "pass",
+            "ledger_path": DELIVERY_LEDGER_PATH,
+            "ledger_seq": seq,
+        }))
+    }
+
+    #[tool(
+        description = "Resolved face channel values of an engine session at its current frame: the session's loaded face blocks (Fac_* panel morphs and mat.* material channels) solved and composed by the facestate module. Empty when no loaded clip carries a face block.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_face_state(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let state = self.with_engine_session(req.session_id, |session| {
+            let pose = session.pose();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "channels": pose.face.iter().map(|(id, v)| serde_json::json!({
+                    "id": id, "value": v,
+                })).collect::<Vec<_>>(),
+            }))
+        });
+        match state {
+            Ok(state) => ok_json(&state),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Current pose of an engine session: per-node world transforms, parameter values, morph weights and sprite cell selections, plus the canonical pose hash.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_pose(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let pose =
+            self.with_engine_session(req.session_id, |session| Ok(pose_json(session.pose())));
+        match pose {
+            Ok(pose) => ok_json(&pose),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Evaluate an engine session at an absolute integer frame (pure recompute; seek equals step bit for bit). Returns the frame and pose hash.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_seek(&self, Parameters(req): Parameters<EngineSeekRequest>) -> String {
+        let result = self.with_engine_session(req.session_id, |session| {
+            let pose = session
+                .seek(req.frame)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "pose_hash": pose.hash(),
+            }))
+        });
+        match result {
             Ok(report) => ok_json(&report),
-            Err(e) => serde_json::json!({"error": e.to_string(), "kind": e.kind()}).to_string(),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Drop an engine session, freeing its registry slot.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_session_close(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        match registry.sessions.remove(&req.session_id) {
+            Some(_) => ok_json(&serde_json::json!({
+                "session_id": req.session_id, "closed": true,
+            })),
+            None => engine_err(
+                "LMN-SESSION-UNKNOWN",
+                format!("no engine session {}", req.session_id),
+            ),
+        }
+    }
+
+    #[tool(
+        description = "Load a lumen-rig/1 document (project-relative) and open an evaluator session (bounded: 8 live sessions, monotonic ids). Returns the session id and rig summary. A missing or invalid rig is a typed refusal.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_session_open(&self, Parameters(req): Parameters<EngineSessionOpenRequest>) -> String {
+        let bytes = match self.read_engine_document(&req.rig_path) {
+            Ok(bytes) => bytes,
+            Err(e) => return e,
+        };
+        let rig = match Rig::parse(&bytes) {
+            Ok(rig) => rig,
+            Err(e) => return engine_err(e.code(), e.message().to_string()),
+        };
+        let summary = serde_json::json!({
+            "rig_name": rig.name,
+            "nodes": rig.nodes.len(),
+            "parameters": rig.parameters.len(),
+            "morphs": rig.morphs.len(),
+            "sprites": rig.sprites.len(),
+            "constraints": rig.constraints.len(),
+        });
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        if registry.sessions.len() >= ENGINE_SESSIONS_MAX {
+            return engine_err(
+                "LMN-SESSION-FULL",
+                format!("{ENGINE_SESSIONS_MAX} engine sessions already live"),
+            );
+        }
+        let session_id = registry.next_id;
+        registry.next_id += 1;
+        let session = EngineSession::new(rig);
+        let pose_hash = session.pose().hash();
+        registry.sessions.insert(session_id, session);
+        ok_json(&serde_json::json!({
+            "session_id": session_id,
+            "frame": 0,
+            "pose_hash": pose_hash,
+            "rig": summary,
+        }))
+    }
+
+    #[tool(
+        description = "Engine session status: rig summary, current frame, and the loaded clips with their freeze hashes.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_session_status(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let status = self.with_engine_session(req.session_id, |session| {
+            let rig = session.rig();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "rig_name": rig.name,
+                "nodes": rig.nodes.len(),
+                "parameters": rig.parameters.len(),
+                "frame": session.frame(),
+                "pose_hash": session.pose().hash(),
+                "clips": session.clips().iter().map(|c| serde_json::json!({
+                    "name": c.name,
+                    "freeze_sha256": c.computed_sha256,
+                    "frozen": c.freeze_sha256.is_some(),
+                    "channels": c.channels.len(),
+                    "keys": c.channels.iter().map(|ch| ch.keys.len()).sum::<usize>(),
+                })).collect::<Vec<_>>(),
+                "deliveries": session.deliveries().iter().map(|d| serde_json::json!({
+                    "handle": d.handle,
+                    "node": d.node,
+                    "source_path": d.source_path,
+                    "asset_sha256": d.asset_sha256,
+                    "record_sha256": d.record_sha256,
+                    "keeper_chain_sha256": d.keeper_chain_sha256,
+                    "caller_lane": d.caller_lane,
+                })).collect::<Vec<_>>(),
+            }))
+        });
+        match status {
+            Ok(status) => ok_json(&status),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Advance an engine session N frames (1..=3600, default 1) at the fixed step; returns the new frame and pose hash.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_step(&self, Parameters(req): Parameters<EngineStepRequest>) -> String {
+        let frames = req.frames.unwrap_or(1);
+        let result = self.with_engine_session(req.session_id, |session| {
+            let pose = session
+                .step(frames)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "pose_hash": pose.hash(),
+            }))
+        });
+        match result {
+            Ok(report) => ok_json(&report),
+            Err(e) => e,
         }
     }
 }
@@ -749,34 +1251,6 @@ impl ServerHandler for Lumen {
         self.tool_router.call(tcc).await
     }
 
-    /// The served surface is the profile-filtered router's own. The
-    /// `#[tool_handler]` default would rebuild a fresh
-    /// `Self::tool_router()` for the generated list/get methods and
-    /// leak every profile's tools into a scoped launch, so both are
-    /// written here against `self.tool_router` (whose disabled set is
-    /// the launch profile).
-    async fn list_tools(
-        &self,
-        _request: Option<PaginatedRequestParams>,
-        context: RequestContext<RoleServer>,
-    ) -> Result<ListToolsResult, ErrorData> {
-        let supports_cache_hints = context
-            .protocol_version()
-            .is_some_and(|version| version >= ProtocolVersion::V_2026_07_28);
-        Ok(ListToolsResult {
-            result_type: Some(ResultType::COMPLETE),
-            tools: self.tool_router.list_all(),
-            meta: None,
-            next_cursor: None,
-            ttl_ms: supports_cache_hints.then_some(0),
-            cache_scope: supports_cache_hints.then_some(CacheScope::Public),
-        })
-    }
-
-    fn get_tool(&self, name: &str) -> Option<Tool> {
-        self.tool_router.get(name).cloned()
-    }
-
     /// Modern era only: `server/discover` advertises exactly this
     /// one version and the SDK validates every request's `_meta`
     /// against it.
@@ -789,7 +1263,7 @@ impl ServerHandler for Lumen {
             .with_server_info(
                 Implementation::new("lumen", env!("CARGO_PKG_VERSION")).with_title("Lumen"),
             )
-            .with_instructions("lumen — Lux in motu. Cross-media conversion engine: deterministic, code-first bridging between 2D art, 3D models and engine formats. Tools: inspect PNGs and validate atlases, list and apply style grade presets, inspect and grade VRM avatars, discover Bevy Remote Protocol endpoints, and drive the character factory (records in, 2D and 3D out). Generation (folded in, D-143; lumen names since D-1041): lumen_status, lumen_models, lumen_txt2img, lumen_img2img, lumen_img2img_regional (composites keep their regions through the unify pass) — image generation under the configured lane profile. Backup: hf_dataset_upload uploads finished generated media to a Hugging Face dataset from a sha256 manifest (the generated-media backup rule), verified by LFS read-back.")
+            .with_instructions("lumen — Lux in motu. Cross-media conversion engine: deterministic, code-first bridging between 2D art, 3D models and engine formats. Tools: inspect PNGs and validate atlases, list and apply style grade presets, inspect and grade VRM avatars, discover Bevy Remote Protocol endpoints, and drive the character factory (records in, 2D and 3D out). Generation (atelier folded in, D-143): lumen_status, lumen_models, lumen_txt2img, lumen_img2img — image generation under the configured lane profile.")
     }
 }
 
@@ -955,7 +1429,6 @@ fn run_cli(command: Command) -> i32 {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
-    let tool_profile = cli.profile;
     if let Some(command) = cli.command {
         std::process::exit(run_cli(command));
     }
@@ -977,7 +1450,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .into());
     }
     // The generation lane fails closed the same way: a named or
-    // present generation config that does not validate refuses startup.
+    // present atelier config that does not validate refuses startup.
     // Only an absent default config leaves the lane unconfigured.
     let generation = match generation::setup()? {
         GenerationSetup::Ready(lane) => {
@@ -987,12 +1460,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         GenerationSetup::Unconfigured { expected_path } => {
             tracing::warn!(
                 path = %expected_path.display(),
-                "no generation config; generation tools will refuse with config_missing"
+                "no atelier config; generation tools will refuse with config_missing"
             );
             GenerationState::Unconfigured { expected_path }
         }
     };
-    let handler = Lumen::new(Arc::new(Enforcer::new(policy)), generation, tool_profile);
+    let handler = Lumen::new(Arc::new(Enforcer::new(policy)), generation);
     serve_modern(handler).await
 }
 

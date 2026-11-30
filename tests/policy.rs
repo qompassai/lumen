@@ -18,23 +18,31 @@ use lumen::policy::{
 use serde_json::{Map, Value, json};
 
 const REGISTERED: &[&str] = &[
+    "lumen_img2img",
+    "lumen_models",
+    "lumen_status",
+    "lumen_txt2img",
     "bevy_discover",
     "canon_convert",
     "canon_gate",
     "canon_generate",
     "canon_resolve",
-    "hf_dataset_upload",
-    "lumen_img2img",
-    "lumen_img2img_regional",
-    "lumen_models",
-    "lumen_status",
-    "lumen_txt2img",
     "sprite_info",
     "style_apply",
     "style_list",
     "validate_atlas",
     "vrm_grade",
     "vrm_inspect",
+    "engine_capture",
+    "engine_clip_load",
+    "engine_deliver_asset",
+    "engine_face_state",
+    "engine_pose",
+    "engine_seek",
+    "engine_session_close",
+    "engine_session_open",
+    "engine_session_status",
+    "engine_step",
 ];
 const STDIO_REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -74,7 +82,7 @@ fn loosened_policy() -> String {
 }
 
 fn run_cli(subcommand: &str, policy_file: Option<&std::path::Path>) -> (i32, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_lumen"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_lumen-mcp-server"));
     cmd.args(["policy", subcommand]).env_remove("LUMEN_POLICY");
     if let Some(path) = policy_file {
         cmd.env("LUMEN_POLICY", path);
@@ -107,12 +115,11 @@ fn modern_meta() -> Value {
 /// tools/call per item, each carrying `_meta`. Returns the
 /// JSON-RPC responses for the tool calls, in order.
 fn stdio_session(project: &std::path::Path, calls: &[(&str, Value)]) -> Vec<Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lumen"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lumen-mcp-server"))
         .env_remove("LUMEN_POLICY")
         .env_remove("LUMEN_ALLOW_REMOTE_BRP")
         // The folded generation lane reads a default config from
         // $HOME; keep stdio spawns hermetic (atelier fold, D-143).
-        .env_remove("LUMEN_CONFIG")
         .env_remove("ATELIER_CONFIG")
         .env("HOME", project)
         .env("LUMEN_PROJECT_ROOT", project)
@@ -359,7 +366,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 17")); // + lumen_img2img_regional (L7)
+    assert!(out.contains("registered tools: 25"));
 }
 
 #[test]

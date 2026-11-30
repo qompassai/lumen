@@ -35,25 +35,11 @@ fn modern_meta() -> Value {
 /// (method, params) request in order with `_meta` stamped into
 /// its params, returning the JSON-RPC replies in order.
 fn stdio_requests(project: &std::path::Path, requests: &[(&str, Value)]) -> Vec<Value> {
-    stdio_requests_with_args(project, requests, &[])
-}
-
-fn stdio_full_requests(project: &std::path::Path, requests: &[(&str, Value)]) -> Vec<Value> {
-    stdio_requests_with_args(project, requests, &["--profile", "full"])
-}
-
-fn stdio_requests_with_args(
-    project: &std::path::Path,
-    requests: &[(&str, Value)],
-    args: &[&str],
-) -> Vec<Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lumen"))
-        .args(args)
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lumen-mcp-server"))
         .env_remove("LUMEN_POLICY")
         .env_remove("LUMEN_ALLOW_REMOTE_BRP")
         // The folded generation lane reads a default config from
         // $HOME; keep stdio spawns hermetic (atelier fold, D-143).
-        .env_remove("LUMEN_CONFIG")
         .env_remove("ATELIER_CONFIG")
         .env("HOME", project)
         .env("LUMEN_PROJECT_ROOT", project)
@@ -138,7 +124,7 @@ fn write_fixture_doc(root: &std::path::Path) {
 #[test]
 fn stdio_tools_list_includes_style_ops() {
     let project = tempfile::tempdir().expect("tempdir");
-    let replies = stdio_full_requests(project.path(), &[("tools/list", json!({}))]);
+    let replies = stdio_requests(project.path(), &[("tools/list", json!({}))]);
     let tools = replies[0]["result"]["tools"]
         .as_array()
         .expect("tools array");
@@ -152,9 +138,17 @@ fn stdio_tools_list_includes_style_ops() {
             "canon_gate",
             "canon_generate",
             "canon_resolve",
-            "hf_dataset_upload",
+            "engine_capture",
+            "engine_clip_load",
+            "engine_deliver_asset",
+            "engine_face_state",
+            "engine_pose",
+            "engine_seek",
+            "engine_session_close",
+            "engine_session_open",
+            "engine_session_status",
+            "engine_step",
             "lumen_img2img",
-            "lumen_img2img_regional",
             "lumen_models",
             "lumen_status",
             "lumen_txt2img",
