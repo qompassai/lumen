@@ -1,0 +1,878 @@
+{
+ "format": "lumen-ingest-profile/1",
+ "name": "valve-biped",
+ "version": 1,
+ "ecosystem": "Source engine ValveBiped, as carried by SMD interchange",
+ "frame": {
+  "x": "forward",
+  "y": "left",
+  "z": "up",
+  "handedness": "right"
+ },
+ "unit_meters": 0.0254,
+ "sources": [
+  "Valve Developer Wiki, 'SMD' and '$definebone'/ValveBiped bone naming (Bip01 hierarchy)",
+  "Valve Developer Wiki, 'Coordinates': Source is right-handed, Z up, 1 unit = 1 inch at model scale",
+  "Bone names and hierarchy: the standard ValveBiped set shipped with Half-Life 2 / SFM content"
+ ],
+ "notes": "Phase 0 reference profile: rest pose is the biped reference pose (arms along +/-Y, legs along -Z). Flexion axes are declared per hinge joint as data (the D17 lesson: axes are measured/declared, never assumed to be a local principal axis).",
+ "joints": [
+  {
+   "name": "ValveBiped.Bip01_Pelvis",
+   "parent": null,
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    39
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_Spine",
+   "parent": "ValveBiped.Bip01_Pelvis",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    4
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_Spine1",
+   "parent": "ValveBiped.Bip01_Spine",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    0,
+    5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_Spine2",
+   "parent": "ValveBiped.Bip01_Spine1",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_Neck",
+   "parent": "ValveBiped.Bip01_Spine2",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    6
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_Head",
+   "parent": "ValveBiped.Bip01_Neck",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    3.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Clavicle",
+   "parent": "ValveBiped.Bip01_Spine2",
+   "class": "required",
+   "rest_offset": [
+    0,
+    2.5,
+    5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_UpperArm",
+   "parent": "ValveBiped.Bip01_L_Clavicle",
+   "class": "required",
+   "rest_offset": [
+    0,
+    5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Forearm",
+   "parent": "ValveBiped.Bip01_L_UpperArm",
+   "class": "required",
+   "rest_offset": [
+    0,
+    11,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    0,
+    -1
+   ],
+   "flexion_note": "positive rotation about -Z swings the forearm from +Y (rest, pointing left) toward +X (forward): elbow flexion"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Hand",
+   "parent": "ValveBiped.Bip01_L_Forearm",
+   "class": "required",
+   "rest_offset": [
+    0,
+    10.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger0",
+   "parent": "ValveBiped.Bip01_L_Hand",
+   "class": "optional",
+   "rest_offset": [
+    1.2,
+    2.0,
+    -0.4
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger01",
+   "parent": "ValveBiped.Bip01_L_Finger0",
+   "class": "optional",
+   "rest_offset": [
+    0.5,
+    1.6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger02",
+   "parent": "ValveBiped.Bip01_L_Finger01",
+   "class": "optional",
+   "rest_offset": [
+    0.3,
+    1.3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger1",
+   "parent": "ValveBiped.Bip01_L_Hand",
+   "class": "optional",
+   "rest_offset": [
+    0.4,
+    3.6,
+    0.9
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger11",
+   "parent": "ValveBiped.Bip01_L_Finger1",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger12",
+   "parent": "ValveBiped.Bip01_L_Finger11",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger2",
+   "parent": "ValveBiped.Bip01_L_Hand",
+   "class": "optional",
+   "rest_offset": [
+    0.050000000000000044,
+    3.6,
+    0.35
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger21",
+   "parent": "ValveBiped.Bip01_L_Finger2",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger22",
+   "parent": "ValveBiped.Bip01_L_Finger21",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger3",
+   "parent": "ValveBiped.Bip01_L_Hand",
+   "class": "optional",
+   "rest_offset": [
+    -0.29999999999999993,
+    3.6,
+    -0.20000000000000007
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger31",
+   "parent": "ValveBiped.Bip01_L_Finger3",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger32",
+   "parent": "ValveBiped.Bip01_L_Finger31",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger4",
+   "parent": "ValveBiped.Bip01_L_Hand",
+   "class": "optional",
+   "rest_offset": [
+    -0.6499999999999998,
+    3.6,
+    -0.7500000000000001
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger41",
+   "parent": "ValveBiped.Bip01_L_Finger4",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger42",
+   "parent": "ValveBiped.Bip01_L_Finger41",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Thigh",
+   "parent": "ValveBiped.Bip01_Pelvis",
+   "class": "required",
+   "rest_offset": [
+    0,
+    3.9,
+    -1.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Calf",
+   "parent": "ValveBiped.Bip01_L_Thigh",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    -17.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    1,
+    0
+   ],
+   "flexion_note": "positive rotation about +Y swings the shin from -Z (down) toward -X (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Foot",
+   "parent": "ValveBiped.Bip01_L_Calf",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    -17
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Toe0",
+   "parent": "ValveBiped.Bip01_L_Foot",
+   "class": "required",
+   "rest_offset": [
+    4.5,
+    0,
+    -2.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Clavicle",
+   "parent": "ValveBiped.Bip01_Spine2",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -2.5,
+    5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_UpperArm",
+   "parent": "ValveBiped.Bip01_R_Clavicle",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Forearm",
+   "parent": "ValveBiped.Bip01_R_UpperArm",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -11,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    0,
+    -1
+   ],
+   "flexion_note": "positive rotation about -Z swings the forearm from +Y (rest, pointing left) toward +X (forward): elbow flexion"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Hand",
+   "parent": "ValveBiped.Bip01_R_Forearm",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -10.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger0",
+   "parent": "ValveBiped.Bip01_R_Hand",
+   "class": "optional",
+   "rest_offset": [
+    1.2,
+    -2.0,
+    -0.4
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger01",
+   "parent": "ValveBiped.Bip01_R_Finger0",
+   "class": "optional",
+   "rest_offset": [
+    0.5,
+    -1.6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger02",
+   "parent": "ValveBiped.Bip01_R_Finger01",
+   "class": "optional",
+   "rest_offset": [
+    0.3,
+    -1.3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger1",
+   "parent": "ValveBiped.Bip01_R_Hand",
+   "class": "optional",
+   "rest_offset": [
+    0.4,
+    -3.6,
+    0.9
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger11",
+   "parent": "ValveBiped.Bip01_R_Finger1",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger12",
+   "parent": "ValveBiped.Bip01_R_Finger11",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger2",
+   "parent": "ValveBiped.Bip01_R_Hand",
+   "class": "optional",
+   "rest_offset": [
+    0.050000000000000044,
+    -3.6,
+    0.35
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger21",
+   "parent": "ValveBiped.Bip01_R_Finger2",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger22",
+   "parent": "ValveBiped.Bip01_R_Finger21",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger3",
+   "parent": "ValveBiped.Bip01_R_Hand",
+   "class": "optional",
+   "rest_offset": [
+    -0.29999999999999993,
+    -3.6,
+    -0.20000000000000007
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger31",
+   "parent": "ValveBiped.Bip01_R_Finger3",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger32",
+   "parent": "ValveBiped.Bip01_R_Finger31",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger4",
+   "parent": "ValveBiped.Bip01_R_Hand",
+   "class": "optional",
+   "rest_offset": [
+    -0.6499999999999998,
+    -3.6,
+    -0.7500000000000001
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger41",
+   "parent": "ValveBiped.Bip01_R_Finger4",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger42",
+   "parent": "ValveBiped.Bip01_R_Finger41",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    -1.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Thigh",
+   "parent": "ValveBiped.Bip01_Pelvis",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -3.9,
+    -1.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Calf",
+   "parent": "ValveBiped.Bip01_R_Thigh",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    -17.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    1,
+    0
+   ],
+   "flexion_note": "positive rotation about +Y swings the shin from -Z (down) toward -X (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Foot",
+   "parent": "ValveBiped.Bip01_R_Calf",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0,
+    -17
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Toe0",
+   "parent": "ValveBiped.Bip01_R_Foot",
+   "class": "required",
+   "rest_offset": [
+    4.5,
+    0,
+    -2.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "morphs": []
+}

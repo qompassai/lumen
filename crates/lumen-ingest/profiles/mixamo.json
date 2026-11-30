@@ -1,0 +1,877 @@
+{
+ "format": "lumen-ingest-profile/1",
+ "name": "mixamo",
+ "version": 1,
+ "ecosystem": "Adobe Mixamo auto-rig skeleton (mixamorig: prefix)",
+ "frame": {
+  "x": "left",
+  "y": "up",
+  "z": "forward",
+  "handedness": "right"
+ },
+ "unit_meters": 0.01,
+ "sources": [
+  "Adobe Mixamo documentation and export practice: mixamorig:-prefixed joint names, FBX exports in centimetres, Y up",
+  "Mixamo rig structure: Hips/Spine/Spine1/Spine2 chain, three-segment finger chains per hand"
+ ],
+ "notes": "Phase 0 reference profile. Spine1 is an intermediate spine segment the canonical reference rig has no counterpart for; it rides the drop list.",
+ "joints": [
+  {
+   "name": "mixamorig:Hips",
+   "parent": null,
+   "class": "required",
+   "rest_offset": [
+    0,
+    95,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:Spine",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    0,
+    8,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:Spine1",
+   "parent": "mixamorig:Spine",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    9,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:Spine2",
+   "parent": "mixamorig:Spine1",
+   "class": "required",
+   "rest_offset": [
+    0,
+    9,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:Neck",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    0,
+    12,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:Head",
+   "parent": "mixamorig:Neck",
+   "class": "required",
+   "rest_offset": [
+    0,
+    8,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftShoulder",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    12,
+    6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftArm",
+   "parent": "mixamorig:LeftShoulder",
+   "class": "required",
+   "rest_offset": [
+    16,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftForeArm",
+   "parent": "mixamorig:LeftArm",
+   "class": "required",
+   "rest_offset": [
+    28,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    -1,
+    0
+   ],
+   "flexion_note": "positive rotation about -Y swings the forearm from +/-X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "mixamorig:LeftHand",
+   "parent": "mixamorig:LeftForeArm",
+   "class": "required",
+   "rest_offset": [
+    25,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb2",
+   "parent": "mixamorig:LeftHandThumb1",
+   "class": "optional",
+   "rest_offset": [
+    4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb3",
+   "parent": "mixamorig:LeftHandThumb2",
+   "class": "optional",
+   "rest_offset": [
+    3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex2",
+   "parent": "mixamorig:LeftHandIndex1",
+   "class": "optional",
+   "rest_offset": [
+    4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex3",
+   "parent": "mixamorig:LeftHandIndex2",
+   "class": "optional",
+   "rest_offset": [
+    3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle2",
+   "parent": "mixamorig:LeftHandMiddle1",
+   "class": "optional",
+   "rest_offset": [
+    4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle3",
+   "parent": "mixamorig:LeftHandMiddle2",
+   "class": "optional",
+   "rest_offset": [
+    3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing2",
+   "parent": "mixamorig:LeftHandRing1",
+   "class": "optional",
+   "rest_offset": [
+    4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing3",
+   "parent": "mixamorig:LeftHandRing2",
+   "class": "optional",
+   "rest_offset": [
+    3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky2",
+   "parent": "mixamorig:LeftHandPinky1",
+   "class": "optional",
+   "rest_offset": [
+    4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky3",
+   "parent": "mixamorig:LeftHandPinky2",
+   "class": "optional",
+   "rest_offset": [
+    3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftUpLeg",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    10,
+    -3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftLeg",
+   "parent": "mixamorig:LeftUpLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -42,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "mixamorig:LeftFoot",
+   "parent": "mixamorig:LeftLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -41,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:LeftToeBase",
+   "parent": "mixamorig:LeftFoot",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -6,
+    12
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightShoulder",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    -12,
+    6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightArm",
+   "parent": "mixamorig:RightShoulder",
+   "class": "required",
+   "rest_offset": [
+    -16,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightForeArm",
+   "parent": "mixamorig:RightArm",
+   "class": "required",
+   "rest_offset": [
+    -28,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    -1,
+    0
+   ],
+   "flexion_note": "positive rotation about -Y swings the forearm from +/-X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "mixamorig:RightHand",
+   "parent": "mixamorig:RightForeArm",
+   "class": "required",
+   "rest_offset": [
+    -25,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb2",
+   "parent": "mixamorig:RightHandThumb1",
+   "class": "optional",
+   "rest_offset": [
+    -4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb3",
+   "parent": "mixamorig:RightHandThumb2",
+   "class": "optional",
+   "rest_offset": [
+    -3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex2",
+   "parent": "mixamorig:RightHandIndex1",
+   "class": "optional",
+   "rest_offset": [
+    -4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex3",
+   "parent": "mixamorig:RightHandIndex2",
+   "class": "optional",
+   "rest_offset": [
+    -3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle2",
+   "parent": "mixamorig:RightHandMiddle1",
+   "class": "optional",
+   "rest_offset": [
+    -4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle3",
+   "parent": "mixamorig:RightHandMiddle2",
+   "class": "optional",
+   "rest_offset": [
+    -3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing2",
+   "parent": "mixamorig:RightHandRing1",
+   "class": "optional",
+   "rest_offset": [
+    -4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing3",
+   "parent": "mixamorig:RightHandRing2",
+   "class": "optional",
+   "rest_offset": [
+    -3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -6,
+    -1,
+    2
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky2",
+   "parent": "mixamorig:RightHandPinky1",
+   "class": "optional",
+   "rest_offset": [
+    -4,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky3",
+   "parent": "mixamorig:RightHandPinky2",
+   "class": "optional",
+   "rest_offset": [
+    -3.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightUpLeg",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    -10,
+    -3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightLeg",
+   "parent": "mixamorig:RightUpLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -42,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "mixamorig:RightFoot",
+   "parent": "mixamorig:RightLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -41,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:RightToeBase",
+   "parent": "mixamorig:RightFoot",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -6,
+    12
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "morphs": []
+}

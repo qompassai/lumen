@@ -1,0 +1,164 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "mixamo->ingest-reference",
+ "source_profile": "mixamo",
+ "source_profile_version": 1,
+ "target_rig": "ingest-reference-rig",
+ "leg_length": {
+  "source_hip": "mixamorig:LeftUpLeg",
+  "source_ankle": "mixamorig:LeftFoot",
+  "target_hip": "upper_leg.L",
+  "target_ankle": "foot.L"
+ },
+ "joints": {
+  "mixamorig:Hips": "hips",
+  "mixamorig:Spine": "spine",
+  "mixamorig:Spine2": "chest",
+  "mixamorig:Neck": "neck",
+  "mixamorig:Head": "head",
+  "mixamorig:LeftShoulder": "shoulder.L",
+  "mixamorig:LeftArm": "upper_arm.L",
+  "mixamorig:LeftForeArm": "lower_arm.L",
+  "mixamorig:LeftHand": "hand.L",
+  "mixamorig:RightShoulder": "shoulder.R",
+  "mixamorig:RightArm": "upper_arm.R",
+  "mixamorig:RightForeArm": "lower_arm.R",
+  "mixamorig:RightHand": "hand.R",
+  "mixamorig:LeftUpLeg": "upper_leg.L",
+  "mixamorig:LeftLeg": "lower_leg.L",
+  "mixamorig:LeftFoot": "foot.L",
+  "mixamorig:LeftToeBase": "toe.L",
+  "mixamorig:RightUpLeg": "upper_leg.R",
+  "mixamorig:RightLeg": "lower_leg.R",
+  "mixamorig:RightFoot": "foot.R",
+  "mixamorig:RightToeBase": "toe.R"
+ },
+ "drop_joints": [
+  {
+   "name": "mixamorig:Spine1",
+   "reason": "intermediate spine segment; the canonical rig carries one spine and one chest node"
+  },
+  {
+   "name": "mixamorig:LeftHandThumb1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandThumb2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandThumb3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandIndex1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandIndex2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandIndex3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandRing1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandRing2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandRing3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandPinky1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandPinky2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:LeftHandPinky3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandThumb1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandThumb2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandThumb3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandIndex1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandIndex2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandIndex3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandMiddle1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandMiddle2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandMiddle3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandRing1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandRing2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandRing3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandPinky1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandPinky2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "mixamorig:RightHandPinky3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  }
+ ],
+ "morphs": {},
+ "drop_morphs": []
+}

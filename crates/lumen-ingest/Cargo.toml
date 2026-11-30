@@ -1,0 +1,18 @@
+[package]
+name = "lumen-ingest"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen ingest retarget core (format-ingest plan Phase 0): skeleton profiles, hash-pinned mapping documents, unmapped-joint refusal, world-space rest-delta retargeting, and pure-function resampling onto the torogao-motion-clip/2 integer-frame grid. SFW mechanism; adapters land in later phases."
+
+[lib]
+name = "lumen_ingest"
+path = "src/lib.rs"
+
+[dependencies]
+lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"

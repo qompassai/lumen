@@ -1,0 +1,213 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "mmd-standard->ingest-reference",
+ "source_profile": "mmd-standard",
+ "source_profile_version": 1,
+ "target_rig": "ingest-reference-rig",
+ "leg_length": {
+  "source_hip": "左足",
+  "source_ankle": "左足首",
+  "target_hip": "upper_leg.L",
+  "target_ankle": "foot.L"
+ },
+ "joints": {
+  "センター": "hips",
+  "上半身": "spine",
+  "上半身2": "chest",
+  "首": "neck",
+  "頭": "head",
+  "左肩": "shoulder.L",
+  "左腕": "upper_arm.L",
+  "左ひじ": "lower_arm.L",
+  "左手首": "hand.L",
+  "右肩": "shoulder.R",
+  "右腕": "upper_arm.R",
+  "右ひじ": "lower_arm.R",
+  "右手首": "hand.R",
+  "左足": "upper_leg.L",
+  "左ひざ": "lower_leg.L",
+  "左足首": "foot.L",
+  "左足先": "toe.L",
+  "右足": "upper_leg.R",
+  "右ひざ": "lower_leg.R",
+  "右足首": "foot.R",
+  "右足先": "toe.R"
+ },
+ "drop_joints": [
+  {
+   "name": "全ての親",
+   "reason": "MMD scene-root bone; carries no body motion"
+  },
+  {
+   "name": "グルーブ",
+   "reason": "groove offset bone; no canonical counterpart"
+  },
+  {
+   "name": "腰",
+   "reason": "waist bone between the center and the legs; the canonical rig roots the legs at the hips node"
+  },
+  {
+   "name": "左目",
+   "reason": "eye bone; MMD eye motion is morph-driven and the canonical rig has no eye bones"
+  },
+  {
+   "name": "右目",
+   "reason": "eye bone; MMD eye motion is morph-driven and the canonical rig has no eye bones"
+  },
+  {
+   "name": "左親指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左親指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左親指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左人指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左人指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左人指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左中指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左中指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左中指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左薬指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左薬指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左薬指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左小指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左小指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "左小指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右親指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右親指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右親指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右人指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右人指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右人指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右中指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右中指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右中指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右薬指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右薬指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右薬指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右小指０",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右小指１",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "右小指２",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  }
+ ],
+ "morphs": {
+  "あ": "Fac_Mth_Aa",
+  "まばたき": "Fac_Eye_Blink",
+  "笑い": "smile"
+ },
+ "drop_morphs": [
+  {
+   "name": "い",
+   "reason": "no canonical counterpart morph on the reference rig"
+  },
+  {
+   "name": "う",
+   "reason": "no canonical counterpart morph on the reference rig"
+  },
+  {
+   "name": "え",
+   "reason": "no canonical counterpart morph on the reference rig"
+  },
+  {
+   "name": "お",
+   "reason": "no canonical counterpart morph on the reference rig"
+  },
+  {
+   "name": "ウィンク",
+   "reason": "single-eye wink; the reference rig carries a two-eye blink channel only"
+  },
+  {
+   "name": "怒り",
+   "reason": "no canonical counterpart morph on the reference rig"
+  },
+  {
+   "name": "困る",
+   "reason": "no canonical counterpart morph on the reference rig"
+  }
+ ]
+}

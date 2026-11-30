@@ -1,0 +1,446 @@
+{
+ "format": "lumen-ingest-profile/1",
+ "name": "cmu-bvh",
+ "version": 1,
+ "ecosystem": "CMU Motion Capture Database hierarchy, as distributed in BVH form",
+ "frame": {
+  "x": "left",
+  "y": "up",
+  "z": "forward",
+  "handedness": "right"
+ },
+ "unit_meters": 0.0254,
+ "sources": [
+  "Biovision BVH format description (HIERARCHY/OFFSET/CHANNELS); per-joint Euler order is read from each file's CHANNELS declaration at adapter time, never assumed",
+  "CMU Motion Capture Database (mocap.cs.cmu.edu) subject skeleton: Hips/LowerBack/Spine/Spine1 chain, HipJoint offset joints, Neck1 segment",
+  "CMU BVH conversions distributed by cgspeed: joint naming (LeftUpLeg, LeftForeArm, ToeBase) and inch units"
+ ],
+ "notes": "Phase 0 reference profile. LHipJoint/RHipJoint are offset-only joints (no rotation channels in CMU BVH); Neck1 is an intermediate neck segment. Both classes ride the mapping drop list; their rest offsets still contribute to source forward kinematics.",
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "class": "required",
+   "rest_offset": [
+    0,
+    37,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LowerBack",
+   "parent": "Hips",
+   "class": "required",
+   "rest_offset": [
+    0,
+    2.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Spine",
+   "parent": "LowerBack",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    3.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Spine1",
+   "parent": "Spine",
+   "class": "required",
+   "rest_offset": [
+    0,
+    4,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Spine1",
+   "class": "required",
+   "rest_offset": [
+    0,
+    6.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Neck1",
+   "parent": "Neck",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    1.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck1",
+   "class": "required",
+   "rest_offset": [
+    0,
+    2.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LHipJoint",
+   "parent": "Hips",
+   "class": "optional",
+   "rest_offset": [
+    1.97,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftUpLeg",
+   "parent": "LHipJoint",
+   "class": "required",
+   "rest_offset": [
+    0.7,
+    -0.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftLeg",
+   "parent": "LeftUpLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -16.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "LeftFoot",
+   "parent": "LeftLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -16,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftToeBase",
+   "parent": "LeftFoot",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -2.5,
+    5.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftShoulder",
+   "parent": "Spine1",
+   "class": "required",
+   "rest_offset": [
+    7.5,
+    1.8,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftArm",
+   "parent": "LeftShoulder",
+   "class": "required",
+   "rest_offset": [
+    4.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "LeftForeArm",
+   "parent": "LeftArm",
+   "class": "required",
+   "rest_offset": [
+    10.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    -1,
+    0
+   ],
+   "flexion_note": "positive rotation about -Y swings the forearm from +/-X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "LeftHand",
+   "parent": "LeftForeArm",
+   "class": "required",
+   "rest_offset": [
+    9.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RHipJoint",
+   "parent": "Hips",
+   "class": "optional",
+   "rest_offset": [
+    -1.97,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightUpLeg",
+   "parent": "RHipJoint",
+   "class": "required",
+   "rest_offset": [
+    -0.7,
+    -0.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightLeg",
+   "parent": "RightUpLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -16.5,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "RightFoot",
+   "parent": "RightLeg",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -16,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightToeBase",
+   "parent": "RightFoot",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -2.5,
+    5.5
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightShoulder",
+   "parent": "Spine1",
+   "class": "required",
+   "rest_offset": [
+    -7.5,
+    1.8,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightArm",
+   "parent": "RightShoulder",
+   "class": "required",
+   "rest_offset": [
+    -4.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "RightForeArm",
+   "parent": "RightArm",
+   "class": "required",
+   "rest_offset": [
+    -10.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    -1,
+    0
+   ],
+   "flexion_note": "positive rotation about -Y swings the forearm from +/-X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "RightHand",
+   "parent": "RightForeArm",
+   "class": "required",
+   "rest_offset": [
+    -9.5,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "morphs": []
+}

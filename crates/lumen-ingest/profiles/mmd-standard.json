@@ -1,0 +1,953 @@
+{
+ "format": "lumen-ingest-profile/1",
+ "name": "mmd-standard",
+ "version": 1,
+ "ecosystem": "MikuMikuDance / PMX standard bone set",
+ "frame": {
+  "x": "right",
+  "y": "up",
+  "z": "forward",
+  "handedness": "left"
+ },
+ "unit_meters": 0.08,
+ "sources": [
+  "PMX 2.0 specification (PmxEditor documentation): left-handed coordinate system, Y up; standard bone names are Japanese",
+  "Blender mmd_tools add-on: default import scale 0.08 (1 PMX unit = 0.08 m) and its coordinate conversion practice",
+  "MMD standard morph set: the canonical vowel/blink/expression morph names carried by standard models"
+ ],
+ "notes": "Phase 0 reference profile: T-pose rest as declared here. Real PMX rest poses come from each model file at adapter time (Phase 3); this profile fixes the ecosystem's joint set, naming, frame, and units. Eye bones and finger chains are optional-class; facial performance rides morph channels, not eye bones.",
+ "joints": [
+  {
+   "name": "全ての親",
+   "parent": null,
+   "class": "optional",
+   "rest_offset": [
+    0,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "センター",
+   "parent": "全ての親",
+   "class": "required",
+   "rest_offset": [
+    0,
+    10.2,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "グルーブ",
+   "parent": "センター",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "腰",
+   "parent": "センター",
+   "class": "optional",
+   "rest_offset": [
+    0,
+    0.3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "上半身",
+   "parent": "センター",
+   "class": "required",
+   "rest_offset": [
+    0,
+    1.1,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "上半身2",
+   "parent": "上半身",
+   "class": "required",
+   "rest_offset": [
+    0,
+    1.3,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "首",
+   "parent": "上半身2",
+   "class": "required",
+   "rest_offset": [
+    0,
+    1.6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "頭",
+   "parent": "首",
+   "class": "required",
+   "rest_offset": [
+    0,
+    0.7,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左目",
+   "parent": "頭",
+   "class": "optional",
+   "rest_offset": [
+    -0.45,
+    0.55,
+    0.55
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右目",
+   "parent": "頭",
+   "class": "optional",
+   "rest_offset": [
+    0.45,
+    0.55,
+    0.55
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左肩",
+   "parent": "上半身2",
+   "class": "required",
+   "rest_offset": [
+    -0.55,
+    1.35,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左腕",
+   "parent": "左肩",
+   "class": "required",
+   "rest_offset": [
+    -1.55,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左ひじ",
+   "parent": "左腕",
+   "class": "required",
+   "rest_offset": [
+    -1.9,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    1,
+    0
+   ],
+   "flexion_note": "positive rotation about +Y swings the forearm from -/+X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "左手首",
+   "parent": "左ひじ",
+   "class": "required",
+   "rest_offset": [
+    -1.8,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左親指０",
+   "parent": "左手首",
+   "class": "optional",
+   "rest_offset": [
+    -0.5,
+    -0.15,
+    0.35
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左親指１",
+   "parent": "左親指０",
+   "class": "optional",
+   "rest_offset": [
+    -0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左親指２",
+   "parent": "左親指１",
+   "class": "optional",
+   "rest_offset": [
+    -0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左人指０",
+   "parent": "左手首",
+   "class": "optional",
+   "rest_offset": [
+    -0.78,
+    -0.15,
+    0.18999999999999997
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左人指１",
+   "parent": "左人指０",
+   "class": "optional",
+   "rest_offset": [
+    -0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左人指２",
+   "parent": "左人指１",
+   "class": "optional",
+   "rest_offset": [
+    -0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左中指０",
+   "parent": "左手首",
+   "class": "optional",
+   "rest_offset": [
+    -1.06,
+    -0.15,
+    0.02999999999999997
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左中指１",
+   "parent": "左中指０",
+   "class": "optional",
+   "rest_offset": [
+    -0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左中指２",
+   "parent": "左中指１",
+   "class": "optional",
+   "rest_offset": [
+    -0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左薬指０",
+   "parent": "左手首",
+   "class": "optional",
+   "rest_offset": [
+    -1.34,
+    -0.15,
+    -0.13
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左薬指１",
+   "parent": "左薬指０",
+   "class": "optional",
+   "rest_offset": [
+    -0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左薬指２",
+   "parent": "左薬指１",
+   "class": "optional",
+   "rest_offset": [
+    -0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左小指０",
+   "parent": "左手首",
+   "class": "optional",
+   "rest_offset": [
+    -1.62,
+    -0.15,
+    -0.29000000000000004
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左小指１",
+   "parent": "左小指０",
+   "class": "optional",
+   "rest_offset": [
+    -0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左小指２",
+   "parent": "左小指１",
+   "class": "optional",
+   "rest_offset": [
+    -0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左足",
+   "parent": "センター",
+   "class": "required",
+   "rest_offset": [
+    -0.85,
+    -0.35,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左ひざ",
+   "parent": "左足",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -4.6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "左足首",
+   "parent": "左ひざ",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -4.4,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "左足先",
+   "parent": "左足首",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -0.5,
+    0.9
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右肩",
+   "parent": "上半身2",
+   "class": "required",
+   "rest_offset": [
+    0.55,
+    1.35,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右腕",
+   "parent": "右肩",
+   "class": "required",
+   "rest_offset": [
+    1.55,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右ひじ",
+   "parent": "右腕",
+   "class": "required",
+   "rest_offset": [
+    1.9,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    0,
+    1,
+    0
+   ],
+   "flexion_note": "positive rotation about +Y swings the forearm from -/+X (rest) toward +Z (forward): elbow flexion"
+  },
+  {
+   "name": "右手首",
+   "parent": "右ひじ",
+   "class": "required",
+   "rest_offset": [
+    1.8,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右親指０",
+   "parent": "右手首",
+   "class": "optional",
+   "rest_offset": [
+    0.5,
+    -0.15,
+    0.35
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右親指１",
+   "parent": "右親指０",
+   "class": "optional",
+   "rest_offset": [
+    0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右親指２",
+   "parent": "右親指１",
+   "class": "optional",
+   "rest_offset": [
+    0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右人指０",
+   "parent": "右手首",
+   "class": "optional",
+   "rest_offset": [
+    0.78,
+    -0.15,
+    0.18999999999999997
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右人指１",
+   "parent": "右人指０",
+   "class": "optional",
+   "rest_offset": [
+    0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右人指２",
+   "parent": "右人指１",
+   "class": "optional",
+   "rest_offset": [
+    0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右中指０",
+   "parent": "右手首",
+   "class": "optional",
+   "rest_offset": [
+    1.06,
+    -0.15,
+    0.02999999999999997
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右中指１",
+   "parent": "右中指０",
+   "class": "optional",
+   "rest_offset": [
+    0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右中指２",
+   "parent": "右中指１",
+   "class": "optional",
+   "rest_offset": [
+    0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右薬指０",
+   "parent": "右手首",
+   "class": "optional",
+   "rest_offset": [
+    1.34,
+    -0.15,
+    -0.13
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右薬指１",
+   "parent": "右薬指０",
+   "class": "optional",
+   "rest_offset": [
+    0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右薬指２",
+   "parent": "右薬指１",
+   "class": "optional",
+   "rest_offset": [
+    0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右小指０",
+   "parent": "右手首",
+   "class": "optional",
+   "rest_offset": [
+    1.62,
+    -0.15,
+    -0.29000000000000004
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右小指１",
+   "parent": "右小指０",
+   "class": "optional",
+   "rest_offset": [
+    0.42,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右小指２",
+   "parent": "右小指１",
+   "class": "optional",
+   "rest_offset": [
+    0.34,
+    0,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右足",
+   "parent": "センター",
+   "class": "required",
+   "rest_offset": [
+    0.85,
+    -0.35,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右ひざ",
+   "parent": "右足",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -4.6,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "flexion_axis": [
+    1,
+    0,
+    0
+   ],
+   "flexion_note": "positive rotation about +X swings the shin from -Y (down) toward -Z (back): knee flexion, shin folds backward"
+  },
+  {
+   "name": "右足首",
+   "parent": "右ひざ",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -4.4,
+    0
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "右足先",
+   "parent": "右足首",
+   "class": "required",
+   "rest_offset": [
+    0,
+    -0.5,
+    0.9
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "morphs": [
+  "あ",
+  "い",
+  "う",
+  "え",
+  "お",
+  "まばたき",
+  "笑い",
+  "ウィンク",
+  "怒り",
+  "困る"
+ ]
+}

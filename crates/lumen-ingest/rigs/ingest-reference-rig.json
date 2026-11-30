@@ -1,0 +1,213 @@
+{
+ "format": "lumen-rig/1",
+ "name": "ingest-reference-rig",
+ "nodes": [
+  {
+   "id": "hips",
+   "parent": null,
+   "translation": [
+    0,
+    0.98,
+    0
+   ]
+  },
+  {
+   "id": "spine",
+   "parent": "hips",
+   "translation": [
+    0,
+    0.14,
+    0
+   ]
+  },
+  {
+   "id": "chest",
+   "parent": "spine",
+   "translation": [
+    0,
+    0.24,
+    0
+   ]
+  },
+  {
+   "id": "neck",
+   "parent": "chest",
+   "translation": [
+    0,
+    0.26,
+    0
+   ]
+  },
+  {
+   "id": "head",
+   "parent": "neck",
+   "translation": [
+    0,
+    0.1,
+    0
+   ]
+  },
+  {
+   "id": "shoulder.L",
+   "parent": "chest",
+   "translation": [
+    0.07,
+    0.2,
+    0
+   ]
+  },
+  {
+   "id": "upper_arm.L",
+   "parent": "shoulder.L",
+   "translation": [
+    0.16,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "lower_arm.L",
+   "parent": "upper_arm.L",
+   "translation": [
+    0.27,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "hand.L",
+   "parent": "lower_arm.L",
+   "translation": [
+    0.25,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "shoulder.R",
+   "parent": "chest",
+   "translation": [
+    -0.07,
+    0.2,
+    0
+   ]
+  },
+  {
+   "id": "upper_arm.R",
+   "parent": "shoulder.R",
+   "translation": [
+    -0.16,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "lower_arm.R",
+   "parent": "upper_arm.R",
+   "translation": [
+    -0.27,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "hand.R",
+   "parent": "lower_arm.R",
+   "translation": [
+    -0.25,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "upper_leg.L",
+   "parent": "hips",
+   "translation": [
+    0.1,
+    -0.05,
+    0
+   ]
+  },
+  {
+   "id": "lower_leg.L",
+   "parent": "upper_leg.L",
+   "translation": [
+    0,
+    -0.43,
+    0
+   ]
+  },
+  {
+   "id": "foot.L",
+   "parent": "lower_leg.L",
+   "translation": [
+    0,
+    -0.43,
+    0
+   ]
+  },
+  {
+   "id": "toe.L",
+   "parent": "foot.L",
+   "translation": [
+    0,
+    -0.07,
+    0.13
+   ]
+  },
+  {
+   "id": "upper_leg.R",
+   "parent": "hips",
+   "translation": [
+    -0.1,
+    -0.05,
+    0
+   ]
+  },
+  {
+   "id": "lower_leg.R",
+   "parent": "upper_leg.R",
+   "translation": [
+    0,
+    -0.43,
+    0
+   ]
+  },
+  {
+   "id": "foot.R",
+   "parent": "lower_leg.R",
+   "translation": [
+    0,
+    -0.43,
+    0
+   ]
+  },
+  {
+   "id": "toe.R",
+   "parent": "foot.R",
+   "translation": [
+    0,
+    -0.07,
+    0.13
+   ]
+  }
+ ],
+ "parameters": [],
+ "morphs": [
+  {
+   "id": "smile",
+   "node": "head"
+  },
+  {
+   "id": "Fac_Mth_Aa",
+   "node": "head",
+   "face": true
+  },
+  {
+   "id": "Fac_Eye_Blink",
+   "node": "head",
+   "face": true
+  }
+ ],
+ "sprites": []
+}
