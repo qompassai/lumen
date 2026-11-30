@@ -66,12 +66,11 @@ fn rotation_channels(doc: &Value) -> Vec<(usize, bool)> {
         let mut cubic_off_norm = false;
         if let Some(keys) = channel.get("keys").and_then(Value::as_array) {
             for key in keys {
-                if key.get("interp").and_then(Value::as_str) == Some("cubic") {
-                    if let Some(norm) = key.get("value").and_then(key_norm) {
-                        if (norm - 1.0).abs() > NORM_EPSILON {
-                            cubic_off_norm = true;
-                        }
-                    }
+                if key.get("interp").and_then(Value::as_str) == Some("cubic")
+                    && let Some(norm) = key.get("value").and_then(key_norm)
+                    && (norm - 1.0).abs() > NORM_EPSILON
+                {
+                    cubic_off_norm = true;
                 }
             }
         }
@@ -150,8 +149,8 @@ fn classify(path: &str) -> String {
         let current = chain.last().expect("chain seeded").clone();
         // The loop shape refusal shares TG-CLIP-WRONG-TYPE with
         // other type errors; its message names it exactly.
-        let is_loop_shape = current == "TG-CLIP-WRONG-TYPE"
-            && current_message == "loop is not an object or null";
+        let is_loop_shape =
+            current == "TG-CLIP-WRONG-TYPE" && current_message == "loop is not an object or null";
         if current == "TG-CLIP-QUATERNION-NORM" {
             if !renormalise(&mut doc) {
                 chain.push("REPAIR-REFUSED-CUBIC".to_string());
@@ -353,7 +352,11 @@ fn evaluate_channel_at(channel: &Value, frame: f64) -> Option<[f64; 4]> {
         let v0 = quat(k0.get("value")?)?;
         let v1 = quat(k1.get("value")?)?;
         let interp = k0.get("interp").and_then(Value::as_str).unwrap_or("step");
-        let u = if f1 > f0 { (frame - f0) / (f1 - f0) } else { 0.0 };
+        let u = if f1 > f0 {
+            (frame - f0) / (f1 - f0)
+        } else {
+            0.0
+        };
         let value = match interp {
             "linear" => {
                 let dot: f64 = v0.iter().zip(v1.iter()).map(|(a, b)| a * b).sum();
@@ -389,9 +392,8 @@ fn evaluate_channel_at(channel: &Value, frame: f64) -> Option<[f64; 4]> {
 }
 
 fn perturb(before_path: &str, after_path: &str) -> String {
-    let load = |path: &str| -> Option<Value> {
-        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
-    };
+    let load =
+        |path: &str| -> Option<Value> { serde_json::from_slice(&std::fs::read(path).ok()?).ok() };
     let (Some(before), Some(after)) = (load(before_path), load(after_path)) else {
         return "PERTURB-ERROR unreadable input".to_string();
     };
