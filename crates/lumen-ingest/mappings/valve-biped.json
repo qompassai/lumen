@@ -1,0 +1,164 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "valve-biped->ingest-reference",
+ "source_profile": "valve-biped",
+ "source_profile_version": 1,
+ "target_rig": "ingest-reference-rig",
+ "leg_length": {
+  "source_hip": "ValveBiped.Bip01_L_Thigh",
+  "source_ankle": "ValveBiped.Bip01_L_Foot",
+  "target_hip": "upper_leg.L",
+  "target_ankle": "foot.L"
+ },
+ "joints": {
+  "ValveBiped.Bip01_Pelvis": "hips",
+  "ValveBiped.Bip01_Spine": "spine",
+  "ValveBiped.Bip01_Spine2": "chest",
+  "ValveBiped.Bip01_Neck": "neck",
+  "ValveBiped.Bip01_Head": "head",
+  "ValveBiped.Bip01_L_Clavicle": "shoulder.L",
+  "ValveBiped.Bip01_L_UpperArm": "upper_arm.L",
+  "ValveBiped.Bip01_L_Forearm": "lower_arm.L",
+  "ValveBiped.Bip01_L_Hand": "hand.L",
+  "ValveBiped.Bip01_R_Clavicle": "shoulder.R",
+  "ValveBiped.Bip01_R_UpperArm": "upper_arm.R",
+  "ValveBiped.Bip01_R_Forearm": "lower_arm.R",
+  "ValveBiped.Bip01_R_Hand": "hand.R",
+  "ValveBiped.Bip01_L_Thigh": "upper_leg.L",
+  "ValveBiped.Bip01_L_Calf": "lower_leg.L",
+  "ValveBiped.Bip01_L_Foot": "foot.L",
+  "ValveBiped.Bip01_L_Toe0": "toe.L",
+  "ValveBiped.Bip01_R_Thigh": "upper_leg.R",
+  "ValveBiped.Bip01_R_Calf": "lower_leg.R",
+  "ValveBiped.Bip01_R_Foot": "foot.R",
+  "ValveBiped.Bip01_R_Toe0": "toe.R"
+ },
+ "drop_joints": [
+  {
+   "name": "ValveBiped.Bip01_Spine1",
+   "reason": "intermediate spine segment; the canonical rig carries one spine and one chest node"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger0",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger01",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger02",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger11",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger12",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger21",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger22",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger31",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger32",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger4",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger41",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_L_Finger42",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger0",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger01",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger02",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger1",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger11",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger12",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger2",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger21",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger22",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger3",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger31",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger32",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger4",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger41",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  },
+  {
+   "name": "ValveBiped.Bip01_R_Finger42",
+   "reason": "finger chain; the canonical reference rig has no finger nodes"
+  }
+ ],
+ "morphs": {},
+ "drop_morphs": []
+}

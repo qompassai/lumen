@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lumen-canon", "crates/lumen-engine", "crates/lumen-render", "crates/lumen-shell"]
+members = ["crates/lumen-canon", "crates/lumen-engine", "crates/lumen-ingest", "crates/lumen-render", "crates/lumen-shell"]
 resolver = "2"
 
 [package]

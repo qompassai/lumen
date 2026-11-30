@@ -3060,6 +3060,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-ingest"
+version = "1.0.0"
+dependencies = [
+ "lumen-engine",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-mcp"
 version = "2.1.1"
 dependencies = [

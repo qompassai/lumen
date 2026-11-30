@@ -1,0 +1,56 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "cmu-bvh->ingest-reference",
+ "source_profile": "cmu-bvh",
+ "source_profile_version": 1,
+ "target_rig": "ingest-reference-rig",
+ "leg_length": {
+  "source_hip": "LeftUpLeg",
+  "source_ankle": "LeftFoot",
+  "target_hip": "upper_leg.L",
+  "target_ankle": "foot.L"
+ },
+ "joints": {
+  "Hips": "hips",
+  "LowerBack": "spine",
+  "Spine1": "chest",
+  "Neck": "neck",
+  "Head": "head",
+  "LeftShoulder": "shoulder.L",
+  "LeftArm": "upper_arm.L",
+  "LeftForeArm": "lower_arm.L",
+  "LeftHand": "hand.L",
+  "RightShoulder": "shoulder.R",
+  "RightArm": "upper_arm.R",
+  "RightForeArm": "lower_arm.R",
+  "RightHand": "hand.R",
+  "LeftUpLeg": "upper_leg.L",
+  "LeftLeg": "lower_leg.L",
+  "LeftFoot": "foot.L",
+  "LeftToeBase": "toe.L",
+  "RightUpLeg": "upper_leg.R",
+  "RightLeg": "lower_leg.R",
+  "RightFoot": "foot.R",
+  "RightToeBase": "toe.R"
+ },
+ "drop_joints": [
+  {
+   "name": "LHipJoint",
+   "reason": "offset-only joint with no channels in CMU BVH; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "RHipJoint",
+   "reason": "offset-only joint with no channels in CMU BVH; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "Spine",
+   "reason": "intermediate spine segment; the canonical rig carries one spine and one chest node"
+  },
+  {
+   "name": "Neck1",
+   "reason": "intermediate neck segment; the canonical rig carries one neck node"
+  }
+ ],
+ "morphs": {},
+ "drop_morphs": []
+}
