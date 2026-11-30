@@ -670,6 +670,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caf1079563223d5d59d83c85886a56e586cfd5c1a26292e971a0fa266531ac5a"
 
 [[package]]
+name = "fbx-rs"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "340efa3034cf321cb905bcfb29a72915865b9a0f6b4476536c94e05269fe9694"
+dependencies = [
+ "miniz_oxide 0.8.9",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1450,6 +1459,15 @@ version = "1.0.0"
 dependencies = [
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "lumen-fbx-trial"
+version = "0.0.0"
+dependencies = [
+ "fbx-rs",
+ "lumen-ingest",
+ "serde_json",
 ]
 
 [[package]]
