@@ -35,12 +35,14 @@
 pub mod asfamc;
 pub mod bvh;
 pub mod census;
+pub mod export;
 pub mod mapping;
 pub mod math;
 pub mod motion;
 pub mod profile;
 pub mod retarget;
 pub mod smd;
+pub mod vmd;
 
 use std::fmt;
 
