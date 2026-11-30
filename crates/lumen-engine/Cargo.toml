@@ -1,0 +1,18 @@
+[package]
+name = "lumen-engine"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen engine core (U1): torogao-motion-clip/2 format, lumen rig document, deterministic evaluator — SFW mechanism extracts M1/M2/M3 under Bloch law; independent implementation from the format specifications."
+
+[lib]
+name = "lumen_engine"
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

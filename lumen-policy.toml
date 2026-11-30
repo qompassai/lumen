@@ -121,6 +121,36 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Engine core (crates/lumen-engine, U1): local evaluator
+# sessions over project rig/clip documents.
+[tools.engine_clip_load]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_pose]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_seek]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_close]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_open]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_status]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_step]
+reads = ["low"]
+sink = "trusted"
+
 [tools.bevy_discover]
 reads = ["low"]
 sink = "brp"

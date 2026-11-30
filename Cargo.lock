@@ -1445,6 +1445,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-engine"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-mcp-server"
 version = "1.0.0"
 dependencies = [
@@ -1455,6 +1463,7 @@ dependencies = [
  "imageproc",
  "indicatif",
  "lumen-canon",
+ "lumen-engine",
  "mlua",
  "notify",
  "ort",

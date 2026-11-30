@@ -33,6 +33,13 @@ const REGISTERED: &[&str] = &[
     "validate_atlas",
     "vrm_grade",
     "vrm_inspect",
+    "engine_clip_load",
+    "engine_pose",
+    "engine_seek",
+    "engine_session_close",
+    "engine_session_open",
+    "engine_session_status",
+    "engine_step",
 ];
 const STDIO_REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -356,7 +363,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 15"));
+    assert!(out.contains("registered tools: 22"));
 }
 
 #[test]

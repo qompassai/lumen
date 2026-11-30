@@ -42,6 +42,8 @@ use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
+use lumen_engine::eval::EngineSession;
+use lumen_engine::rig::Rig;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
@@ -169,6 +171,20 @@ pub enum GenerationState {
     Unconfigured { expected_path: PathBuf },
 }
 
+/// The engine session registry (U1): bounded at 8 live
+/// sessions, ids monotonic from 1 and never reused. The std
+/// Mutex is only ever held for registry bookkeeping and one
+/// session call at a time — never across an `.await` (every
+/// engine tool is synchronous).
+#[derive(Debug)]
+pub struct EngineSessions {
+    next_id: u64,
+    sessions: std::collections::BTreeMap<u64, EngineSession>,
+}
+
+/// Maximum live engine sessions per server process.
+pub const ENGINE_SESSIONS_MAX: usize = 8;
+
 #[derive(Debug, Clone)]
 pub struct Lumen {
     tool_router: ToolRouter<Self>,
@@ -177,6 +193,8 @@ pub struct Lumen {
     enforcer: Arc<Enforcer>,
     /// The folded atelier image lane (D-143).
     generation: GenerationState,
+    /// Engine evaluator sessions (U1, lumen-engine core).
+    engine_sessions: Arc<std::sync::Mutex<EngineSessions>>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -281,6 +299,102 @@ pub struct CanonGenerateRequest {
     pub outputs: Option<Vec<CanonOutputRequest>>,
 }
 
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSessionOpenRequest {
+    /// Project-relative path to a lumen-rig/1 JSON document.
+    pub rig_path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSessionIdRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineClipLoadRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Project-relative path to a torogao-motion-clip/2 JSON document.
+    pub path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSeekRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Absolute integer frame to evaluate (0..=36000).
+    pub frame: i64,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineStepRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Frames to advance (1..=3600). Defaults to 1.
+    pub frames: Option<i64>,
+}
+
+/// A typed engine refusal in the tools' error-JSON shape:
+/// the stable code leads the message.
+fn engine_err(code: &str, message: impl std::fmt::Display) -> String {
+    serde_json::json!({"error": format!("{code}: {message}")}).to_string()
+}
+
+/// Resolves a project-relative JSON path against the project
+/// root, fail closed: the target must exist, canonicalize
+/// inside the root, and carry a `.json` extension.
+fn resolve_json_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf, String> {
+    if user_path.is_empty() {
+        return Err(engine_err("LMN-PATH", "empty path"));
+    }
+    let root = root
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH", format!("project root not accessible: {e}")))?;
+    let candidate = root.join(user_path);
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))?;
+    if !resolved.starts_with(&root) {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} escapes the project root"),
+        ));
+    }
+    if resolved.extension().and_then(|e| e.to_str()) != Some("json") {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} is not a .json document"),
+        ));
+    }
+    Ok(resolved)
+}
+
+/// Serializes a session pose in the engine tools' output
+/// shape (bounded by the rig's own node/parameter caps).
+fn pose_json(pose: &lumen_engine::eval::Pose) -> serde_json::Value {
+    serde_json::json!({
+        "frame": pose.frame,
+        "pose_hash": pose.hash(),
+        "nodes": pose.nodes.iter().map(|n| serde_json::json!({
+            "id": n.id,
+            "translation": n.translation,
+            "rotation": n.rotation,
+            "scale": n.scale,
+            "matrix": n.matrix,
+        })).collect::<Vec<_>>(),
+        "parameters": pose.parameters.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "value": v,
+        })).collect::<Vec<_>>(),
+        "morphs": pose.morphs.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "weight": v,
+        })).collect::<Vec<_>>(),
+        "sprites": pose.sprites.iter().map(|s| serde_json::json!({
+            "node": s.node, "atlas": s.atlas, "cell": s.cell,
+        })).collect::<Vec<_>>(),
+    })
+}
+
 fn canon_err(e: canon_record::Refusal) -> String {
     serde_json::to_string(&e).unwrap_or_else(|_| e.to_string())
 }
@@ -306,6 +420,38 @@ impl Lumen {
             }
         }
     }
+
+    /// Runs `f` against one engine session under the registry
+    /// lock. Unknown ids are the typed `LMN-SESSION-UNKNOWN`
+    /// refusal. The lock is never held across an `.await`:
+    /// every engine tool is synchronous.
+    fn with_engine_session<R>(
+        &self,
+        session_id: u64,
+        f: impl FnOnce(&mut EngineSession) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let mut registry = self
+            .engine_sessions
+            .lock()
+            .map_err(|_| engine_err("LMN-SESSION", "session registry lock poisoned"))?;
+        let session = registry.sessions.get_mut(&session_id).ok_or_else(|| {
+            engine_err(
+                "LMN-SESSION-UNKNOWN",
+                format!("no engine session {session_id}"),
+            )
+        })?;
+        f(session)
+    }
+
+    /// Reads a project-relative JSON document for an engine
+    /// tool: resolves under the project root, then reads the
+    /// bytes (bounded by the format validators downstream).
+    fn read_engine_document(&self, user_path: &str) -> Result<Vec<u8>, String> {
+        let root = project_root().map_err(err_json)?;
+        let resolved = resolve_json_path(&root, user_path)?;
+        std::fs::read(&resolved)
+            .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))
+    }
 }
 
 #[tool_router]
@@ -315,6 +461,10 @@ impl Lumen {
             tool_router: Self::tool_router(),
             enforcer,
             generation,
+            engine_sessions: Arc::new(std::sync::Mutex::new(EngineSessions {
+                next_id: 1,
+                sessions: std::collections::BTreeMap::new(),
+            })),
         }
     }
 
@@ -612,6 +762,188 @@ impl Lumen {
         ) {
             Ok(report) => ok_json(&report),
             Err(e) => canon_err(e),
+        }
+    }
+
+    // Engine core (U1, lumen-engine): thin wrappers over
+    // lumen_engine::eval::EngineSession. Alphabetical within
+    // this block. engine_capture is stage U3 — not here.
+    #[tool(
+        description = "Parse, validate and freeze-check a torogao-motion-clip/2 document (project-relative) into an engine session; returns the freeze hash and census. Malformed documents are refused with the format's typed TG-CLIP-* codes; channels targeting nodes, morphs or parameters the rig does not declare are refused.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_clip_load(&self, Parameters(req): Parameters<EngineClipLoadRequest>) -> String {
+        let bytes = match self.read_engine_document(&req.path) {
+            Ok(bytes) => bytes,
+            Err(e) => return e,
+        };
+        let loaded = self.with_engine_session(req.session_id, |session| {
+            let clip = session
+                .load_clip(&bytes)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "name": clip.name,
+                "freeze_sha256": clip.computed_sha256,
+                "frozen": clip.freeze_sha256.is_some(),
+                "channels": clip.channels.len(),
+                "keys": clip.channels.iter().map(|c| c.keys.len()).sum::<usize>(),
+                "range": [clip.range_start, clip.range_end],
+                "loop_range": clip.loop_range.map(|(s, e)| [s, e]),
+            }))
+        });
+        match loaded {
+            Ok(report) => ok_json(&report),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Current pose of an engine session: per-node world transforms, parameter values, morph weights and sprite cell selections, plus the canonical pose hash.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_pose(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let pose =
+            self.with_engine_session(req.session_id, |session| Ok(pose_json(session.pose())));
+        match pose {
+            Ok(pose) => ok_json(&pose),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Evaluate an engine session at an absolute integer frame (pure recompute; seek equals step bit for bit). Returns the frame and pose hash.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_seek(&self, Parameters(req): Parameters<EngineSeekRequest>) -> String {
+        let result = self.with_engine_session(req.session_id, |session| {
+            let pose = session
+                .seek(req.frame)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "pose_hash": pose.hash(),
+            }))
+        });
+        match result {
+            Ok(report) => ok_json(&report),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Drop an engine session, freeing its registry slot.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_session_close(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        match registry.sessions.remove(&req.session_id) {
+            Some(_) => ok_json(&serde_json::json!({
+                "session_id": req.session_id, "closed": true,
+            })),
+            None => engine_err(
+                "LMN-SESSION-UNKNOWN",
+                format!("no engine session {}", req.session_id),
+            ),
+        }
+    }
+
+    #[tool(
+        description = "Load a lumen-rig/1 document (project-relative) and open an evaluator session (bounded: 8 live sessions, monotonic ids). Returns the session id and rig summary. A missing or invalid rig is a typed refusal.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_session_open(&self, Parameters(req): Parameters<EngineSessionOpenRequest>) -> String {
+        let bytes = match self.read_engine_document(&req.rig_path) {
+            Ok(bytes) => bytes,
+            Err(e) => return e,
+        };
+        let rig = match Rig::parse(&bytes) {
+            Ok(rig) => rig,
+            Err(e) => return engine_err(e.code(), e.message().to_string()),
+        };
+        let summary = serde_json::json!({
+            "rig_name": rig.name,
+            "nodes": rig.nodes.len(),
+            "parameters": rig.parameters.len(),
+            "morphs": rig.morphs.len(),
+            "sprites": rig.sprites.len(),
+            "constraints": rig.constraints.len(),
+        });
+        let mut registry = match self.engine_sessions.lock() {
+            Ok(registry) => registry,
+            Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
+        };
+        if registry.sessions.len() >= ENGINE_SESSIONS_MAX {
+            return engine_err(
+                "LMN-SESSION-FULL",
+                format!("{ENGINE_SESSIONS_MAX} engine sessions already live"),
+            );
+        }
+        let session_id = registry.next_id;
+        registry.next_id += 1;
+        let session = EngineSession::new(rig);
+        let pose_hash = session.pose().hash();
+        registry.sessions.insert(session_id, session);
+        ok_json(&serde_json::json!({
+            "session_id": session_id,
+            "frame": 0,
+            "pose_hash": pose_hash,
+            "rig": summary,
+        }))
+    }
+
+    #[tool(
+        description = "Engine session status: rig summary, current frame, and the loaded clips with their freeze hashes.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_session_status(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let status = self.with_engine_session(req.session_id, |session| {
+            let rig = session.rig();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "rig_name": rig.name,
+                "nodes": rig.nodes.len(),
+                "parameters": rig.parameters.len(),
+                "frame": session.frame(),
+                "pose_hash": session.pose().hash(),
+                "clips": session.clips().iter().map(|c| serde_json::json!({
+                    "name": c.name,
+                    "freeze_sha256": c.computed_sha256,
+                    "frozen": c.freeze_sha256.is_some(),
+                    "channels": c.channels.len(),
+                    "keys": c.channels.iter().map(|ch| ch.keys.len()).sum::<usize>(),
+                })).collect::<Vec<_>>(),
+            }))
+        });
+        match status {
+            Ok(status) => ok_json(&status),
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Advance an engine session N frames (1..=3600, default 1) at the fixed step; returns the new frame and pose hash.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_step(&self, Parameters(req): Parameters<EngineStepRequest>) -> String {
+        let frames = req.frames.unwrap_or(1);
+        let result = self.with_engine_session(req.session_id, |session| {
+            let pose = session
+                .step(frames)
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "pose_hash": pose.hash(),
+            }))
+        });
+        match result {
+            Ok(report) => ok_json(&report),
+            Err(e) => e,
         }
     }
 }

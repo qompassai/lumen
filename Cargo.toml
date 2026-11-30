@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lumen-canon"]
+members = ["crates/lumen-canon", "crates/lumen-engine"]
 resolver = "2"
 
 [package]
@@ -32,6 +32,7 @@ base64 = "0.22"
 # Canon machinery (B2, D-292/D-312): canon-record/1 format, handle
 # protocol, proportion + register band gate (crates/lumen-canon).
 canon-record = { package = "lumen-canon", version = "1.0.0", path = "crates/lumen-canon" }
+lumen-engine = { version = "1.0.0", path = "crates/lumen-engine" }
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"
