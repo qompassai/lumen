@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use crate::canonical::{sha256_hex, to_canonical_json};
 use crate::clip::{Channel, Clip, ClipError};
+use crate::face::{self, FaceError};
 use crate::rig::{Bind, Constraint, IkTarget, Rig, RigError};
 
 /// Maximum frames one step call may advance.
@@ -349,6 +350,10 @@ pub struct Pose {
     pub morphs: Vec<(String, f32)>,
     /// Sprite cell selections, in rig file order.
     pub sprites: Vec<PoseSprite>,
+    /// Resolved face channel values (M4), in first-appearance
+    /// order across the loaded clips' face groups. Empty when
+    /// no loaded clip carries a face block.
+    pub face: Vec<(String, f32)>,
     /// Every parameter id in the order the apply pass applied
     /// it (all parameters, every frame — the no-rest-skip
     /// evidence).
@@ -358,7 +363,9 @@ pub struct Pose {
 impl Pose {
     /// The canonical pose serialization: a canonical-JSON
     /// object over the frame, node matrices, parameter
-    /// values, morph weights, and sprite cells, with f32
+    /// values, morph weights, sprite cells, and face channel
+    /// values (the `face` array is always present, empty
+    /// when no loaded clip carries a face block), with f32
     /// values widened exactly to f64.
     pub fn canonical(&self) -> String {
         let num = |v: f32| -> Value {
@@ -394,7 +401,13 @@ impl Pose {
             .iter()
             .map(|s| serde_json::json!({"atlas": s.atlas, "cell": s.cell, "node": s.node}))
             .collect();
+        let face_values: Vec<Value> = self
+            .face
+            .iter()
+            .map(|(id, v)| serde_json::json!({"id": id, "value": num(*v)}))
+            .collect();
         let doc = serde_json::json!({
+            "face": face_values,
             "frame": self.frame,
             "morphs": morphs,
             "nodes": nodes,
@@ -423,6 +436,7 @@ struct Working {
     world: Vec<Mat4>,
     params: Vec<[f32; 2]>,
     morphs: Vec<f32>,
+    face: Vec<(String, f32)>,
 }
 
 /// A rig under evaluation with its loaded clips. Evaluation
@@ -470,6 +484,7 @@ impl Evaluator {
         for channel in &clip.channels {
             self.check_target(channel)?;
         }
+        face::validate_clip_face(&clip, &self.rig)?;
         self.clips.push(clip.clone());
         Ok(clip)
     }
@@ -568,6 +583,7 @@ impl Evaluator {
             world: vec![mat_identity(); self.rig.nodes.len()],
             params: self.rig.parameters.iter().map(|p| p.default).collect(),
             morphs: vec![0.0; self.rig.morphs.len()],
+            face: Vec::new(),
         }
     }
 
@@ -576,8 +592,37 @@ impl Evaluator {
             let clip_frame = effective_frame(clip, frame);
             for channel in &clip.channels {
                 let value = evaluate_channel(channel, clip_frame);
+                if face::is_face_channel(channel, &self.rig) {
+                    // Face blocks compose across clips by
+                    // summation (clamped below, once every
+                    // block has contributed); they do not take
+                    // the last-clip-wins morph path.
+                    match working.face.iter_mut().find(|(id, _)| id == &channel.name) {
+                        Some(slot) => slot.1 += value[0],
+                        None => working.face.push((channel.name.clone(), value[0])),
+                    }
+                    continue;
+                }
                 self.apply_channel(working, channel, &value);
             }
+        }
+        // The composition clamp, and the composed values land
+        // in the morph weights the face channels name (a
+        // parameter bind in the apply pass may still override
+        // a morph afterwards, as for any morph channel).
+        let composed = std::mem::take(&mut working.face);
+        for (id, sum) in composed {
+            let channel = self
+                .clips
+                .iter()
+                .flat_map(|clip| clip.channels.iter())
+                .find(|channel| channel.name == id)
+                .expect("a composed face value came from a loaded channel");
+            let value = face::clamp_face_value(channel, &self.rig, sum);
+            if let Some(morph) = self.rig.morph_index(&id) {
+                working.morphs[morph] = value;
+            }
+            working.face.push((id, value));
         }
     }
 
@@ -732,6 +777,7 @@ impl Evaluator {
             parameters,
             morphs,
             sprites,
+            face: working.face.clone(),
             applied_parameters: applied,
         }
     }
@@ -740,7 +786,7 @@ impl Evaluator {
 /// The frame a clip evaluates at: the session frame clamped
 /// into the clip range, wrapped into the loop range when the
 /// session frame runs past a looping clip's loop end.
-fn effective_frame(clip: &Clip, frame: i64) -> i64 {
+pub(crate) fn effective_frame(clip: &Clip, frame: i64) -> i64 {
     if let Some((start, end)) = clip.loop_range {
         if frame > end && end > start {
             return start + (frame - start).rem_euclid(end - start);
@@ -1093,6 +1139,13 @@ impl From<ClipError> for EvalError {
             _ => "TG-CLIP-UNKNOWN",
         };
         EvalError::new(code, error.message().to_string())
+    }
+}
+
+impl From<FaceError> for EvalError {
+    fn from(error: FaceError) -> Self {
+        // Face codes are 'static in the format vocabulary.
+        EvalError::new(error.code(), error.message().to_string())
     }
 }
 

@@ -33,8 +33,10 @@ const REGISTERED: &[&str] = &[
     "validate_atlas",
     "vrm_grade",
     "vrm_inspect",
+    "engine_capture",
     "engine_clip_load",
     "engine_deliver_asset",
+    "engine_face_state",
     "engine_pose",
     "engine_seek",
     "engine_session_close",
@@ -364,7 +366,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 23"));
+    assert!(out.contains("registered tools: 25"));
 }
 
 #[test]

@@ -19,6 +19,12 @@
 //!   versioned declaration JSON under lumen's own key
 //!   (`ai.qompass.lumen.constraints`), TRG-EXT-style validation
 //!   posture with lumen's own `LMN-EXT-*` codes.
+//! - M4 (`face`): facestate — the clip's face group (`Fac_*`
+//!   panel morph channels plus the closed `mat.*` material
+//!   table) solved per frame into channel values consumed by
+//!   `eval` (specification of record: `torogao-format`'s
+//!   `FORMATS.md` `fac` entry plus the facetrack taxonomy in
+//!   `torogao-motion-clip`).
 //! - M5: the post-physics pass slot exists in the lifecycle as an
 //!   explicit no-op hook; no physics content is carried.
 //!
@@ -31,4 +37,5 @@
 pub mod canonical;
 pub mod clip;
 pub mod eval;
+pub mod face;
 pub mod rig;

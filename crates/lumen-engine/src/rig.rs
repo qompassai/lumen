@@ -2,7 +2,10 @@
 //! the M3 constraint model it carries.
 //!
 //! A rig declares nodes (id, parent, rest transform), named
-//! vec2 parameters, morph channels, and sprite bindings.
+//! vec2 parameters, morph channels, and sprite bindings. A
+//! morph may carry a face channel declaration
+//! (`"face": true`): declared face morphs are the rig's face
+//! panel for the facestate solve (M4, `face` module).
 //! Constraint declarations live under the document key
 //! `ai.qompass.lumen.constraints` — lumen's own key, carrying
 //! the M3 semantics (ride + two-bone IK, version 1) — and are
@@ -138,6 +141,12 @@ pub struct Morph {
     pub id: String,
     /// Owning node arena index.
     pub node: usize,
+    /// Declared face channel: a morph the rig declares as
+    /// part of its face panel (`"face": true` in the rig
+    /// document; absent means false). Declared face morphs
+    /// are solved by the facestate module (M4) into the
+    /// pose's face channel values, whatever their name.
+    pub face: bool,
 }
 
 /// One sprite binding: an atlas cell shown on a node, the cell
@@ -464,7 +473,16 @@ fn parse_morphs(root: &serde_json::Map<String, Value>, nodes: &[Node]) -> RigRes
                 format!("morph {id:?} node {node_id:?} not found"),
             )
         })?;
-        morphs.push(Morph { id, node });
+        let face = match obj.get("face") {
+            None => false,
+            Some(Value::Bool(face)) => *face,
+            Some(_) => {
+                return Err(malformed(format!(
+                    "morph {id:?} face declaration is not a boolean"
+                )));
+            }
+        };
+        morphs.push(Morph { id, node, face });
     }
     Ok(morphs)
 }

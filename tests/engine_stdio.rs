@@ -1,5 +1,5 @@
-//! Engine stdio gates (U1+U2): the modern-era server serves
-//! the eight `engine_*` tools (23 registered tools total),
+//! Engine stdio gates (U1-U3): the modern-era server serves
+//! the ten `engine_*` tools (25 registered tools total),
 //! drives a full session over stdio, and refuses a missing
 //! rig with a typed refusal instead of a panic.
 
@@ -128,9 +128,11 @@ fn result_json(frame: &serde_json::Value) -> serde_json::Value {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("result text is JSON ({e}): {text}"))
 }
 
-const ENGINE_TOOLS: [&str; 8] = [
+const ENGINE_TOOLS: [&str; 10] = [
+    "engine_capture",
     "engine_clip_load",
     "engine_deliver_asset",
+    "engine_face_state",
     "engine_pose",
     "engine_seek",
     "engine_session_close",
@@ -140,7 +142,7 @@ const ENGINE_TOOLS: [&str; 8] = [
 ];
 
 #[test]
-fn tools_list_serves_23_tools_with_the_8_engine_names() {
+fn tools_list_serves_25_tools_with_the_10_engine_names() {
     let project = temp_dir("list");
     let mut server = RawServer::spawn(&project);
     let frames = server.exchange(&[tools_list(1)], 1);
@@ -148,7 +150,7 @@ fn tools_list_serves_23_tools_with_the_8_engine_names() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 23, "tools/list serves 23 tools: {tools:?}");
+    assert_eq!(tools.len(), 25, "tools/list serves 25 tools: {tools:?}");
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("tool name"))
@@ -656,5 +658,273 @@ fn engine_deliver_asset_unknown_session_is_typed_refusal() {
         "typed refusal, got: {error}"
     );
     assert!(!ledger_path(&project).exists(), "no ledger write");
+    server.shutdown();
+}
+
+// ---------------------------------------------------------------------
+// U3: facestate + capture — the determinism suite over stdio.
+// Twin-run (two independent sessions stepped identically),
+// seek ≡ step (capture hash AND body), a positive control
+// with teeth (one altered key changes the capture hash and
+// the face state), and the face solve at sampled frames.
+// All state-dependent calls go one exchange at a time (the
+// house harness law from U1).
+// ---------------------------------------------------------------------
+
+const FACE_RIG: &str = r#"{
+  "format": "lumen-rig/1",
+  "name": "stdio-face-mannequin",
+  "nodes": [
+    {"id": "root", "parent": null, "translation": [0.0, 0.0, 0.0]},
+    {"id": "head", "parent": "root", "translation": [0.0, 1.0, 0.0]}
+  ],
+  "parameters": [{"id": "bob", "default": [0.0, 0.0]}],
+  "morphs": [
+    {"id": "Fac_EyeBlink_L", "node": "head", "face": true},
+    {"id": "Fac_MouthSmile", "node": "head", "face": true},
+    {"id": "mat.flush", "node": "head", "face": true}
+  ],
+  "sprites": []
+}"#;
+
+fn face_clip_json(blink_peak: f64) -> String {
+    serde_json::json!({
+        "format": "torogao-motion-clip/2",
+        "name": "stdio-face-clip",
+        "rig": "28bcc7fe9d1a0821b2da1b988f62a6cc675857db5c819bc5bd9f1ddbbf4ec2a7",
+        "rate": {"num": 60, "den": 1},
+        "range": {"start": 0, "end": 60},
+        "loop": null,
+        "channels": [
+            {"target": {"kind": "joint", "name": "root", "property": "translation"},
+             "keys": [
+                {"frame": 0, "value": [0.0, 0.0, 0.0], "interp": "linear"},
+                {"frame": 60, "value": [0.0, 1.0, 0.0], "interp": "step"}
+             ]},
+            {"target": {"kind": "morph", "name": "Fac_EyeBlink_L", "property": "weight"},
+             "keys": [
+                {"frame": 0, "value": 0.0, "interp": "linear"},
+                {"frame": 28, "value": 0.0, "interp": "linear"},
+                {"frame": 31, "value": blink_peak, "interp": "linear"},
+                {"frame": 34, "value": 0.0, "interp": "step"}
+             ]},
+            {"target": {"kind": "morph", "name": "Fac_MouthSmile", "property": "weight"},
+             "keys": [
+                {"frame": 0, "value": 0.2, "interp": "step"},
+                {"frame": 40, "value": 0.6, "interp": "step"}
+             ]},
+            {"target": {"kind": "morph", "name": "mat.flush", "property": "weight"},
+             "keys": [
+                {"frame": 0, "value": 0.0, "interp": "linear"},
+                {"frame": 60, "value": 0.6, "interp": "step"}
+             ]}
+        ],
+        "op_log": [{"seq": 0, "actor": "agent", "session": "u3-test", "op": "author"}]
+    })
+    .to_string()
+}
+
+fn one_call(
+    server: &mut RawServer,
+    id: i64,
+    name: &str,
+    arguments: serde_json::Value,
+) -> serde_json::Value {
+    let frames = server.exchange(&[call(id, name, arguments)], 1);
+    result_json(by_id(&frames, id))
+}
+
+fn open_face_session(server: &mut RawServer, id: i64, clip_path: &str) -> u64 {
+    let opened = one_call(
+        server,
+        id,
+        "engine_session_open",
+        serde_json::json!({"rig_path": "face-rig.json"}),
+    );
+    let session_id = opened["session_id"].as_u64().expect("session id");
+    let loaded = one_call(
+        server,
+        id + 1000,
+        "engine_clip_load",
+        serde_json::json!({"session_id": session_id, "path": clip_path}),
+    );
+    assert!(loaded.get("error").is_none(), "face clip loads: {loaded}");
+    session_id
+}
+
+fn capture(server: &mut RawServer, id: i64, session_id: u64) -> serde_json::Value {
+    one_call(
+        server,
+        id,
+        "engine_capture",
+        serde_json::json!({"session_id": session_id}),
+    )
+}
+
+fn face_channel(state: &serde_json::Value, id: &str) -> f64 {
+    state["channels"]
+        .as_array()
+        .expect("face channels array")
+        .iter()
+        .find(|c| c["id"] == id)
+        .unwrap_or_else(|| panic!("face channel {id} in {state}"))["value"]
+        .as_f64()
+        .expect("face channel value")
+}
+
+#[test]
+fn engine_u3_determinism_suite_over_stdio() {
+    let project = temp_dir("u3");
+    std::fs::write(project.join("face-rig.json"), FACE_RIG).expect("write face rig");
+    std::fs::write(project.join("face-clip.json"), face_clip_json(1.0)).expect("write face clip");
+    // The positive control's clip: exactly one key altered
+    // (the blink peak 1.0 -> 0.5).
+    std::fs::write(project.join("face-clip-altered.json"), face_clip_json(0.5))
+        .expect("write altered face clip");
+    let mut server = RawServer::spawn(&project);
+
+    // Unknown sessions refuse typed for both new tools.
+    let refused = capture(&mut server, 1, 999);
+    assert!(
+        refused["error"]
+            .as_str()
+            .expect("typed error")
+            .starts_with("LMN-SESSION-UNKNOWN"),
+        "capture on an unknown session refuses typed: {refused}"
+    );
+    let refused = one_call(
+        &mut server,
+        2,
+        "engine_face_state",
+        serde_json::json!({"session_id": 999}),
+    );
+    assert!(
+        refused["error"]
+            .as_str()
+            .expect("typed error")
+            .starts_with("LMN-SESSION-UNKNOWN"),
+        "face_state on an unknown session refuses typed: {refused}"
+    );
+
+    // Twin-run: sessions A and B, stepped identically through
+    // the checkpoint frames 15, 31, 60.
+    let a = open_face_session(&mut server, 10, "face-clip.json");
+    let b = open_face_session(&mut server, 20, "face-clip.json");
+    // Session C reaches the same frames by seeking.
+    let c = open_face_session(&mut server, 30, "face-clip.json");
+    let checkpoints: [(i64, i64); 3] = [(15, 15), (16, 31), (29, 60)];
+    let mut id = 100;
+    for (advance, frame) in checkpoints {
+        for session in [a, b] {
+            let stepped = one_call(
+                &mut server,
+                id,
+                "engine_step",
+                serde_json::json!({"session_id": session, "frames": advance}),
+            );
+            id += 1;
+            assert_eq!(stepped["frame"], frame, "step lands on the checkpoint");
+        }
+        let sought = one_call(
+            &mut server,
+            id,
+            "engine_seek",
+            serde_json::json!({"session_id": c, "frame": frame}),
+        );
+        id += 1;
+        assert_eq!(sought["frame"], frame);
+        let cap_a = capture(&mut server, id, a);
+        id += 1;
+        let cap_b = capture(&mut server, id, b);
+        id += 1;
+        let cap_c = capture(&mut server, id, c);
+        id += 1;
+        // Twin-run: identical capture hash AND body.
+        assert_eq!(cap_a["sha256"], cap_b["sha256"], "twin-run hash at {frame}");
+        assert_eq!(
+            cap_a["canonical"], cap_b["canonical"],
+            "twin-run body at {frame}"
+        );
+        // Seek ≡ step: identical capture hash AND body.
+        assert_eq!(
+            cap_a["sha256"], cap_c["sha256"],
+            "seek = step hash at {frame}"
+        );
+        assert_eq!(
+            cap_a["canonical"], cap_c["canonical"],
+            "seek = step body at {frame}"
+        );
+        // The capture hash is the pose hash the U1 tools report.
+        assert_eq!(cap_a["sha256"], sought["pose_hash"], "capture = pose hash");
+        assert_eq!(cap_a["frame"], frame);
+    }
+
+    // Face solve at frame 31 (session A sits there after the
+    // last checkpoint is 60 — seek it back; seek is a pure
+    // recompute, so the state is the frame-31 state).
+    let sought = one_call(
+        &mut server,
+        id,
+        "engine_seek",
+        serde_json::json!({"session_id": a, "frame": 31}),
+    );
+    id += 1;
+    assert_eq!(sought["frame"], 31);
+    let state = one_call(
+        &mut server,
+        id,
+        "engine_face_state",
+        serde_json::json!({"session_id": a}),
+    );
+    id += 1;
+    assert_eq!(state["frame"], 31);
+    assert!(
+        (face_channel(&state, "Fac_EyeBlink_L") - 1.0).abs() < 1e-6,
+        "blink peak at 31: {state}"
+    );
+    assert!(
+        (face_channel(&state, "Fac_MouthSmile") - 0.2).abs() < 1e-6,
+        "smile at 31: {state}"
+    );
+    assert!(
+        (face_channel(&state, "mat.flush") - 0.31).abs() < 1e-4,
+        "flush ramp at 31: {state}"
+    );
+    let cap_a31 = capture(&mut server, id, a);
+    id += 1;
+
+    // Positive control with teeth: session D loads the clip
+    // with the one altered key. At frame 31 its capture hash
+    // must DIFFER (the hash is not vacuous) and its face
+    // state must show the altered peak.
+    let d = open_face_session(&mut server, 40, "face-clip-altered.json");
+    let sought = one_call(
+        &mut server,
+        id,
+        "engine_seek",
+        serde_json::json!({"session_id": d, "frame": 31}),
+    );
+    id += 1;
+    assert_eq!(sought["frame"], 31);
+    let cap_d31 = capture(&mut server, id, d);
+    id += 1;
+    assert_ne!(
+        cap_d31["sha256"], cap_a31["sha256"],
+        "one altered key changes the capture hash"
+    );
+    assert_ne!(
+        cap_d31["canonical"], cap_a31["canonical"],
+        "one altered key changes the capture body"
+    );
+    let state_d = one_call(
+        &mut server,
+        id,
+        "engine_face_state",
+        serde_json::json!({"session_id": d}),
+    );
+    assert!(
+        (face_channel(&state_d, "Fac_EyeBlink_L") - 0.5).abs() < 1e-6,
+        "altered blink peak in face state: {state_d}"
+    );
     server.shutdown();
 }

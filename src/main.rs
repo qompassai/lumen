@@ -473,6 +473,9 @@ fn pose_json(pose: &lumen_engine::eval::Pose) -> serde_json::Value {
         "morphs": pose.morphs.iter().map(|(id, v)| serde_json::json!({
             "id": id, "weight": v,
         })).collect::<Vec<_>>(),
+        "face": pose.face.iter().map(|(id, v)| serde_json::json!({
+            "id": id, "value": v,
+        })).collect::<Vec<_>>(),
         "sprites": pose.sprites.iter().map(|s| serde_json::json!({
             "node": s.node, "atlas": s.atlas, "cell": s.cell,
         })).collect::<Vec<_>>(),
@@ -849,9 +852,30 @@ impl Lumen {
         }
     }
 
-    // Engine core (U1, lumen-engine): thin wrappers over
+    // Engine core (U1-U3, lumen-engine): thin wrappers over
     // lumen_engine::eval::EngineSession. Alphabetical within
-    // this block. engine_capture is stage U3 — not here.
+    // this block.
+    #[tool(
+        description = "Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact. The snapshot is exactly the canonical pose serialization whose hash engine_step, engine_seek and engine_pose report (one serialization, one hash).",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_capture(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let capture = self.with_engine_session(req.session_id, |session| {
+            let pose = session.pose();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "sha256": pose.hash(),
+                "pose_hash": pose.hash(),
+                "canonical": pose.canonical(),
+            }))
+        });
+        match capture {
+            Ok(capture) => ok_json(&capture),
+            Err(e) => e,
+        }
+    }
+
     #[tool(
         description = "Parse, validate and freeze-check a torogao-motion-clip/2 document (project-relative) into an engine session; returns the freeze hash and census. Malformed documents are refused with the format's typed TG-CLIP-* codes; channels targeting nodes, morphs or parameters the rig does not declare are refused.",
         annotations(read_only_hint = false, open_world_hint = false)
@@ -1025,6 +1049,27 @@ impl Lumen {
             "ledger_path": DELIVERY_LEDGER_PATH,
             "ledger_seq": seq,
         }))
+    }
+
+    #[tool(
+        description = "Resolved face channel values of an engine session at its current frame: the session's loaded face blocks (Fac_* panel morphs and mat.* material channels) solved and composed by the facestate module. Empty when no loaded clip carries a face block.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_face_state(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
+        let state = self.with_engine_session(req.session_id, |session| {
+            let pose = session.pose();
+            Ok(serde_json::json!({
+                "session_id": req.session_id,
+                "frame": pose.frame,
+                "channels": pose.face.iter().map(|(id, v)| serde_json::json!({
+                    "id": id, "value": v,
+                })).collect::<Vec<_>>(),
+            }))
+        });
+        match state {
+            Ok(state) => ok_json(&state),
+            Err(e) => e,
+        }
     }
 
     #[tool(
