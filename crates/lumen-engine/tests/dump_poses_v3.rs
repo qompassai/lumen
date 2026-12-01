@@ -664,7 +664,10 @@ fn wrist_point_moves_wrist_only() {
 #[test]
 fn dump_poses_v3() {
     use std::io::Write;
-    let out_path = std::env::var("POSE_DUMP_V3_PATH").expect("POSE_DUMP_V3_PATH set");
+    let Ok(out_path) = std::env::var("POSE_DUMP_V3_PATH") else {
+        eprintln!("POSE_DUMP_V3_PATH not set; skipping dump driver");
+        return;
+    };
     let mut file = std::fs::File::create(&out_path).expect("create dump file");
     for (name, doc) in variant_docs() {
         let ev = evaluator_rc(&doc, rig_extended(), clips_wrist(true));
