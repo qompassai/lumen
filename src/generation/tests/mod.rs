@@ -2,6 +2,7 @@
 
 mod adversarial;
 mod fixture;
+mod provenance;
 mod registry;
 mod validation;
 mod validation_more;

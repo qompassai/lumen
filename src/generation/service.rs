@@ -965,6 +965,9 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             license_alert: admission.license_alert,
             cleanup: cleanup.clone(),
         };
+        let (repro_class, repro_residue) =
+            crate::generation::provenance::reproducibility(self.backend.kind());
+        let template_identity = collected.template.clone();
         let manifest = json!({
             "manifest_version": 1,
             "job_id": result.job_id,
@@ -987,7 +990,33 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
                 "engine_device": evidence.engine_device,
                 "prompt_id": result.prompt_id,
             },
-            "template": collected.template,
+            "template": template_identity,
+            "provenance": crate::generation::provenance::block(
+                &crate::generation::provenance::Block {
+                    seat: "lumen",
+                    models: json!([{
+                        "id": model,
+                        "role": "checkpoint",
+                        "version": Value::Null,
+                        "sha256": admission.expected_sha256,
+                    }]),
+                    workflow_id: template_identity.name.clone(),
+                    workflow_sha256: template_identity.sha256.clone(),
+                    seed: result.parameters.seed,
+                    parameters: serde_json::to_value(&result.parameters)
+                        .unwrap_or(Value::Null),
+                    reproducibility_class: repro_class,
+                    residue: repro_residue,
+                    origin_lane: result.profile.to_string(),
+                    content_label: result.content_class,
+                    artefacts: json!([{
+                        "name": result.output.filename,
+                        "kind": "image",
+                        "sha256": result.output.sha256,
+                        "bytes": result.output.bytes,
+                    }]),
+                },
+            ),
             "parameters": result.parameters,
             "source": result.source,
             "output": result.output,
