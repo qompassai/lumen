@@ -1,0 +1,286 @@
+// lumen-plastic editor surface.
+//
+// Every control on this surface issues named commands through
+// the editor core's public execute path — no widget mutates the
+// document directly (estate editor command-stack standard). The
+// viewport preview is display state: a drag previews freely and
+// lands as one move-vertex command on release, with exact
+// numeric entry available for every value a gesture can set.
+
+import { Button, LineEdit, ListView } from "std-widgets.slint";
+
+export struct StackRow {
+    name: string,
+    applied: bool,
+}
+
+export struct VertexHandle {
+    index: int,
+    x: length,
+    y: length,
+}
+
+export component AppWindow inherits Window {
+    title: "lumen-plastic — Plastic route authoring";
+    width: 1220px;
+    height: 780px;
+
+    in-out property <string> doc-name: "";
+    in-out property <string> status: "ready";
+    in-out property <string> mesh-path: "";
+    in-out property <string> bone-path: "";
+    in-out property <[StackRow]> stack-rows: [];
+    in-out property <[VertexHandle]> handles: [];
+    in-out property <int> frame: 0;
+    in-out property <string> tool: "move";
+
+    // Grid generation fields.
+    in-out property <string> grid-x: "60";
+    in-out property <string> grid-y: "40";
+    in-out property <string> grid-w: "120";
+    in-out property <string> grid-h: "160";
+    in-out property <string> grid-cols: "4";
+    in-out property <string> grid-rows: "5";
+    // Bone fields.
+    in-out property <string> bone-id: "chest";
+    in-out property <string> bone-parent: "0";
+    in-out property <string> bone-head-x: "120";
+    in-out property <string> bone-head-y: "140";
+    in-out property <string> bone-angle: "-1.5707963";
+    in-out property <string> bone-length: "40";
+    in-out property <string> bone-min: "-0.08";
+    in-out property <string> bone-max: "0.08";
+    // Paint fields.
+    in-out property <string> paint-bone: "1";
+    in-out property <string> paint-weight: "1.0";
+    in-out property <string> paint-rigidity: "0.5";
+    // Animation fields.
+    in-out property <string> key-bone: "1";
+    in-out property <string> key-frame: "16";
+    in-out property <string> key-offset: "0.045";
+    in-out property <string> root-x: "0";
+    in-out property <string> root-y: "-1.5";
+
+    callback undo();
+    callback redo();
+    callback freeze-doc();
+    callback load-trial();
+    callback generate-grid();
+    callback add-bone();
+    callback set-limits();
+    callback set-angle-key();
+    callback set-root-key();
+    callback remove-angle-key();
+    callback pointer-down(length, length);
+    callback pointer-move(length, length);
+    callback pointer-up(length, length);
+    callback frame-edited(string);
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+
+        VerticalLayout {
+            spacing: 8px;
+            width: 500px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: root.doc-name;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Button {
+                    text: "Undo";
+                    clicked => { root.undo(); }
+                }
+                Button {
+                    text: "Redo";
+                    clicked => { root.redo(); }
+                }
+                Button {
+                    text: "Freeze";
+                    clicked => { root.freeze-doc(); }
+                }
+                Button {
+                    text: "Load trial puppet";
+                    clicked => { root.load-trial(); }
+                }
+            }
+
+            // Viewport: deformed mesh + posed bones at the
+            // current frame; vertex handles ride on top.
+            Rectangle {
+                width: 480px;
+                height: 480px;
+                background: #14161c;
+                border-color: #3a3f4d;
+                border-width: 1px;
+
+                Path {
+                    width: 100%;
+                    height: 100%;
+                    commands: root.mesh-path;
+                    stroke: #7fd4ff;
+                    stroke-width: 1px;
+                    fill: #7fd4ff22;
+                }
+                Path {
+                    width: 100%;
+                    height: 100%;
+                    commands: root.bone-path;
+                    stroke: #ffb35c;
+                    stroke-width: 2px;
+                }
+                for handle in root.handles: Rectangle {
+                    x: handle.x - 4px;
+                    y: handle.y - 4px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: #ffd35c;
+                    border-color: #14161c;
+                    border-width: 1px;
+                }
+                TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                            root.pointer-down(self.mouse-x, self.mouse-y);
+                        } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                            root.pointer-up(self.mouse-x, self.mouse-y);
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            root.pointer-move(self.mouse-x, self.mouse-y);
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Frame";
+                    vertical-alignment: center;
+                }
+                LineEdit {
+                    width: 70px;
+                    text: "\{root.frame}";
+                    edited(text) => { root.frame-edited(text); }
+                }
+                Button {
+                    text: root.tool == "move" ? "[Move]" : "Move";
+                    clicked => { root.tool = "move"; }
+                }
+                Button {
+                    text: root.tool == "weights" ? "[Weights]" : "Weights";
+                    clicked => { root.tool = "weights"; }
+                }
+                Button {
+                    text: root.tool == "rigidity" ? "[Rigidity]" : "Rigidity";
+                    clicked => { root.tool = "rigidity"; }
+                }
+            }
+            Text {
+                text: "Tools: Move drags a vertex (one command per drag). Weights / Rigidity paint the clicked vertex with the panel values.";
+                font-size: 11px;
+                color: #9aa3b2;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.status;
+                font-size: 12px;
+                color: #c8d2e0;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+
+            Text { text: "Mesh — generate grid"; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.grid-x; placeholder-text: "x"; }
+                LineEdit { text <=> root.grid-y; placeholder-text: "y"; }
+                LineEdit { text <=> root.grid-w; placeholder-text: "w"; }
+                LineEdit { text <=> root.grid-h; placeholder-text: "h"; }
+                LineEdit { text <=> root.grid-cols; placeholder-text: "cols"; }
+                LineEdit { text <=> root.grid-rows; placeholder-text: "rows"; }
+                Button {
+                    text: "Generate";
+                    clicked => { root.generate-grid(); }
+                }
+            }
+
+            Text { text: "Bones — add / limits"; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.bone-id; placeholder-text: "id"; }
+                LineEdit { text <=> root.bone-parent; placeholder-text: "parent (-1 root)"; }
+                LineEdit { text <=> root.bone-head-x; placeholder-text: "head x"; }
+                LineEdit { text <=> root.bone-head-y; placeholder-text: "head y"; }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.bone-angle; placeholder-text: "rest angle"; }
+                LineEdit { text <=> root.bone-length; placeholder-text: "length"; }
+                LineEdit { text <=> root.bone-min; placeholder-text: "min offset"; }
+                LineEdit { text <=> root.bone-max; placeholder-text: "max offset"; }
+                Button {
+                    text: "Add bone";
+                    clicked => { root.add-bone(); }
+                }
+                Button {
+                    text: "Set limits";
+                    clicked => { root.set-limits(); }
+                }
+            }
+
+            Text { text: "Paint — bone / weight / rigidity values"; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.paint-bone; placeholder-text: "bone index"; }
+                LineEdit { text <=> root.paint-weight; placeholder-text: "weight"; }
+                LineEdit { text <=> root.paint-rigidity; placeholder-text: "rigidity"; }
+            }
+
+            Text { text: "Animation — angle key / root key"; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.key-bone; placeholder-text: "bone"; }
+                LineEdit { text <=> root.key-frame; placeholder-text: "frame"; }
+                LineEdit { text <=> root.key-offset; placeholder-text: "offset rad"; }
+                Button {
+                    text: "Set key";
+                    clicked => { root.set-angle-key(); }
+                }
+                Button {
+                    text: "Remove key";
+                    clicked => { root.remove-angle-key(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.root-x; placeholder-text: "root x"; }
+                LineEdit { text <=> root.root-y; placeholder-text: "root y"; }
+                Button {
+                    text: "Set root key at frame";
+                    clicked => { root.set-root-key(); }
+                }
+            }
+
+            Text { text: "Command stack"; font-weight: 700; }
+            ListView {
+                for row in root.stack-rows: Text {
+                    text: row.name;
+                    color: row.applied ? #e8eef7 : #5d6577;
+                    font-size: 12px;
+                }
+            }
+        }
+    }
+}

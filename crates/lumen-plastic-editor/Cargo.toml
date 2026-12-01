@@ -1,0 +1,31 @@
+[package]
+name = "lumen-plastic-editor"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The hand authoring surface for lumen-plastic puppets: a command-stack editor core (every mutation a named command with a data payload, per the estate editor command-stack standard) plus a Slint surface over the identical public execute path. The code surface is lumen-plastic itself; this crate is its by-hand parity surface — neither is a stub for the other."
+
+[lib]
+name = "lumen_plastic_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-plastic-editor"
+path = "src/bin/lumen-plastic-editor.rs"
+
+[dependencies]
+lumen-plastic = { version = "1.0.0", path = "../lumen-plastic" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No package-level `unsafe_code = "forbid"` lint: Slint's
+# generated code carries `#[allow(unsafe_code)]`, which a
+# package-wide forbid turns into E0453 in the binary target
+# (the same note lumen-shell's manifest carries). The library
+# keeps its own `#![forbid(unsafe_code)]` attribute, which is
+# where the estate's hand-written code lives.

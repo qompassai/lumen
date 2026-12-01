@@ -3185,6 +3185,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-plastic"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "lumen-plastic-editor"
+version = "1.0.0"
+dependencies = [
+ "lumen-plastic",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "lumen-render"
 version = "1.0.0"
 dependencies = [

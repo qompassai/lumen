@@ -1,0 +1,22 @@
+[package]
+name = "lumen-plastic"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The Plastic route: a bone-skinned 2D mesh deformer over paint/raster documents — triangulated mesh, bones with angle limits, per-vertex skin weights and rigidity, deterministic evaluation, frozen as canonical clip data (lumen-plastic/1). A self-contained shared-core crate: lumen and torogao each bundle and consume it on their own; neither engine is a dependency of the other, and this crate depends on neither."
+
+[lib]
+name = "lumen_plastic"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip for parity with the clip cores: the parser must
+# be correctly rounded so a document reads identically everywhere
+# and freeze hashes survive a reparse.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
