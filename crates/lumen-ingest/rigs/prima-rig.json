@@ -1,0 +1,2439 @@
+{
+ "format": "lumen-rig/1",
+ "name": "prima",
+ "nodes": [
+  {
+   "id": "mixamorig:Hips",
+   "parent": null,
+   "translation": [
+    0.0,
+    0.998679996,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_01_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.148153229,
+    0.030312207,
+    -0.023465166
+   ],
+   "rotation": [
+    0.989891298,
+    0.098607962,
+    0.098608014,
+    -0.025848562
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_02_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.106066015,
+    0.030312154,
+    -0.106065986
+   ],
+   "rotation": [
+    0.992527615,
+    0.067059008,
+    0.06706229,
+    -0.076776773
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_03_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.02346517,
+    0.030312102,
+    -0.148153241
+   ],
+   "rotation": [
+    0.994685223,
+    0.014479637,
+    0.014479796,
+    -0.100905815
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_04_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.068098574,
+    0.030312247,
+    -0.133650963
+   ],
+   "rotation": [
+    0.993887871,
+    -0.042368894,
+    -0.042371746,
+    -0.092716842
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_05_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.133651005,
+    0.0303121,
+    -0.068098582
+   ],
+   "rotation": [
+    0.991025755,
+    -0.086462906,
+    -0.086465443,
+    -0.053998565
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_06_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.148153276,
+    0.030312043,
+    0.023465181
+   ],
+   "rotation": [
+    0.989569403,
+    -0.101787796,
+    -0.101787606,
+    0.005561022
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_07_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.10606601,
+    0.030312087,
+    0.106065992
+   ],
+   "rotation": [
+    0.991769224,
+    -0.077477164,
+    -0.077473879,
+    0.066248726
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_08_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.023465167,
+    0.030312166,
+    0.148153262
+   ],
+   "rotation": [
+    0.994632426,
+    -0.01773977,
+    -0.017739643,
+    0.100383974
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_09_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.068098577,
+    0.030312244,
+    0.133650946
+   ],
+   "rotation": [
+    0.99348965,
+    0.050862893,
+    0.050860387,
+    0.088343095
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_10_1",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.133650983,
+    0.030312092,
+    0.068098573
+   ],
+   "rotation": [
+    0.990260929,
+    0.094827092,
+    0.094823922,
+    0.037410424
+   ]
+  },
+  {
+   "id": "mixamorig:LeftUpLeg",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.086499996,
+    -0.044179914,
+    0.0
+   ],
+   "rotation": [
+    0.999860095,
+    0.011827331,
+    0.011827275,
+    -0.000139905
+   ]
+  },
+  {
+   "id": "mixamorig:RightUpLeg",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    -0.086499996,
+    -0.044179914,
+    0.0
+   ],
+   "rotation": [
+    0.999860095,
+    -0.011827331,
+    -0.011827275,
+    -0.000139905
+   ]
+  },
+  {
+   "id": "mixamorig:Spine",
+   "parent": "mixamorig:Hips",
+   "translation": [
+    0.0,
+    0.069319963,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_01_2",
+   "parent": "Cloth_Skirt_01_1",
+   "translation": [
+    5e-09,
+    0.271180546,
+    1.3e-08
+   ],
+   "rotation": [
+    0.000491531,
+    0.001346171,
+    -0.001317793,
+    0.999998105
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_02_2",
+   "parent": "Cloth_Skirt_02_1",
+   "translation": [
+    -8e-09,
+    0.271180575,
+    3.6e-08
+   ],
+   "rotation": [
+    0.001120065,
+    0.000869091,
+    -0.000850781,
+    0.999998633
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_03_2",
+   "parent": "Cloth_Skirt_03_1",
+   "translation": [
+    3e-09,
+    0.271180467,
+    1.3e-08
+   ],
+   "rotation": [
+    0.001395019,
+    0.000183127,
+    -0.000179247,
+    0.999998994
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_04_2",
+   "parent": "Cloth_Skirt_04_1",
+   "translation": [
+    -9e-09,
+    0.271180509,
+    -4e-09
+   ],
+   "rotation": [
+    0.001303298,
+    -0.00054027,
+    0.000528858,
+    0.999998865
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_05_2",
+   "parent": "Cloth_Skirt_05_1",
+   "translation": [
+    3.1e-08,
+    0.27118043,
+    9e-09
+   ],
+   "rotation": [
+    0.000847204,
+    -0.001146794,
+    0.001122721,
+    0.999998353
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_06_2",
+   "parent": "Cloth_Skirt_06_1",
+   "translation": [
+    2.4e-08,
+    0.271180373,
+    -2e-09
+   ],
+   "rotation": [
+    6.9386e-05,
+    -0.001434936,
+    0.001404782,
+    0.999997981
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_07_2",
+   "parent": "Cloth_Skirt_07_1",
+   "translation": [
+    -5.7e-08,
+    0.271180437,
+    -3.8e-08
+   ],
+   "rotation": [
+    -0.000826749,
+    -0.001162396,
+    0.001137898,
+    0.999998335
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_08_2",
+   "parent": "Cloth_Skirt_08_1",
+   "translation": [
+    -2e-09,
+    0.271180498,
+    4.2e-08
+   ],
+   "rotation": [
+    -0.001380361,
+    -0.000275607,
+    0.00026981,
+    0.999998973
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_09_2",
+   "parent": "Cloth_Skirt_09_1",
+   "translation": [
+    -1.8e-08,
+    0.271180612,
+    -6e-09
+   ],
+   "rotation": [
+    -0.001180856,
+    0.000780488,
+    -0.000764099,
+    0.999998706
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_10_2",
+   "parent": "Cloth_Skirt_10_1",
+   "translation": [
+    7e-09,
+    0.271180405,
+    -7e-09
+   ],
+   "rotation": [
+    -0.000387252,
+    0.001381287,
+    -0.001352125,
+    0.999998057
+   ]
+  },
+  {
+   "id": "mixamorig:LeftLeg",
+   "parent": "mixamorig:LeftUpLeg",
+   "translation": [
+    -3e-09,
+    0.401612563,
+    0.0
+   ],
+   "rotation": [
+    0.004493901,
+    -0.00718129,
+    0.007289683,
+    0.999937545
+   ]
+  },
+  {
+   "id": "mixamorig:RightLeg",
+   "parent": "mixamorig:RightUpLeg",
+   "translation": [
+    3e-09,
+    0.401612563,
+    0.0
+   ],
+   "rotation": [
+    0.004493901,
+    0.00718129,
+    -0.007289683,
+    0.999937545
+   ]
+  },
+  {
+   "id": "Cloth_Sash_L_1",
+   "parent": "mixamorig:Spine",
+   "translation": [
+    0.045000003,
+    0.070292547,
+    -0.085000044
+   ],
+   "rotation": [
+    0.985403599,
+    0.060201024,
+    0.0602015,
+    -0.147415611
+   ]
+  },
+  {
+   "id": "Cloth_Sash_R_1",
+   "parent": "mixamorig:Spine",
+   "translation": [
+    -0.045000003,
+    0.070292547,
+    -0.085000044
+   ],
+   "rotation": [
+    0.985403599,
+    -0.060201024,
+    -0.0602015,
+    -0.147415611
+   ]
+  },
+  {
+   "id": "mixamorig:Spine1",
+   "parent": "mixamorig:Spine",
+   "translation": [
+    0.0,
+    0.082000017,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_01_3",
+   "parent": "Cloth_Skirt_01_2",
+   "translation": [
+    1e-09,
+    0.277276897,
+    -9e-09
+   ],
+   "rotation": [
+    -0.008572263,
+    -0.025172771,
+    0.024770776,
+    0.99933941
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_02_3",
+   "parent": "Cloth_Skirt_02_2",
+   "translation": [
+    1.8e-08,
+    0.277276848,
+    3e-09
+   ],
+   "rotation": [
+    -0.02062391,
+    -0.01644083,
+    0.016178187,
+    0.999521195
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_03_3",
+   "parent": "Cloth_Skirt_03_2",
+   "translation": [
+    -5e-09,
+    0.277276941,
+    4.6e-08
+   ],
+   "rotation": [
+    -0.025987244,
+    -0.003481772,
+    0.003426182,
+    0.99965034
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_04_3",
+   "parent": "Cloth_Skirt_04_2",
+   "translation": [
+    -7e-09,
+    0.277276975,
+    -2.4e-08
+   ],
+   "rotation": [
+    -0.024191506,
+    0.010255498,
+    -0.010091706,
+    0.999603798
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_05_3",
+   "parent": "Cloth_Skirt_05_2",
+   "translation": [
+    -3.1e-08,
+    0.277276828,
+    -8e-09
+   ],
+   "rotation": [
+    -0.015357842,
+    0.021586692,
+    -0.021241757,
+    0.999423303
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_06_3",
+   "parent": "Cloth_Skirt_06_2",
+   "translation": [
+    -1.3e-08,
+    0.277276954,
+    1.1e-08
+   ],
+   "rotation": [
+    -0.000632909,
+    0.026629721,
+    -0.02620446,
+    0.999301648
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_07_3",
+   "parent": "Cloth_Skirt_07_2",
+   "translation": [
+    1.3e-08,
+    0.277276819,
+    1.8e-08
+   ],
+   "rotation": [
+    0.015829842,
+    0.021231596,
+    -0.020892484,
+    0.999430908
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_08_3",
+   "parent": "Cloth_Skirt_08_2",
+   "translation": [
+    -5e-09,
+    0.277276985,
+    -3.6e-08
+   ],
+   "rotation": [
+    0.025748722,
+    0.004986508,
+    -0.00490689,
+    0.999643967
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_09_3",
+   "parent": "Cloth_Skirt_09_2",
+   "translation": [
+    3e-09,
+    0.277276858,
+    2e-09
+   ],
+   "rotation": [
+    0.022195405,
+    -0.014170357,
+    0.013944106,
+    0.999555965
+   ]
+  },
+  {
+   "id": "Cloth_Skirt_10_3",
+   "parent": "Cloth_Skirt_10_2",
+   "translation": [
+    2.4e-08,
+    0.277276711,
+    6e-09
+   ],
+   "rotation": [
+    0.007820951,
+    -0.025424235,
+    0.025018032,
+    0.999333047
+   ]
+  },
+  {
+   "id": "mixamorig:LeftFoot",
+   "parent": "mixamorig:LeftLeg",
+   "translation": [
+    -4e-09,
+    0.433537029,
+    -2e-09
+   ],
+   "rotation": [
+    -0.308403411,
+    -0.005770734,
+    0.002978768,
+    0.951233495
+   ]
+  },
+  {
+   "id": "mixamorig:RightFoot",
+   "parent": "mixamorig:RightLeg",
+   "translation": [
+    4e-09,
+    0.433537029,
+    -2e-09
+   ],
+   "rotation": [
+    -0.308403411,
+    0.005770734,
+    -0.002978768,
+    0.951233495
+   ]
+  },
+  {
+   "id": "Cloth_Sash_L_2",
+   "parent": "Cloth_Sash_L_1",
+   "translation": [
+    6e-09,
+    0.095312088,
+    -2.1e-08
+   ],
+   "rotation": [
+    -0.025863676,
+    -0.007860326,
+    0.006909786,
+    0.999610694
+   ]
+  },
+  {
+   "id": "Cloth_Sash_R_2",
+   "parent": "Cloth_Sash_R_1",
+   "translation": [
+    -6e-09,
+    0.095312088,
+    -2.1e-08
+   ],
+   "rotation": [
+    -0.025863676,
+    0.007860326,
+    -0.006909786,
+    0.999610694
+   ]
+  },
+  {
+   "id": "mixamorig:Spine2",
+   "parent": "mixamorig:Spine1",
+   "translation": [
+    0.0,
+    0.090000033,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "mixamorig:LeftToeBase",
+   "parent": "mixamorig:LeftFoot",
+   "translation": [
+    7e-09,
+    0.087077756,
+    3e-09
+   ],
+   "rotation": [
+    -0.326885384,
+    1e-09,
+    -0.0,
+    0.94506399
+   ]
+  },
+  {
+   "id": "mixamorig:RightToeBase",
+   "parent": "mixamorig:RightFoot",
+   "translation": [
+    -7e-09,
+    0.087077756,
+    3e-09
+   ],
+   "rotation": [
+    -0.326885384,
+    -1e-09,
+    0.0,
+    0.94506399
+   ]
+  },
+  {
+   "id": "Cloth_Sash_L_3",
+   "parent": "Cloth_Sash_L_2",
+   "translation": [
+    6e-09,
+    0.084920643,
+    -2.7e-08
+   ],
+   "rotation": [
+    0.003302269,
+    -0.008851954,
+    0.011739847,
+    0.999886451
+   ]
+  },
+  {
+   "id": "Cloth_Sash_R_3",
+   "parent": "Cloth_Sash_R_2",
+   "translation": [
+    -6e-09,
+    0.084920643,
+    -2.7e-08
+   ],
+   "rotation": [
+    0.003302269,
+    0.008851954,
+    -0.011739847,
+    0.999886451
+   ]
+  },
+  {
+   "id": "mixamorig:LeftShoulder",
+   "parent": "mixamorig:Spine2",
+   "translation": [
+    0.059999957,
+    0.136700083,
+    -3e-09
+   ],
+   "rotation": [
+    0.723186113,
+    0.447423724,
+    0.447423665,
+    -0.276813876
+   ]
+  },
+  {
+   "id": "mixamorig:Neck",
+   "parent": "mixamorig:Spine2",
+   "translation": [
+    0.0,
+    0.166499972,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "mixamorig:RightShoulder",
+   "parent": "mixamorig:Spine2",
+   "translation": [
+    -0.059999957,
+    0.136700083,
+    -3e-09
+   ],
+   "rotation": [
+    0.723186113,
+    -0.447423724,
+    -0.447423665,
+    -0.276813876
+   ]
+  },
+  {
+   "id": "mixamorig:LeftArm",
+   "parent": "mixamorig:LeftShoulder",
+   "translation": [
+    2e-08,
+    0.047494168,
+    8.5e-08
+   ],
+   "rotation": [
+    -0.087156293,
+    -0.107873854,
+    0.066944888,
+    0.988071553
+   ]
+  },
+  {
+   "id": "mixamorig:Head",
+   "parent": "mixamorig:Neck",
+   "translation": [
+    0.0,
+    0.066500011,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "mixamorig:RightArm",
+   "parent": "mixamorig:RightShoulder",
+   "translation": [
+    2.9e-08,
+    0.047494159,
+    1e-09
+   ],
+   "rotation": [
+    -0.08715631,
+    0.107873919,
+    -0.066944918,
+    0.988071542
+   ]
+  },
+  {
+   "id": "mixamorig:LeftForeArm",
+   "parent": "mixamorig:LeftArm",
+   "translation": [
+    -2.6e-08,
+    0.227999979,
+    -6.9e-08
+   ],
+   "rotation": [
+    -0.021516318,
+    -0.025315365,
+    0.01440186,
+    0.999344168
+   ]
+  },
+  {
+   "id": "Twist_Arm_L_1",
+   "parent": "mixamorig:LeftArm",
+   "translation": [
+    -1.18e-07,
+    0.068575628,
+    -7.9e-08
+   ],
+   "rotation": [
+    1.33e-07,
+    1.42e-07,
+    -9.4e-08,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_Arm_L_2",
+   "parent": "mixamorig:LeftArm",
+   "translation": [
+    -1.1e-07,
+    0.137151423,
+    -1.58e-07
+   ],
+   "rotation": [
+    9.8e-08,
+    7.1e-08,
+    -4.5e-08,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_Arm_L_3",
+   "parent": "mixamorig:LeftArm",
+   "translation": [
+    -1.9e-08,
+    0.205726911,
+    -4e-08
+   ],
+   "rotation": [
+    1.61e-07,
+    1.89e-07,
+    -1.28e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "Hair_Back_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.019999997,
+    0.123000023,
+    -0.06600003
+   ],
+   "rotation": [
+    0.996904814,
+    0.014094763,
+    0.014094266,
+    -0.076049203
+   ]
+  },
+  {
+   "id": "Hair_Back_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.019999997,
+    0.123000023,
+    -0.06600003
+   ],
+   "rotation": [
+    0.996904814,
+    -0.014094763,
+    -0.014094266,
+    -0.076049203
+   ]
+  },
+  {
+   "id": "Hair_BackB_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.056000004,
+    0.107000053,
+    -0.058000025
+   ],
+   "rotation": [
+    0.995305541,
+    0.033561591,
+    0.033562987,
+    -0.084344679
+   ]
+  },
+  {
+   "id": "Hair_BackB_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.056000004,
+    0.107000053,
+    -0.058000025
+   ],
+   "rotation": [
+    0.995305541,
+    -0.033561591,
+    -0.033562987,
+    -0.084344679
+   ]
+  },
+  {
+   "id": "Hair_Front_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.018000005,
+    0.144999926,
+    0.066000006
+   ],
+   "rotation": [
+    0.998846981,
+    0.028225346,
+    0.028223095,
+    0.026673872
+   ]
+  },
+  {
+   "id": "Hair_Front_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.018000005,
+    0.144999926,
+    0.066000006
+   ],
+   "rotation": [
+    0.998846981,
+    -0.028225346,
+    -0.028223095,
+    0.026673872
+   ]
+  },
+  {
+   "id": "Hair_FrontB_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.041999988,
+    0.138999825,
+    0.060000016
+   ],
+   "rotation": [
+    0.998452906,
+    0.035276372,
+    0.035272992,
+    0.024559899
+   ]
+  },
+  {
+   "id": "Hair_FrontB_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.041999988,
+    0.138999825,
+    0.060000016
+   ],
+   "rotation": [
+    0.998452906,
+    -0.035276372,
+    -0.035272992,
+    0.024559899
+   ]
+  },
+  {
+   "id": "Hair_FrontC_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.064000015,
+    0.124999962,
+    0.048000005
+   ],
+   "rotation": [
+    0.997421166,
+    0.050584028,
+    0.050581103,
+    0.005816
+   ]
+  },
+  {
+   "id": "Hair_FrontC_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.064000015,
+    0.124999962,
+    0.048000005
+   ],
+   "rotation": [
+    0.997421166,
+    -0.050584028,
+    -0.050581103,
+    0.005816
+   ]
+  },
+  {
+   "id": "Hair_Side_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.081999971,
+    0.099000105,
+    0.03400001
+   ],
+   "rotation": [
+    0.991217057,
+    0.091841318,
+    0.091840884,
+    -0.024883117
+   ]
+  },
+  {
+   "id": "Hair_Side_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.081999971,
+    0.099000105,
+    0.03400001
+   ],
+   "rotation": [
+    0.991217057,
+    -0.091841318,
+    -0.091840884,
+    -0.024883117
+   ]
+  },
+  {
+   "id": "Hair_SideB_L_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.079999971,
+    0.092999952,
+    -0.02400001
+   ],
+   "rotation": [
+    0.989108377,
+    0.100490659,
+    0.100490715,
+    -0.038312686
+   ]
+  },
+  {
+   "id": "Hair_SideB_R_1",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.079999971,
+    0.092999952,
+    -0.02400001
+   ],
+   "rotation": [
+    0.989108377,
+    -0.100490659,
+    -0.100490715,
+    -0.038312686
+   ]
+  },
+  {
+   "id": "mixamorig:LeftEye",
+   "parent": "mixamorig:Head",
+   "translation": [
+    0.035750002,
+    0.066079971,
+    0.045540001
+   ],
+   "rotation": [
+    3.1e-08,
+    0.707106781,
+    0.707106781,
+    3.1e-08
+   ]
+  },
+  {
+   "id": "mixamorig:RightEye",
+   "parent": "mixamorig:Head",
+   "translation": [
+    -0.035750001,
+    0.066079977,
+    0.045540001
+   ],
+   "rotation": [
+    3.1e-08,
+    0.707106781,
+    0.707106781,
+    3.1e-08
+   ]
+  },
+  {
+   "id": "mixamorig:RightForeArm",
+   "parent": "mixamorig:RightArm",
+   "translation": [
+    8e-09,
+    0.227999975,
+    -8.1e-08
+   ],
+   "rotation": [
+    -0.021516263,
+    0.025315252,
+    -0.014401789,
+    0.999344173
+   ]
+  },
+  {
+   "id": "Twist_Arm_R_1",
+   "parent": "mixamorig:RightArm",
+   "translation": [
+    1.6e-08,
+    0.06857568,
+    -1.11e-07
+   ],
+   "rotation": [
+    7e-09,
+    -7.1e-08,
+    7e-09,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_Arm_R_2",
+   "parent": "mixamorig:RightArm",
+   "translation": [
+    -6e-08,
+    0.137151338,
+    -6.7e-08
+   ],
+   "rotation": [
+    1.11e-07,
+    -1.29e-07,
+    6.5e-08,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_Arm_R_3",
+   "parent": "mixamorig:RightArm",
+   "translation": [
+    -2.2e-08,
+    0.205726818,
+    -7.7e-08
+   ],
+   "rotation": [
+    -3.61e-07,
+    3.93e-07,
+    -2.96e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHand",
+   "parent": "mixamorig:LeftForeArm",
+   "translation": [
+    -3.2e-08,
+    0.220999973,
+    3.4e-08
+   ],
+   "rotation": [
+    -0.123800644,
+    -0.233592601,
+    0.215793835,
+    0.939968573
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_L_1",
+   "parent": "mixamorig:LeftForeArm",
+   "translation": [
+    -3.2e-08,
+    0.061845979,
+    -1.09e-07
+   ],
+   "rotation": [
+    8.3e-08,
+    1.76e-07,
+    -1.58e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_L_2",
+   "parent": "mixamorig:LeftForeArm",
+   "translation": [
+    -4.9e-08,
+    0.12369179,
+    -8.6e-08
+   ],
+   "rotation": [
+    1.14e-07,
+    1.73e-07,
+    -1.51e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_L_3",
+   "parent": "mixamorig:LeftForeArm",
+   "translation": [
+    3.7e-08,
+    0.185537518,
+    -8.7e-08
+   ],
+   "rotation": [
+    -7.8e-08,
+    -5.5e-08,
+    3.4e-08,
+    1.0
+   ]
+  },
+  {
+   "id": "Hair_Back_L_2",
+   "parent": "Hair_Back_L_1",
+   "translation": [
+    2e-09,
+    0.198373384,
+    -1e-08
+   ],
+   "rotation": [
+    -0.021148873,
+    -0.000265923,
+    -0.00033757,
+    0.999776245
+   ]
+  },
+  {
+   "id": "Hair_Back_R_2",
+   "parent": "Hair_Back_R_1",
+   "translation": [
+    -2e-09,
+    0.198373384,
+    -1e-08
+   ],
+   "rotation": [
+    -0.021148873,
+    0.000265923,
+    0.00033757,
+    0.999776245
+   ]
+  },
+  {
+   "id": "Hair_BackB_L_2",
+   "parent": "Hair_BackB_L_1",
+   "translation": [
+    1.1e-08,
+    0.193183985,
+    -3.2e-08
+   ],
+   "rotation": [
+    -0.033829254,
+    -0.005904556,
+    0.004505301,
+    0.99940003
+   ]
+  },
+  {
+   "id": "Hair_BackB_R_2",
+   "parent": "Hair_BackB_R_1",
+   "translation": [
+    -1.1e-08,
+    0.193183985,
+    -3.2e-08
+   ],
+   "rotation": [
+    -0.033829254,
+    0.005904556,
+    -0.004505301,
+    0.99940003
+   ]
+  },
+  {
+   "id": "Hair_Front_L_2",
+   "parent": "Hair_Front_L_1",
+   "translation": [
+    4e-09,
+    0.218659508,
+    -2e-09
+   ],
+   "rotation": [
+    0.017923566,
+    -0.00965975,
+    0.010143818,
+    0.999741236
+   ]
+  },
+  {
+   "id": "Hair_Front_R_2",
+   "parent": "Hair_Front_R_1",
+   "translation": [
+    -4e-09,
+    0.218659508,
+    -2e-09
+   ],
+   "rotation": [
+    0.017923566,
+    0.00965975,
+    -0.010143818,
+    0.999741236
+   ]
+  },
+  {
+   "id": "Hair_FrontB_L_2",
+   "parent": "Hair_FrontB_L_1",
+   "translation": [
+    4.2e-08,
+    0.232860087,
+    -2e-09
+   ],
+   "rotation": [
+    0.029354367,
+    -0.012967851,
+    0.014369524,
+    0.999381645
+   ]
+  },
+  {
+   "id": "Hair_FrontB_R_2",
+   "parent": "Hair_FrontB_R_1",
+   "translation": [
+    -4.2e-08,
+    0.232860087,
+    -2e-09
+   ],
+   "rotation": [
+    0.029354367,
+    0.012967851,
+    -0.014369524,
+    0.999381645
+   ]
+  },
+  {
+   "id": "Hair_FrontC_L_2",
+   "parent": "Hair_FrontC_L_1",
+   "translation": [
+    -2.9e-08,
+    0.239240344,
+    -3e-09
+   ],
+   "rotation": [
+    0.036739499,
+    -0.023627556,
+    0.027057765,
+    0.99867904
+   ]
+  },
+  {
+   "id": "Hair_FrontC_R_2",
+   "parent": "Hair_FrontC_R_1",
+   "translation": [
+    2.9e-08,
+    0.239240344,
+    -3e-09
+   ],
+   "rotation": [
+    0.036739499,
+    0.023627556,
+    -0.027057765,
+    0.99867904
+   ]
+  },
+  {
+   "id": "Hair_Side_L_2",
+   "parent": "Hair_Side_L_1",
+   "translation": [
+    1.9e-08,
+    0.24646311,
+    1.6e-08
+   ],
+   "rotation": [
+    0.01629088,
+    -0.007429247,
+    0.010908631,
+    0.999780183
+   ]
+  },
+  {
+   "id": "Hair_Side_R_2",
+   "parent": "Hair_Side_R_1",
+   "translation": [
+    -1.9e-08,
+    0.24646311,
+    1.6e-08
+   ],
+   "rotation": [
+    0.01629088,
+    0.007429247,
+    -0.010908631,
+    0.999780183
+   ]
+  },
+  {
+   "id": "Hair_SideB_L_2",
+   "parent": "Hair_SideB_L_1",
+   "translation": [
+    7.8e-08,
+    0.251824998,
+    2.4e-08
+   ],
+   "rotation": [
+    -0.009801559,
+    -0.012844375,
+    0.011807669,
+    0.999799745
+   ]
+  },
+  {
+   "id": "Hair_SideB_R_2",
+   "parent": "Hair_SideB_R_1",
+   "translation": [
+    -7.8e-08,
+    0.251824998,
+    2.4e-08
+   ],
+   "rotation": [
+    -0.009801559,
+    0.012844375,
+    -0.011807669,
+    0.999799745
+   ]
+  },
+  {
+   "id": "mixamorig:RightHand",
+   "parent": "mixamorig:RightForeArm",
+   "translation": [
+    -6.5e-08,
+    0.220999998,
+    5.4e-08
+   ],
+   "rotation": [
+    -0.123800708,
+    0.233592664,
+    -0.215793913,
+    0.939968531
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_R_1",
+   "parent": "mixamorig:RightForeArm",
+   "translation": [
+    -7.3e-08,
+    0.061845869,
+    5e-08
+   ],
+   "rotation": [
+    7e-08,
+    -1.26e-07,
+    1.15e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_R_2",
+   "parent": "mixamorig:RightForeArm",
+   "translation": [
+    5.2e-08,
+    0.123691693,
+    6e-08
+   ],
+   "rotation": [
+    1.58e-07,
+    -2.8e-07,
+    2.06e-07,
+    1.0
+   ]
+  },
+  {
+   "id": "Twist_ForeArm_R_3",
+   "parent": "mixamorig:RightForeArm",
+   "translation": [
+    -7.2e-08,
+    0.185537458,
+    1.24e-07
+   ],
+   "rotation": [
+    -4e-09,
+    4e-09,
+    3.1e-08,
+    1.0
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandIndex1",
+   "parent": "mixamorig:LeftHand",
+   "translation": [
+    0.011420549,
+    0.069157383,
+    0.00063231
+   ],
+   "rotation": [
+    -0.059292735,
+    -0.030675479,
+    0.013347619,
+    0.997679922
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandMiddle1",
+   "parent": "mixamorig:LeftHand",
+   "translation": [
+    -0.002681713,
+    0.070029111,
+    -0.00432214
+   ],
+   "rotation": [
+    -0.064434845,
+    -0.070188139,
+    0.055352892,
+    0.993910375
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandPinky1",
+   "parent": "mixamorig:LeftHand",
+   "translation": [
+    -0.028140422,
+    0.057479446,
+    -0.01258304
+   ],
+   "rotation": [
+    -0.069091986,
+    -0.15623008,
+    0.149100833,
+    0.973954517
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandRing1",
+   "parent": "mixamorig:LeftHand",
+   "translation": [
+    -0.01601135,
+    0.065289765,
+    -0.008735966
+   ],
+   "rotation": [
+    -0.070764841,
+    -0.1095191,
+    0.096742977,
+    0.986731321
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandThumb1",
+   "parent": "mixamorig:LeftHand",
+   "translation": [
+    0.019888877,
+    0.047484508,
+    -0.005698311
+   ],
+   "rotation": [
+    -0.052604596,
+    0.317843897,
+    -0.370626591,
+    0.871116493
+   ]
+  },
+  {
+   "id": "Hair_Back_L_3",
+   "parent": "Hair_Back_L_2",
+   "translation": [
+    8e-09,
+    0.201295614,
+    -2.4e-08
+   ],
+   "rotation": [
+    -0.019817893,
+    -1.6e-08,
+    -0.000594518,
+    0.99980343
+   ]
+  },
+  {
+   "id": "Hair_Back_R_3",
+   "parent": "Hair_Back_R_2",
+   "translation": [
+    -8e-09,
+    0.201295614,
+    -2.4e-08
+   ],
+   "rotation": [
+    -0.019817893,
+    1.6e-08,
+    0.000594518,
+    0.99980343
+   ]
+  },
+  {
+   "id": "Hair_BackB_L_3",
+   "parent": "Hair_BackB_L_2",
+   "translation": [
+    -2.4e-08,
+    0.201355296,
+    7e-09
+   ],
+   "rotation": [
+    -0.014174718,
+    -0.00397384,
+    0.003547624,
+    0.999885344
+   ]
+  },
+  {
+   "id": "Hair_BackB_R_3",
+   "parent": "Hair_BackB_R_2",
+   "translation": [
+    2.4e-08,
+    0.201355296,
+    7e-09
+   ],
+   "rotation": [
+    -0.014174718,
+    0.00397384,
+    -0.003547624,
+    0.999885344
+   ]
+  },
+  {
+   "id": "Hair_Front_L_3",
+   "parent": "Hair_Front_L_2",
+   "translation": [
+    4e-09,
+    0.220181722,
+    -1.1e-08
+   ],
+   "rotation": [
+    0.014254288,
+    -0.002398454,
+    0.002875146,
+    0.999891392
+   ]
+  },
+  {
+   "id": "Hair_Front_R_3",
+   "parent": "Hair_Front_R_2",
+   "translation": [
+    -4e-09,
+    0.220181722,
+    -1.1e-08
+   ],
+   "rotation": [
+    0.014254288,
+    0.002398454,
+    -0.002875146,
+    0.999891392
+   ]
+  },
+  {
+   "id": "Hair_FrontB_L_3",
+   "parent": "Hair_FrontB_L_2",
+   "translation": [
+    -1.4e-08,
+    0.230226134,
+    -6e-09
+   ],
+   "rotation": [
+    0.015543102,
+    -0.001693633,
+    0.002385852,
+    0.999874918
+   ]
+  },
+  {
+   "id": "Hair_FrontB_R_3",
+   "parent": "Hair_FrontB_R_2",
+   "translation": [
+    1.4e-08,
+    0.230226134,
+    -6e-09
+   ],
+   "rotation": [
+    0.015543102,
+    0.001693633,
+    -0.002385852,
+    0.999874918
+   ]
+  },
+  {
+   "id": "Hair_FrontC_L_3",
+   "parent": "Hair_FrontC_L_2",
+   "translation": [
+    4e-09,
+    0.230737957,
+    2e-09
+   ],
+   "rotation": [
+    0.012443343,
+    0.002296715,
+    -0.001793978,
+    0.999918332
+   ]
+  },
+  {
+   "id": "Hair_FrontC_R_3",
+   "parent": "Hair_FrontC_R_2",
+   "translation": [
+    -4e-09,
+    0.230737957,
+    2e-09
+   ],
+   "rotation": [
+    0.012443343,
+    -0.002296715,
+    0.001793978,
+    0.999918332
+   ]
+  },
+  {
+   "id": "Hair_Side_L_3",
+   "parent": "Hair_Side_L_2",
+   "translation": [
+    9e-09,
+    0.234000061,
+    1.2e-08
+   ],
+   "rotation": [
+    0.004262557,
+    0.001738707,
+    -0.001148673,
+    0.999988744
+   ]
+  },
+  {
+   "id": "Hair_Side_R_3",
+   "parent": "Hair_Side_R_2",
+   "translation": [
+    -9e-09,
+    0.234000061,
+    1.2e-08
+   ],
+   "rotation": [
+    0.004262557,
+    -0.001738707,
+    0.001148673,
+    0.999988744
+   ]
+  },
+  {
+   "id": "Hair_SideB_L_3",
+   "parent": "Hair_SideB_L_2",
+   "translation": [
+    1.2e-08,
+    0.244205023,
+    -1.8e-08
+   ],
+   "rotation": [
+    -0.004489624,
+    -0.00259084,
+    0.001921111,
+    0.99998472
+   ]
+  },
+  {
+   "id": "Hair_SideB_R_3",
+   "parent": "Hair_SideB_R_2",
+   "translation": [
+    -1.2e-08,
+    0.244205023,
+    -1.8e-08
+   ],
+   "rotation": [
+    -0.004489624,
+    0.00259084,
+    -0.001921111,
+    0.99998472
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandIndex1",
+   "parent": "mixamorig:RightHand",
+   "translation": [
+    -0.011420516,
+    0.069157321,
+    0.000632378
+   ],
+   "rotation": [
+    -0.05929272,
+    0.030675471,
+    -0.013347654,
+    0.997679923
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandMiddle1",
+   "parent": "mixamorig:RightHand",
+   "translation": [
+    0.002681715,
+    0.070029032,
+    -0.004322081
+   ],
+   "rotation": [
+    -0.064434832,
+    0.070188114,
+    -0.055352901,
+    0.993910377
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandPinky1",
+   "parent": "mixamorig:RightHand",
+   "translation": [
+    0.028140434,
+    0.05747942,
+    -0.012582976
+   ],
+   "rotation": [
+    -0.06909195,
+    0.156230077,
+    -0.149100829,
+    0.973954521
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandRing1",
+   "parent": "mixamorig:RightHand",
+   "translation": [
+    0.016011381,
+    0.065289615,
+    -0.008735889
+   ],
+   "rotation": [
+    -0.070764795,
+    0.109519086,
+    -0.096742989,
+    0.986731325
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandThumb1",
+   "parent": "mixamorig:RightHand",
+   "translation": [
+    -0.019888908,
+    0.047484479,
+    -0.005698322
+   ],
+   "rotation": [
+    -0.052604585,
+    -0.317843974,
+    0.370626714,
+    0.871116413
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandIndex2",
+   "parent": "mixamorig:LeftHandIndex1",
+   "translation": [
+    7.9e-08,
+    0.034104116,
+    1.3e-08
+   ],
+   "rotation": [
+    -0.03342965,
+    0.000436492,
+    -0.0098282,
+    0.999392653
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandMiddle2",
+   "parent": "mixamorig:LeftHandMiddle1",
+   "translation": [
+    -1.3e-08,
+    0.037355088,
+    4e-09
+   ],
+   "rotation": [
+    -0.03415309,
+    5.3602e-05,
+    -0.006779523,
+    0.999393617
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandPinky2",
+   "parent": "mixamorig:LeftHandPinky1",
+   "translation": [
+    2.6e-08,
+    0.026795911,
+    0.0
+   ],
+   "rotation": [
+    -0.034461752,
+    -0.000655806,
+    7.6532e-05,
+    0.999405799
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandRing2",
+   "parent": "mixamorig:LeftHandRing1",
+   "translation": [
+    1.8e-08,
+    0.034920008,
+    -1.4e-08
+   ],
+   "rotation": [
+    -0.034681314,
+    -1.8656e-05,
+    -0.003972906,
+    0.999390525
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandThumb2",
+   "parent": "mixamorig:LeftHandThumb1",
+   "translation": [
+    6.5e-08,
+    0.027607579,
+    3e-08
+   ],
+   "rotation": [
+    -0.00657806,
+    0.020189424,
+    -0.027622357,
+    0.999392877
+   ]
+  },
+  {
+   "id": "Hair_Back_L_4",
+   "parent": "Hair_Back_L_3",
+   "translation": [
+    -6e-09,
+    0.200579322,
+    3e-09
+   ],
+   "rotation": [
+    -0.002694256,
+    0.0010523,
+    -0.001209834,
+    0.999995085
+   ]
+  },
+  {
+   "id": "Hair_Back_R_4",
+   "parent": "Hair_Back_R_3",
+   "translation": [
+    6e-09,
+    0.200579322,
+    3e-09
+   ],
+   "rotation": [
+    -0.002694256,
+    -0.0010523,
+    0.001209834,
+    0.999995085
+   ]
+  },
+  {
+   "id": "Hair_BackB_L_4",
+   "parent": "Hair_BackB_L_3",
+   "translation": [
+    9e-09,
+    0.19575739,
+    -1.5e-08
+   ],
+   "rotation": [
+    -0.001308059,
+    0.001803686,
+    -0.002007287,
+    0.999995503
+   ]
+  },
+  {
+   "id": "Hair_BackB_R_4",
+   "parent": "Hair_BackB_R_3",
+   "translation": [
+    -9e-09,
+    0.19575739,
+    -1.5e-08
+   ],
+   "rotation": [
+    -0.001308059,
+    -0.001803686,
+    0.002007287,
+    0.999995503
+   ]
+  },
+  {
+   "id": "Hair_Front_L_4",
+   "parent": "Hair_Front_L_3",
+   "translation": [
+    -2e-09,
+    0.190105424,
+    3e-09
+   ],
+   "rotation": [
+    0.009995264,
+    -0.004159902,
+    0.00452162,
+    0.99993117
+   ]
+  },
+  {
+   "id": "Hair_Front_R_4",
+   "parent": "Hair_Front_R_3",
+   "translation": [
+    2e-09,
+    0.190105424,
+    3e-09
+   ],
+   "rotation": [
+    0.009995264,
+    0.004159902,
+    -0.00452162,
+    0.99993117
+   ]
+  },
+  {
+   "id": "Hair_FrontB_L_4",
+   "parent": "Hair_FrontB_L_3",
+   "translation": [
+    -6e-09,
+    0.150239786,
+    4e-09
+   ],
+   "rotation": [
+    0.004866765,
+    -0.003179218,
+    0.00350612,
+    0.999976957
+   ]
+  },
+  {
+   "id": "Hair_FrontB_R_4",
+   "parent": "Hair_FrontB_R_3",
+   "translation": [
+    6e-09,
+    0.150239786,
+    4e-09
+   ],
+   "rotation": [
+    0.004866765,
+    0.003179218,
+    -0.00350612,
+    0.999976957
+   ]
+  },
+  {
+   "id": "Hair_FrontC_L_4",
+   "parent": "Hair_FrontC_L_3",
+   "translation": [
+    1.8e-08,
+    0.140740853,
+    -8e-09
+   ],
+   "rotation": [
+    -0.009942426,
+    -0.010976995,
+    0.011407478,
+    0.999825246
+   ]
+  },
+  {
+   "id": "Hair_FrontC_R_4",
+   "parent": "Hair_FrontC_R_3",
+   "translation": [
+    -1.8e-08,
+    0.140740853,
+    -8e-09
+   ],
+   "rotation": [
+    -0.009942426,
+    0.010976995,
+    -0.011407478,
+    0.999825246
+   ]
+  },
+  {
+   "id": "Hair_Side_L_4",
+   "parent": "Hair_Side_L_3",
+   "translation": [
+    -4.5e-08,
+    0.183357664,
+    -2e-08
+   ],
+   "rotation": [
+    0.003112069,
+    0.002477467,
+    -0.002163116,
+    0.999989749
+   ]
+  },
+  {
+   "id": "Hair_Side_R_4",
+   "parent": "Hair_Side_R_3",
+   "translation": [
+    4.5e-08,
+    0.183357664,
+    -2e-08
+   ],
+   "rotation": [
+    0.003112069,
+    -0.002477467,
+    0.002163116,
+    0.999989749
+   ]
+  },
+  {
+   "id": "Hair_SideB_L_4",
+   "parent": "Hair_SideB_L_3",
+   "translation": [
+    -4.2e-08,
+    0.182920864,
+    1.4e-08
+   ],
+   "rotation": [
+    0.001800212,
+    0.001889884,
+    -0.001663505,
+    0.99999521
+   ]
+  },
+  {
+   "id": "Hair_SideB_R_4",
+   "parent": "Hair_SideB_R_3",
+   "translation": [
+    4.2e-08,
+    0.182920864,
+    1.4e-08
+   ],
+   "rotation": [
+    0.001800212,
+    -0.001889884,
+    0.001663505,
+    0.99999521
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandIndex2",
+   "parent": "mixamorig:RightHandIndex1",
+   "translation": [
+    -5.7e-08,
+    0.034104086,
+    1.9e-08
+   ],
+   "rotation": [
+    -0.033429654,
+    -0.000436522,
+    0.009828277,
+    0.999392652
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandMiddle2",
+   "parent": "mixamorig:RightHandMiddle1",
+   "translation": [
+    1.26e-07,
+    0.037355059,
+    1.8e-08
+   ],
+   "rotation": [
+    -0.034153098,
+    -5.3571e-05,
+    0.006779521,
+    0.999393617
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandPinky2",
+   "parent": "mixamorig:RightHandPinky1",
+   "translation": [
+    9e-09,
+    0.026795872,
+    1.3e-08
+   ],
+   "rotation": [
+    -0.034461771,
+    0.000655807,
+    -7.6559e-05,
+    0.999405799
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandRing2",
+   "parent": "mixamorig:RightHandRing1",
+   "translation": [
+    3.2e-08,
+    0.034919995,
+    -5e-09
+   ],
+   "rotation": [
+    -0.034681363,
+    1.8664e-05,
+    0.003972923,
+    0.999390524
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandThumb2",
+   "parent": "mixamorig:RightHandThumb1",
+   "translation": [
+    5.7e-08,
+    0.027607524,
+    3.4e-08
+   ],
+   "rotation": [
+    -0.006578101,
+    -0.020189372,
+    0.027622304,
+    0.999392879
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandIndex3",
+   "parent": "mixamorig:LeftHandIndex2",
+   "translation": [
+    -1.26e-07,
+    0.022741327,
+    -3e-08
+   ],
+   "rotation": [
+    -0.041497079,
+    0.000949706,
+    -0.012572266,
+    0.999059072
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandMiddle3",
+   "parent": "mixamorig:LeftHandMiddle2",
+   "translation": [
+    -6.5e-08,
+    0.025165788,
+    -3e-09
+   ],
+   "rotation": [
+    -0.042829545,
+    0.000161268,
+    -0.008586855,
+    0.999045479
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandPinky3",
+   "parent": "mixamorig:LeftHandPinky2",
+   "translation": [
+    -1.3e-08,
+    0.017048296,
+    -2.2e-08
+   ],
+   "rotation": [
+    -0.043191521,
+    -0.000956737,
+    0.000216883,
+    0.999066329
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandRing3",
+   "parent": "mixamorig:LeftHandRing2",
+   "translation": [
+    -6.8e-08,
+    0.023544411,
+    -2.8e-08
+   ],
+   "rotation": [
+    -0.043337755,
+    -0.000814895,
+    -0.004257787,
+    0.999051073
+   ]
+  },
+  {
+   "id": "mixamorig:LeftHandThumb3",
+   "parent": "mixamorig:LeftHandThumb2",
+   "translation": [
+    8e-09,
+    0.021112139,
+    -7.4e-08
+   ],
+   "rotation": [
+    -0.004588946,
+    0.03109959,
+    -0.035160226,
+    0.998887139
+   ]
+  },
+  {
+   "id": "Hair_Back_L_5",
+   "parent": "Hair_Back_L_4",
+   "translation": [
+    3e-09,
+    0.155402702,
+    2e-09
+   ],
+   "rotation": [
+    -0.002115788,
+    0.00362576,
+    -0.003937361,
+    0.999983437
+   ]
+  },
+  {
+   "id": "Hair_Back_R_5",
+   "parent": "Hair_Back_R_4",
+   "translation": [
+    -3e-09,
+    0.155402702,
+    2e-09
+   ],
+   "rotation": [
+    -0.002115788,
+    -0.00362576,
+    0.003937361,
+    0.999983437
+   ]
+  },
+  {
+   "id": "Hair_BackB_L_5",
+   "parent": "Hair_BackB_L_4",
+   "translation": [
+    6e-09,
+    0.145564433,
+    1.9e-08
+   ],
+   "rotation": [
+    -0.002662048,
+    0.003716901,
+    -0.004134572,
+    0.999981002
+   ]
+  },
+  {
+   "id": "Hair_BackB_R_5",
+   "parent": "Hair_BackB_R_4",
+   "translation": [
+    -6e-09,
+    0.145564433,
+    1.9e-08
+   ],
+   "rotation": [
+    -0.002662048,
+    -0.003716901,
+    0.004134572,
+    0.999981002
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandIndex3",
+   "parent": "mixamorig:RightHandIndex2",
+   "translation": [
+    7.1e-08,
+    0.022741416,
+    -2.2e-08
+   ],
+   "rotation": [
+    -0.041497072,
+    -0.000949658,
+    0.012572226,
+    0.999059072
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandMiddle3",
+   "parent": "mixamorig:RightHandMiddle2",
+   "translation": [
+    -3.6e-08,
+    0.025165784,
+    -5e-09
+   ],
+   "rotation": [
+    -0.042829538,
+    -0.000161274,
+    0.008586868,
+    0.99904548
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandPinky3",
+   "parent": "mixamorig:RightHandPinky2",
+   "translation": [
+    1.5e-08,
+    0.0170483,
+    1.1e-08
+   ],
+   "rotation": [
+    -0.043191527,
+    0.000956737,
+    -0.000216883,
+    0.999066329
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandRing3",
+   "parent": "mixamorig:RightHandRing2",
+   "translation": [
+    -3.3e-08,
+    0.023544526,
+    8e-09
+   ],
+   "rotation": [
+    -0.043337743,
+    0.000814899,
+    0.004257781,
+    0.999051073
+   ]
+  },
+  {
+   "id": "mixamorig:RightHandThumb3",
+   "parent": "mixamorig:RightHandThumb2",
+   "translation": [
+    -5.6e-08,
+    0.021112116,
+    1.8e-08
+   ],
+   "rotation": [
+    -0.004588918,
+    -0.031099637,
+    0.035160184,
+    0.998887139
+   ]
+  }
+ ],
+ "parameters": [],
+ "morphs": [],
+ "sprites": []
+}

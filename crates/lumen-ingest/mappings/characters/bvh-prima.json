@@ -1,0 +1,56 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "cmu-bvh->prima",
+ "source_profile": "cmu-bvh",
+ "source_profile_version": 1,
+ "target_rig": "prima",
+ "leg_length": {
+  "source_hip": "LeftUpLeg",
+  "source_ankle": "LeftFoot",
+  "target_hip": "mixamorig:LeftUpLeg",
+  "target_ankle": "mixamorig:LeftFoot"
+ },
+ "joints": {
+  "Hips": "mixamorig:Hips",
+  "LowerBack": "mixamorig:Spine",
+  "Spine1": "mixamorig:Spine2",
+  "Neck": "mixamorig:Neck",
+  "Head": "mixamorig:Head",
+  "LeftShoulder": "mixamorig:LeftShoulder",
+  "LeftArm": "mixamorig:LeftArm",
+  "LeftForeArm": "mixamorig:LeftForeArm",
+  "LeftHand": "mixamorig:LeftHand",
+  "RightShoulder": "mixamorig:RightShoulder",
+  "RightArm": "mixamorig:RightArm",
+  "RightForeArm": "mixamorig:RightForeArm",
+  "RightHand": "mixamorig:RightHand",
+  "LeftUpLeg": "mixamorig:LeftUpLeg",
+  "LeftLeg": "mixamorig:LeftLeg",
+  "LeftFoot": "mixamorig:LeftFoot",
+  "LeftToeBase": "mixamorig:LeftToeBase",
+  "RightUpLeg": "mixamorig:RightUpLeg",
+  "RightLeg": "mixamorig:RightLeg",
+  "RightFoot": "mixamorig:RightFoot",
+  "RightToeBase": "mixamorig:RightToeBase"
+ },
+ "drop_joints": [
+  {
+   "name": "LHipJoint",
+   "reason": "offset-only joint with no channels in CMU BVH; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "RHipJoint",
+   "reason": "offset-only joint with no channels in CMU BVH; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "Spine",
+   "reason": "intermediate spine segment; the canonical rig carries one spine and one chest node"
+  },
+  {
+   "name": "Neck1",
+   "reason": "intermediate neck segment; the canonical rig carries one neck node"
+  }
+ ],
+ "morphs": {},
+ "drop_morphs": []
+}

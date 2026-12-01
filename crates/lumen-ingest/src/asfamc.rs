@@ -51,7 +51,7 @@ use serde_json::{Value, json};
 use lumen_engine::rig::Rig;
 
 use crate::mapping::Mapping;
-use crate::math::{EulerOrder, Quat, q_conj, q_from_euler, q_mul};
+use crate::math::{EulerOrder, Quat, q_conj, q_from_euler, q_mul, q_rotate};
 use crate::motion::{JointChannel, JointKey, RotationKey, SourceMotion};
 use crate::profile::Profile;
 use crate::retarget::{IngestOutput, IngestRequest, ingest};
@@ -558,12 +558,48 @@ pub fn profile_name(subject: &str) -> String {
 /// (x = left, y = up, z = forward, right-handed — the same
 /// declaration the registered `cmu-bvh` profile carries).
 pub fn profile_document(skel: &AsfSkeleton, subject: &str) -> Value {
+    // Standing-root anchor (transposition programme,
+    // 2026-12-01): the ASF declares the root at the capture
+    // origin while AMC root keys are absolute world positions
+    // whose Y is the standing hip height. Anchoring the core's
+    // root-displacement canonicalisation on the file origin
+    // would lift every transposed character by its source hip
+    // height; the profile therefore declares the root rest at
+    // the STANDING position - the height at which the rest
+    // skeleton's lowest joint touches the ground plane.
+    let root_q = q_from_euler(skel.root_axis_order, skel.root_orientation, true);
+    let mut rest_pos: HashMap<String, [f64; 3]> = HashMap::new();
+    rest_pos.insert("root".to_string(), skel.root_position);
+    for bone in skel.ordered_bones() {
+        let parent = skel
+            .parents
+            .get(&bone.name)
+            .cloned()
+            .flatten()
+            .unwrap_or_else(|| "root".to_string());
+        let base = rest_pos[&parent];
+        let off = q_rotate(root_q, bone.rest_offset());
+        rest_pos.insert(
+            bone.name.clone(),
+            [base[0] + off[0], base[1] + off[1], base[2] + off[2]],
+        );
+    }
+    let min_y = rest_pos
+        .values()
+        .map(|p| p[1])
+        .fold(f64::INFINITY, f64::min);
+    let lift = if min_y < 0.0 { -min_y } else { 0.0 };
+    let root_rest = [
+        skel.root_position[0],
+        skel.root_position[1] + lift,
+        skel.root_position[2],
+    ];
     let mut joints: Vec<Value> = Vec::with_capacity(skel.bones.len() + 1);
     joints.push(json!({
         "name": "root",
         "parent": null,
         "class": "required",
-        "rest_offset": skel.root_position,
+        "rest_offset": root_rest,
         "rest_rotation": q_from_euler(skel.root_axis_order, skel.root_orientation, true),
     }));
     for bone in skel.ordered_bones() {
@@ -616,8 +652,16 @@ pub fn mapping_document(skel: &AsfSkeleton, subject: &str) -> Value {
         "source_profile_version": 1,
         "target_rig": "ingest-reference-rig",
         "leg_length": {
-            "source_hip": "lfemur",
-            "source_ankle": "lfoot",
+            // ASF profile joint positions are DISTAL: the
+            // joint named by a bone sits at that bone's far
+            // end. The hip joint therefore lives at
+            // lhipjoint's position and the ankle at ltibia's
+            // (knee-to-toe via lfemur/lfoot overstates the
+            // root scale ~1.8x on CMU subject 02; measured
+            // and corrected by the transposition programme,
+            // 2026-12-01).
+            "source_hip": "lhipjoint",
+            "source_ankle": "ltibia",
             "target_hip": "upper_leg.L",
             "target_ankle": "foot.L",
         },

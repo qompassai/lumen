@@ -1,0 +1,80 @@
+{
+ "format": "lumen-ingest-mapping/1",
+ "name": "cmu-asf-13->sloane",
+ "source_profile": "cmu-asf-13",
+ "source_profile_version": 1,
+ "target_rig": "sloane",
+ "leg_length": {
+  "source_hip": "lhipjoint",
+  "source_ankle": "ltibia",
+  "target_hip": "mixamorig:LeftUpLeg",
+  "target_ankle": "mixamorig:LeftFoot"
+ },
+ "joints": {
+  "root": "mixamorig:Hips",
+  "lfemur": "mixamorig:LeftUpLeg",
+  "ltibia": "mixamorig:LeftLeg",
+  "lfoot": "mixamorig:LeftFoot",
+  "ltoes": "mixamorig:LeftToeBase",
+  "rfemur": "mixamorig:RightUpLeg",
+  "rtibia": "mixamorig:RightLeg",
+  "rfoot": "mixamorig:RightFoot",
+  "rtoes": "mixamorig:RightToeBase",
+  "lowerback": "mixamorig:Spine",
+  "thorax": "mixamorig:Spine2",
+  "upperneck": "mixamorig:Neck",
+  "head": "mixamorig:Head",
+  "lclavicle": "mixamorig:LeftShoulder",
+  "lhumerus": "mixamorig:LeftArm",
+  "lradius": "mixamorig:LeftForeArm",
+  "lhand": "mixamorig:LeftHand",
+  "rclavicle": "mixamorig:RightShoulder",
+  "rhumerus": "mixamorig:RightArm",
+  "rradius": "mixamorig:RightForeArm",
+  "rhand": "mixamorig:RightHand"
+ },
+ "drop_joints": [
+  {
+   "name": "lhipjoint",
+   "reason": "offset-only hip joint with no dof in ASF; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "rhipjoint",
+   "reason": "offset-only hip joint with no dof in ASF; its rest offset still contributes to source forward kinematics"
+  },
+  {
+   "name": "upperback",
+   "reason": "intermediate back segment; the target rig's intermediate spine (Spine1) is not driven by this profile - the estate canonical chain folds the back into spine/chest"
+  },
+  {
+   "name": "lowerneck",
+   "reason": "intermediate neck segment; the target rig carries one neck node"
+  },
+  {
+   "name": "lwrist",
+   "reason": "wrist segment folded into the hand channel's chain; the target rig carries one hand node per side"
+  },
+  {
+   "name": "lfingers",
+   "reason": "source finger aggregate; no per-joint finger channels exist in ASF/AMC motion to drive the target's finger chain"
+  },
+  {
+   "name": "lthumb",
+   "reason": "source thumb aggregate; no per-joint thumb channels exist in ASF/AMC motion to drive the target's thumb chain"
+  },
+  {
+   "name": "rwrist",
+   "reason": "wrist segment folded into the hand channel's chain; the target rig carries one hand node per side"
+  },
+  {
+   "name": "rfingers",
+   "reason": "source finger aggregate; no per-joint finger channels exist in ASF/AMC motion to drive the target's finger chain"
+  },
+  {
+   "name": "rthumb",
+   "reason": "source thumb aggregate; no per-joint thumb channels exist in ASF/AMC motion to drive the target's thumb chain"
+  }
+ ],
+ "morphs": {},
+ "drop_morphs": []
+}
