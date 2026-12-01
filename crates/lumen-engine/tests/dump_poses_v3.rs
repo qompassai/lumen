@@ -19,16 +19,11 @@
 use lumen_engine::blend::{BlendEvaluator, freeze_graph, parse_graph};
 use lumen_engine::canonical::{sha256_hex, to_canonical_json};
 use lumen_engine::clip::{Clip, freeze_document, parse_clip};
-use lumen_engine::eval::{Pose, PoseNode};
+use lumen_engine::eval::PoseNode;
 use lumen_engine::rig::Rig;
 use serde_json::{Value, json};
 
 const RIG_HASH: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
-
-/// The pinned sequence digest of the worked example:
-/// SHA-256 over the concatenated per-frame pose hashes
-/// for frames 0..=120. Recorded in C1-TRIAL-RECORD.md.
-const SEQUENCE_DIGEST: &str = "a1fc3459ab9c712a7877903c8116fb06dbd9b489f39e8b5e8b8759caff624453";
 
 /// The v2 gate's main-variant sequence digest
 /// (VERDICT-PACK-V2.md pin): the baseline this lane
@@ -174,10 +169,6 @@ fn clip(name: &str, channels: Vec<Value>) -> Clip {
     let frozen = freeze_document(&doc, "blend-believability v2", "tier2-1e-6").expect("clip freezes");
     println!("clip {} frozen sha256 {}", name, sha256_hex(to_canonical_json(&frozen).as_bytes()));
     parse_clip(to_canonical_json(&frozen).as_bytes()).expect("clip parses")
-}
-
-fn clips() -> Vec<Clip> {
-    clips_mode(0)
 }
 
 fn clips_wrist(wrist: bool) -> Vec<Clip> {
@@ -404,10 +395,6 @@ fn graph_doc() -> Value {
     })
 }
 
-fn evaluator(doc: &Value) -> BlendEvaluator {
-    evaluator_rc(doc, rig(), clips())
-}
-
 fn evaluator_rc(doc: &Value, rig: Rig, clip_set: Vec<Clip>) -> BlendEvaluator {
     let frozen = freeze_graph(doc).expect("graph freezes");
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
@@ -574,8 +561,7 @@ fn wrist_channel_refused_on_unextended_rig() {
     let frozen = freeze_graph(&doc).expect("graph freezes");
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
     let err = BlendEvaluator::new(rig(), clips_wrist(true), graph)
-        .err()
-        .expect("wrist channel on unextended rig must refuse");
+        .expect_err("wrist channel on unextended rig must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
     assert!(
         err.message().contains("a_wrist"),
@@ -602,8 +588,7 @@ fn bogus_wrist_name_refused_on_extended_rig() {
     );
     clip_set.push(bogus);
     let err = BlendEvaluator::new(rig_extended(), clip_set, graph)
-        .err()
-        .expect("bogus node name must refuse");
+        .expect_err("bogus node name must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
 }
 
