@@ -1,0 +1,13 @@
+[package]
+name = "lumen-editor-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The shared editor command-stack machinery for lumen's editor surfaces: the generic Document / Command / CommandStack protocol of the estate editor command-stack standard (2026-11-30) — named, data-carrying commands; clone-validate-commit execution; an inspectable stack. Factored once here so each editor surface supplies only its document type and command vocabulary instead of re-implementing the stack."
+
+[lib]
+name = "lumen_editor_core"
+path = "src/lib.rs"
+
+[dependencies]

@@ -1,0 +1,265 @@
+// The multiplane staging surface: the layer stack, the
+// camera, the pegbars, and the command stack of a
+// lumen-multiplane/1 scene. The surface renders state and
+// issues commands through callbacks — it holds no write
+// path of its own (editor command-stack standard). It
+// animates nothing: command execution is the event, and
+// the panels simply show the resulting state.
+
+import { Button, LineEdit, ListView } from "std-widgets.slint";
+
+export struct LayerView {
+    name: string,
+    detail: string,
+    selected: bool,
+}
+
+export component StagingEditor inherits Window {
+    title: "Multiplane Staging";
+    preferred-width: 1080px;
+    preferred-height: 760px;
+
+    in property <string> scene-label: "";
+    in property <[LayerView]> layers;
+    in property <[string]> key-rows;
+    in property <[string]> camera-rows;
+    in property <[string]> pegbar-rows;
+    in property <[string]> stack-names;
+    in property <[string]> sheet-lines;
+    in property <string> status: "";
+
+    in-out property <string> scene-name-input: "";
+    in-out property <string> range-start-input: "";
+    in-out property <string> range-end-input: "";
+    in-out property <string> field-width-input: "";
+    in-out property <string> field-height-input: "";
+    in-out property <string> dpi-input: "";
+    in-out property <string> layer-name-input: "";
+    in-out property <string> layer-asset-input: "";
+    in-out property <string> layer-pegbar-input: "";
+    in-out property <string> layer-parallax-input: "";
+    in-out property <string> offset-x-input: "";
+    in-out property <string> offset-y-input: "";
+    in-out property <string> key-frame-input: "";
+    in-out property <string> key-x-input: "";
+    in-out property <string> key-y-input: "";
+    in-out property <string> key-rotation-input: "";
+    in-out property <string> pegbar-name-input: "";
+    in-out property <string> pegbar-x-input: "";
+    in-out property <string> pegbar-y-input: "";
+    in-out property <string> anchor-name-input: "";
+    in-out property <string> anchor-x-input: "";
+    in-out property <string> anchor-y-input: "";
+
+    callback select-layer(int);
+    callback apply-scene-name();
+    callback apply-range();
+    callback apply-camera-field();
+    callback apply-camera-dpi();
+    callback add-layer();
+    callback remove-layer();
+    callback apply-layer-asset();
+    callback apply-layer-pegbar();
+    callback apply-layer-parallax();
+    callback apply-layer-offset();
+    callback rename-layer();
+    callback move-layer-up();
+    callback move-layer-down();
+    callback add-layer-key();
+    callback set-layer-key();
+    callback remove-layer-key();
+    callback add-camera-key();
+    callback remove-camera-key();
+    callback add-pegbar();
+    callback apply-pegbar-origin();
+    callback add-anchor();
+    callback undo();
+    callback redo();
+    callback save();
+    callback freeze();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.scene-label;
+                font-size: 16px;
+                vertical-alignment: center;
+            }
+            Button { text: "Undo"; clicked => { root.undo(); } }
+            Button { text: "Redo"; clicked => { root.redo(); } }
+            Button { text: "Save"; clicked => { root.save(); } }
+            Button { text: "Freeze"; clicked => { root.freeze(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Scene:"; vertical-alignment: center; }
+            LineEdit { text <=> root.scene-name-input; width: 200px; }
+            Button { text: "Set name"; clicked => { root.apply-scene-name(); } }
+            Text { text: "Range:"; vertical-alignment: center; }
+            LineEdit { text <=> root.range-start-input; width: 60px; }
+            LineEdit { text <=> root.range-end-input; width: 60px; }
+            Button { text: "Set range"; clicked => { root.apply-range(); } }
+            Text { text: "Field mm:"; vertical-alignment: center; }
+            LineEdit { text <=> root.field-width-input; width: 70px; }
+            LineEdit { text <=> root.field-height-input; width: 70px; }
+            Button { text: "Set field"; clicked => { root.apply-camera-field(); } }
+            Text { text: "DPI:"; vertical-alignment: center; }
+            LineEdit { text <=> root.dpi-input; width: 60px; }
+            Button { text: "Set DPI"; clicked => { root.apply-camera-dpi(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: 460px;
+                border-width: 1px;
+                border-color: #888;
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 4px;
+                    Text { text: "Layer stack (back → front):"; font-size: 12px; }
+                    ListView {
+                        height: 150px;
+                        for layer[index] in root.layers: Rectangle {
+                            height: 26px;
+                            background: layer.selected ? #4a6fa5 : #33363f;
+                            Text {
+                                text: layer.name + "  —  " + layer.detail;
+                                color: #eee;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                clicked => {
+                                    root.select-layer(index);
+                                }
+                            }
+                        }
+                    }
+                    Text { text: "Selected layer keys:"; font-size: 12px; }
+                    ListView {
+                        height: 96px;
+                        for row in root.key-rows: Text {
+                            text: row;
+                            font-size: 12px;
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-width: 1px;
+                border-color: #888;
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 4px;
+                    Text { text: "Camera:"; font-size: 12px; }
+                    ListView {
+                        height: 64px;
+                        for row in root.camera-rows: Text {
+                            text: row;
+                            font-size: 12px;
+                        }
+                    }
+                    Text { text: "Pegbars:"; font-size: 12px; }
+                    ListView {
+                        height: 64px;
+                        for row in root.pegbar-rows: Text {
+                            text: row;
+                            font-size: 12px;
+                        }
+                    }
+                    Text { text: "Staging sheet:"; font-size: 12px; }
+                    ListView {
+                        height: 110px;
+                        for line in root.sheet-lines: Text {
+                            text: line;
+                            font-size: 11px;
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Layer:"; vertical-alignment: center; }
+            LineEdit { text <=> root.layer-name-input; width: 110px; }
+            LineEdit { text <=> root.layer-asset-input; width: 150px; }
+            Button { text: "Add layer"; clicked => { root.add-layer(); } }
+            Button { text: "Rename"; clicked => { root.rename-layer(); } }
+            Button { text: "Set asset"; clicked => { root.apply-layer-asset(); } }
+            Button { text: "Remove"; clicked => { root.remove-layer(); } }
+            Button { text: "Front ↑"; clicked => { root.move-layer-up(); } }
+            Button { text: "Back ↓"; clicked => { root.move-layer-down(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Pegbar:"; vertical-alignment: center; }
+            LineEdit { text <=> root.layer-pegbar-input; width: 110px; }
+            Button { text: "Set pegbar"; clicked => { root.apply-layer-pegbar(); } }
+            Text { text: "Parallax:"; vertical-alignment: center; }
+            LineEdit { text <=> root.layer-parallax-input; width: 60px; }
+            Button { text: "Set"; clicked => { root.apply-layer-parallax(); } }
+            Text { text: "Offset:"; vertical-alignment: center; }
+            LineEdit { text <=> root.offset-x-input; width: 60px; }
+            LineEdit { text <=> root.offset-y-input; width: 60px; }
+            Button { text: "Set"; clicked => { root.apply-layer-offset(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Key frame:"; vertical-alignment: center; }
+            LineEdit { text <=> root.key-frame-input; width: 60px; }
+            Text { text: "Pos:"; vertical-alignment: center; }
+            LineEdit { text <=> root.key-x-input; width: 60px; }
+            LineEdit { text <=> root.key-y-input; width: 60px; }
+            Text { text: "Rot°:"; vertical-alignment: center; }
+            LineEdit { text <=> root.key-rotation-input; width: 60px; }
+            Button { text: "Add layer key"; clicked => { root.add-layer-key(); } }
+            Button { text: "Set layer key"; clicked => { root.set-layer-key(); } }
+            Button { text: "Remove key"; clicked => { root.remove-layer-key(); } }
+            Button { text: "Add camera key"; clicked => { root.add-camera-key(); } }
+            Button { text: "Remove camera key"; clicked => { root.remove-camera-key(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Pegbar:"; vertical-alignment: center; }
+            LineEdit { text <=> root.pegbar-name-input; width: 110px; }
+            Text { text: "Origin:"; vertical-alignment: center; }
+            LineEdit { text <=> root.pegbar-x-input; width: 60px; }
+            LineEdit { text <=> root.pegbar-y-input; width: 60px; }
+            Button { text: "Add pegbar"; clicked => { root.add-pegbar(); } }
+            Button { text: "Set origin"; clicked => { root.apply-pegbar-origin(); } }
+            Text { text: "Anchor:"; vertical-alignment: center; }
+            LineEdit { text <=> root.anchor-name-input; width: 90px; }
+            LineEdit { text <=> root.anchor-x-input; width: 60px; }
+            LineEdit { text <=> root.anchor-y-input; width: 60px; }
+            Button { text: "Add anchor"; clicked => { root.add-anchor(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Command stack:"; vertical-alignment: center; }
+            Text {
+                text: root.status;
+                color: #c33;
+                vertical-alignment: center;
+            }
+        }
+        ListView {
+            height: 96px;
+            for name in root.stack-names: Text {
+                text: name;
+                font-size: 12px;
+            }
+        }
+    }
+}

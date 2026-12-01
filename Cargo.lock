@@ -3072,6 +3072,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-editor-core"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-engine"
 version = "0.1.0"
 dependencies = [
@@ -3225,6 +3229,18 @@ dependencies = [
  "lumen-render",
  "serde_json",
  "sha2",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "lumen-staging-editor"
+version = "0.1.0"
+dependencies = [
+ "lumen-editor-core",
+ "lumen-engine",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
 ]
