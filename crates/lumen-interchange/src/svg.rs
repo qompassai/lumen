@@ -18,7 +18,10 @@
 //! - **Width profiles.** A stroke stroke carries one
 //!   width per anchor; SVG strokes carry one width per
 //!   path. The profile is flattened to its maximum, the
-//!   width the estate's own capsule renderer peaks at.
+//!   width the estate's own capsule renderer peaks at;
+//!   each flattened profile is quantified (min, mean,
+//!   max) in [`ProfileStats`] so the exporter can state
+//!   the overstatement numerically in the loss report.
 //! - **The renderer's sampling rule.** The estate
 //!   renderer flattens curves at a fixed step count and
 //!   supersamples; SVG viewers approximate curves their
@@ -31,6 +34,26 @@
 use lumen_vector::canonical::fmt_f64;
 use lumen_vector::{StrokeKind, VectorLevel};
 
+/// One flattened stroke's width profile, quantified:
+/// the profile's minimum, mean, and maximum anchor
+/// widths. The maximum is the width the SVG carries;
+/// the minimum and mean make the peak's overstatement
+/// numerically visible in the loss report (Owner
+/// ruling 2026-12-01, Item 14B walk #5: peak stays the
+/// exported width; the loss entry must quantify).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProfileStats {
+    /// The stroke's index in the level's stroke list.
+    pub stroke: usize,
+    /// The profile's narrowest anchor width.
+    pub min: f64,
+    /// The profile's mean anchor width.
+    pub mean: f64,
+    /// The profile's widest anchor width — the width
+    /// the SVG exports.
+    pub max: f64,
+}
+
 /// The SVG text for one vector level, and the level's
 /// width-profile flattening count (how many Stroke-kind
 /// strokes carried a non-constant width profile).
@@ -40,12 +63,16 @@ pub struct SvgProjection {
     /// Strokes whose per-anchor width profile was
     /// flattened to a single width.
     pub flattened_profiles: u64,
+    /// The quantified profile of each flattened stroke,
+    /// in stroke order.
+    pub profile_stats: Vec<ProfileStats>,
 }
 
 /// Projects a vector level to SVG in its own canvas
 /// coordinates.
 pub fn level_to_svg(level: &VectorLevel) -> SvgProjection {
     let mut flattened = 0_u64;
+    let mut profile_stats: Vec<ProfileStats> = Vec::new();
     let mut out = String::new();
     out.push_str(&format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\" width=\"{}\" height=\"{}\">\n",
@@ -54,7 +81,7 @@ pub fn level_to_svg(level: &VectorLevel) -> SvgProjection {
         fmt_f64(level.canvas[0]),
         fmt_f64(level.canvas[1]),
     ));
-    for stroke in &level.strokes {
+    for (stroke_index, stroke) in level.strokes.iter().enumerate() {
         // The level census guarantees every stroke's style
         // resolves; the fallback is unreachable for a
         // parsed level.
@@ -76,6 +103,14 @@ pub fn level_to_svg(level: &VectorLevel) -> SvgProjection {
                 let constant = widths.iter().all(|w| (*w - max).abs() < 1e-12);
                 if !widths.is_empty() && !constant {
                     flattened += 1;
+                    let min = widths.iter().copied().fold(f64::INFINITY, f64::min);
+                    let mean = widths.iter().sum::<f64>() / widths.len() as f64;
+                    profile_stats.push(ProfileStats {
+                        stroke: stroke_index,
+                        min,
+                        mean,
+                        max,
+                    });
                 }
                 out.push_str(&format!(
                     "<path d=\"{path}\" fill=\"none\" stroke=\"{colour}\" \
@@ -91,6 +126,7 @@ pub fn level_to_svg(level: &VectorLevel) -> SvgProjection {
     SvgProjection {
         text: out,
         flattened_profiles: flattened,
+        profile_stats,
     }
 }
 
@@ -173,5 +209,16 @@ mod tests {
     #[test]
     fn projection_is_byte_deterministic() {
         assert_eq!(level_to_svg(&level()).text, level_to_svg(&level()).text);
+    }
+
+    #[test]
+    fn a_flattened_profile_is_quantified() {
+        let projection = level_to_svg(&level());
+        assert_eq!(projection.profile_stats.len(), 1);
+        let stats = projection.profile_stats[0];
+        assert_eq!(stats.stroke, 0);
+        assert_eq!(stats.min, 2.0);
+        assert_eq!(stats.mean, 4.0);
+        assert_eq!(stats.max, 6.0);
     }
 }

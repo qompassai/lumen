@@ -3,10 +3,17 @@
 //! at the same precision, from data files.
 //!
 //! - `lumen-interchange xdts <clip.json> <out.xdts>
-//!   [--cut N] [--scene N]` — exports a motion-clip
-//!   document's exposure timing as XDTS. Writes the
-//!   `.xdts` file and a `<out>.loss.json` beside it, and
-//!   prints the loss report as text.
+//!   [--cut N] [--scene N] [--allow-symbol-rename]` —
+//!   exports a motion-clip document's exposure timing
+//!   as XDTS. Writes the `.xdts` file, a `<out>.loss.json`
+//!   beside it, and the rate sidecar
+//!   `<out>.sidecar.json` (the XDTS schema has no rate
+//!   field; the sidecar carries the exact rate,
+//!   hash-bound to the export), and prints the loss
+//!   report as text. `--allow-symbol-rename` opts in to
+//!   the deterministic `CELL_` rename for asset ids
+//!   that collide with a reserved `SYMBOL_*` string;
+//!   without it, such an id refuses the export.
 //! - `lumen-interchange oca <manifest.json> <out-root>`
 //!   — exports the scene a `lumen-interchange-oca/1`
 //!   manifest names (media paths resolve relative to
@@ -23,7 +30,8 @@ use std::process::ExitCode;
 use lumen_interchange::oca::{export_oca, scene_from_manifest};
 use lumen_interchange::report::LossReport;
 use lumen_interchange::timesheet::timesheet_from_clip_document;
-use lumen_interchange::xdts::{XdtsOptions, export_xdts};
+use lumen_interchange::xdts::{XdtsOptions, export_xdts_bundle};
+use lumen_interchange::xdts_sidecar::sidecar_path_for;
 use lumen_interchange::{InterchangeError, InterchangeResult};
 
 fn main() -> ExitCode {
@@ -43,7 +51,7 @@ fn run(args: &[String]) -> InterchangeResult<()> {
         Some("oca") => run_oca(&args[1..]),
         _ => Err(InterchangeError::new(
             "INT-CLI-USAGE",
-            "usage: lumen-interchange xdts <clip.json> <out.xdts> [--cut N] [--scene N]\n\
+            "usage: lumen-interchange xdts <clip.json> <out.xdts> [--cut N] [--scene N] [--allow-symbol-rename]\n\
              usage: lumen-interchange oca <manifest.json> <out-root>",
         )),
     }
@@ -55,6 +63,10 @@ fn run_xdts(args: &[String]) -> InterchangeResult<()> {
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
+            "--allow-symbol-rename" => {
+                options.allow_symbol_rename = true;
+                index += 1;
+            }
             "--cut" | "--scene" => {
                 let value = args.get(index + 1).ok_or_else(|| {
                     InterchangeError::new("INT-CLI-USAGE", format!("{} needs a value", args[index]))
@@ -95,13 +107,17 @@ fn run_xdts(args: &[String]) -> InterchangeResult<()> {
         )
     })?;
     let sheet = timesheet_from_clip_document(&document)?;
-    let (xdts_text, report) = export_xdts(&sheet, &options)?;
-    write_bytes(&out_path, xdts_text.as_bytes())?;
+    // The bundle writes the XDTS file, its loss report,
+    // and its rate sidecar as one operation; a partial
+    // write is a failed export, never a silent one.
+    let export = export_xdts_bundle(&sheet, &options)?;
+    export.write_to(&out_path)?;
     let loss_path = loss_path_for(&out_path);
-    write_report(&loss_path, &report)?;
-    print!("{report}", report = report.to_text());
+    let sidecar_path = sidecar_path_for(&out_path);
+    print!("{report}", report = export.report.to_text());
     println!("wrote {}", out_path.display());
     println!("wrote {}", loss_path.display());
+    println!("wrote {}", sidecar_path.display());
     Ok(())
 }
 

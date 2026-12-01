@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
-description = "lumen-interchange: XDTS and OCA export from the shared core's timing and level data — a projection of estate artefacts into the Toonz/TVPaint timesheet format (XDTS) and the Open Cel Animation format (OCA), with a machine-readable loss report for everything the target format cannot express. Export only; the estate formats remain the source of truth. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+description = "lumen-interchange: XDTS and OCA export from the shared core's timing and level data — a projection of estate artefacts into the Toonz/TVPaint timesheet format (XDTS) and the Open Cel Animation format (OCA), with a machine-readable loss report for everything the target format cannot express and a hash-bound rate sidecar beside every XDTS export (the XDTS schema has no rate field). Export only; the estate formats remain the source of truth. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
 
 [lib]
 name = "lumen_interchange"

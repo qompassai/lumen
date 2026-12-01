@@ -12,7 +12,11 @@
 //!   section's tracks and cells — written as a digital
 //!   timesheet: tracks become columns, cell assignments and
 //!   holds become change points, the clip range becomes the
-//!   sheet duration.
+//!   sheet duration. The schema has no frame-rate field,
+//!   so every export carries a rate sidecar
+//!   (`lumen-interchange-xdts-sidecar/1`, see
+//!   [`xdts_sidecar`]) holding the exact rate, hash-bound
+//!   to the export's bytes.
 //! - **OCA** (Open Cel Animation, RxLaboratory; spec 1.3.0):
 //!   a scene's layers — vector levels and paint layers, with
 //!   their blending, opacity, and per-frame exposure — written
@@ -26,7 +30,9 @@
 //! `xdts_parse` module is a conformance reader — it reads an
 //! XDTS file back to a timing table so the gates can verify
 //! the writer against an independent parse; it builds no
-//! estate artefact.)
+//! estate artefact. [`xdts_sidecar::parse_xdts_with_sidecar`]
+//! is its pairing-aware form: it verifies a rate sidecar
+//! against the document and recovers the rate.)
 //!
 //! The loss report is the contract's core. Anything the
 //! target format cannot express is reported by name and
@@ -53,6 +59,7 @@ pub mod svg;
 pub mod timesheet;
 pub mod xdts;
 pub mod xdts_parse;
+pub mod xdts_sidecar;
 
 use std::fmt;
 

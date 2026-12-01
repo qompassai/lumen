@@ -13,6 +13,38 @@ use serde_json::{Map, Value};
 
 use lumen_vector::canonical::to_canonical_json;
 
+/// What became of an unmapped construct. The report's
+/// vocabulary has two dispositions: a construct is either
+/// lost outright, or it is carried by a companion artefact
+/// the export writes beside the target file (today: the
+/// XDTS frame rate, carried by the rate sidecar —
+/// `lumen-interchange-xdts-sidecar/1`). A carried entry
+/// stays in the report — the target file itself still
+/// cannot express the construct — but it is not a loss,
+/// and the renderings say so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LossDisposition {
+    /// No target equivalent and no carrier: the construct
+    /// does not survive the export.
+    Lost,
+    /// No target equivalent, but a companion artefact
+    /// written beside the export carries it.
+    CarriedBySidecar,
+}
+
+impl LossDisposition {
+    /// The disposition's token in the report's JSON form.
+    /// A lost entry omits the key entirely (the original
+    /// `lumen-interchange-loss/1` shape); only a carried
+    /// entry spells its disposition out.
+    fn token(self) -> Option<&'static str> {
+        match self {
+            LossDisposition::Lost => None,
+            LossDisposition::CarriedBySidecar => Some("carried-by-sidecar"),
+        }
+    }
+}
+
 /// One kind of unmapped construct: what it was, in which
 /// target format it failed to map, the concrete instance,
 /// and how many times it occurred.
@@ -28,6 +60,9 @@ pub struct LossEntry {
     pub detail: String,
     /// How many times this exact construct occurred.
     pub count: u64,
+    /// What became of the construct: lost, or carried by
+    /// a companion artefact.
+    pub disposition: LossDisposition,
 }
 
 /// An export's loss report: the aggregated loss entries,
@@ -45,16 +80,52 @@ impl LossReport {
         LossReport::default()
     }
 
-    /// Records `count` occurrences of an unmapped construct.
+    /// Records `count` occurrences of an unmapped construct
+    /// that the export loses outright.
     /// Entries with the same (format, construct, detail)
     /// aggregate; first-seen order is kept.
     pub fn add(&mut self, format: &str, construct: &str, detail: impl Into<String>, count: u64) {
+        self.add_with_disposition(format, construct, detail, count, LossDisposition::Lost);
+    }
+
+    /// Records `count` occurrences of an unmapped construct
+    /// that a companion artefact written beside the export
+    /// carries (today: the XDTS frame rate in the rate
+    /// sidecar). The entry stays in the report — the target
+    /// file still cannot express the construct — with the
+    /// carried disposition, so a reader can tell a loss
+    /// from a carriage at a glance.
+    pub fn add_carried(
+        &mut self,
+        format: &str,
+        construct: &str,
+        detail: impl Into<String>,
+        count: u64,
+    ) {
+        self.add_with_disposition(
+            format,
+            construct,
+            detail,
+            count,
+            LossDisposition::CarriedBySidecar,
+        );
+    }
+
+    fn add_with_disposition(
+        &mut self,
+        format: &str,
+        construct: &str,
+        detail: impl Into<String>,
+        count: u64,
+        disposition: LossDisposition,
+    ) {
         let detail = detail.into();
-        if let Some(entry) = self
-            .entries
-            .iter_mut()
-            .find(|e| e.format == format && e.construct == construct && e.detail == detail)
-        {
+        if let Some(entry) = self.entries.iter_mut().find(|e| {
+            e.format == format
+                && e.construct == construct
+                && e.detail == detail
+                && e.disposition == disposition
+        }) {
             entry.count += count;
             return;
         }
@@ -63,6 +134,7 @@ impl LossReport {
             construct: construct.to_string(),
             detail,
             count,
+            disposition,
         });
     }
 
@@ -98,6 +170,9 @@ impl LossReport {
                 object.insert("construct".to_string(), Value::String(e.construct.clone()));
                 object.insert("count".to_string(), Value::from(e.count));
                 object.insert("detail".to_string(), Value::String(e.detail.clone()));
+                if let Some(token) = e.disposition.token() {
+                    object.insert("disposition".to_string(), Value::String(token.to_string()));
+                }
                 object.insert("format".to_string(), Value::String(e.format.clone()));
                 Value::Object(object)
             })
@@ -138,8 +213,12 @@ impl LossReport {
             out.push_str("loss: none — every construct mapped\n");
         } else {
             for entry in &self.entries {
+                let kind = match entry.disposition {
+                    LossDisposition::Lost => "loss",
+                    LossDisposition::CarriedBySidecar => "carried",
+                };
                 out.push_str(&format!(
-                    "loss: [{}] {} x{} — {}\n",
+                    "{kind}: [{}] {} x{} — {}\n",
                     entry.format, entry.construct, entry.count, entry.detail
                 ));
             }

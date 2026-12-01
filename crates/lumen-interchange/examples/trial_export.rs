@@ -2,9 +2,11 @@
 //! both ways, with the files and loss reports as evidence.
 //!
 //! - **XDTS:** a fixture clip's exposure timing (two
-//!   columns, one planted mark) exported, parsed back
-//!   through the independent conformance reader, and the
-//!   recovered table checked against the source.
+//!   columns, one planted mark) exported as a bundle
+//!   (file, loss report, rate sidecar), parsed back
+//!   through the independent conformance reader, the
+//!   recovered table checked against the source, and
+//!   the exact rate recovered from the sidecar.
 //! - **OCA:** a vector level authored as data (a cat head
 //!   in five strokes, one with a width profile) plus a
 //!   paint layer rendered from that level through the
@@ -20,8 +22,8 @@ use std::path::PathBuf;
 
 use lumen_interchange::oca::{OcaBlend, OcaFrame, OcaLayer, OcaMedia, OcaScene, export_oca};
 use lumen_interchange::timesheet::timesheet_from_clip_document;
-use lumen_interchange::xdts::{XdtsOptions, export_xdts};
-use lumen_interchange::xdts_parse::parse_xdts;
+use lumen_interchange::xdts::{XdtsOptions, export_xdts_bundle};
+use lumen_interchange::xdts_sidecar::{parse_xdts_with_sidecar, sidecar_path_for};
 use lumen_vector::VectorLevel;
 use lumen_vector::canonical::sha256_hex;
 
@@ -51,11 +53,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = XdtsOptions {
         cut: Some("7".to_string()),
         scene: Some("12".to_string()),
+        ..XdtsOptions::default()
     };
-    let (xdts_text, xdts_report) = export_xdts(&sheet, &options)?;
-    let (xdts_again, _) = export_xdts(&sheet, &options)?;
-    assert_eq!(xdts_text, xdts_again, "twin XDTS exports differ");
-    let parsed = parse_xdts(&xdts_text)?;
+    let export = export_xdts_bundle(&sheet, &options)?;
+    let export_again = export_xdts_bundle(&sheet, &options)?;
+    assert_eq!(export, export_again, "twin XDTS exports differ");
+    let xdts_text = &export.text;
+    let xdts_report = &export.report;
+    // Read back through the pairing-aware reader: the
+    // sidecar's hashes verify and the exact rate is
+    // recovered from it.
+    let read = parse_xdts_with_sidecar(xdts_text, Some(&export.sidecar.to_json()))?;
+    assert_eq!(read.rate, Some((sheet.rate_num, sheet.rate_den)));
+    let parsed = &read.sheet;
     for (track_index, track) in sheet.tracks.iter().enumerate() {
         for frame in sheet.range_start..=sheet.range_end {
             let expected = sheet.resolve(track, frame).map(str::to_string);
@@ -64,17 +74,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let xdts_path = out_dir.join("trial-cut.xdts");
-    std::fs::write(&xdts_path, &xdts_text)?;
+    export.write_to(&xdts_path)?;
     let xdts_loss_path = out_dir.join("trial-cut.xdts.loss.json");
-    std::fs::write(&xdts_loss_path, format!("{}\n", xdts_report.to_json()))?;
+    let xdts_sidecar_path = sidecar_path_for(&xdts_path);
     println!("== XDTS ==");
     println!("round-trip through the independent parse: table identical");
+    println!(
+        "rate recovered from the sidecar: {}/{}",
+        sheet.rate_num, sheet.rate_den
+    );
     println!("twin export byte-identical: yes");
     print!("{}", xdts_report.to_text());
     println!(
         "{} sha256 {}",
         xdts_path.display(),
         sha256_hex(xdts_text.as_bytes())
+    );
+    println!(
+        "{} sha256 {}",
+        xdts_sidecar_path.display(),
+        sha256_hex(format!("{}\n", export.sidecar.to_json()).as_bytes())
     );
 
     // ---- OCA: one vector level + one paint layer ----

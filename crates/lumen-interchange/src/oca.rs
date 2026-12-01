@@ -57,9 +57,21 @@
 //!   size and never scales. A level whose canvas differs
 //!   from the scene size is reported, with both sizes.
 //!
+//! Every bundle also carries the estate meta file
+//! (`lumen_meta.json` at the bundle root, format
+//! `lumen-interchange-oca-meta/1`): the document's
+//! SHA-256, the exporter and its version, the format
+//! versions, and the loss report's name. It is
+//! deterministic — twin exports carry identical meta —
+//! and [`read_oca_meta`] verifies it against the
+//! bundle's own document before surfacing it.
+//!
 //! Refusals (fail-closed): duplicate layer names (the
 //! spec requires uniqueness — paths and identity ride on
-//! them), a layer mixing vector and paint frames, frames
+//! them; one refusal names every collision group with
+//! its layer indices), a layer mixing vector and paint
+//! frames (one refusal names every mixed layer with the
+//! frame ranges of each kind), frames
 //! overlapping or leaving the scene range, an empty
 //! layer, a frame outside the range, and media whose
 //! declared size disagrees with its bytes.
@@ -70,10 +82,10 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 use lumen_vector::VectorLevel;
-use lumen_vector::canonical::to_canonical_json;
+use lumen_vector::canonical::{fmt_f64, sha256_hex, to_canonical_json};
 
 use crate::report::LossReport;
-use crate::svg::level_to_svg;
+use crate::svg::{ProfileStats, level_to_svg};
 use crate::{InterchangeError, InterchangeResult};
 
 /// The OCA version this exporter writes (spec 1.3.0).
@@ -281,7 +293,7 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
     // (layer, frame); identical vector levels still
     // project once for the loss census.
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut seen_levels: Vec<(String, u64, u64)> = Vec::new(); // (hash, flattened, count)
+    let mut seen_levels: Vec<(String, Vec<ProfileStats>, u64)> = Vec::new(); // (hash, profile stats, count)
     let mut layer_values: Vec<Value> = Vec::with_capacity(scene.layers.len());
 
     for (layer_index, layer) in scene.layers.iter().enumerate() {
@@ -315,7 +327,7 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
                     let hash = level.document_hash();
                     match seen_levels.iter_mut().find(|(h, _, _)| *h == hash) {
                         Some(slot) => slot.2 += 1,
-                        None => seen_levels.push((hash, projection.flattened_profiles, 1)),
+                        None => seen_levels.push((hash, projection.profile_stats.clone(), 1)),
                     }
                     projection.text.into_bytes()
                 }
@@ -383,7 +395,7 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
     }
 
     // Vector-level losses, once per distinct level.
-    for (hash, flattened, _count) in &seen_levels {
+    for (hash, profile_stats, _count) in &seen_levels {
         report.add(
             "oca",
             "palette-style-indirection",
@@ -393,15 +405,34 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
             ),
             1,
         );
-        if *flattened > 0 {
+        if !profile_stats.is_empty() {
+            // Each flattened stroke's profile is
+            // quantified — min, mean, max — so the peak
+            // width's overstatement is numerically
+            // visible (Owner ruling 2026-12-01, Item
+            // 14B walk #5).
+            let quantified: Vec<String> = profile_stats
+                .iter()
+                .map(|stats| {
+                    format!(
+                        "stroke {}: min {}, mean {}, max {}",
+                        stats.stroke,
+                        fmt_f64(stats.min),
+                        fmt_f64(stats.mean),
+                        fmt_f64(stats.max)
+                    )
+                })
+                .collect();
             report.add(
                 "oca",
                 "stroke-width-profile",
                 format!(
-                    "vector level {hash}: {flattened} stroke(s) had a per-anchor \
-                     width profile, flattened to the peak width in SVG"
+                    "vector level {hash}: {} stroke(s) had a per-anchor \
+                     width profile, flattened to the peak width in SVG — {}",
+                    profile_stats.len(),
+                    quantified.join("; ")
                 ),
-                *flattened,
+                profile_stats.len() as u64,
             );
         }
     }
@@ -469,9 +500,27 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
     root.insert("width".to_string(), Value::from(scene.width));
 
     let json_text = format!("{}\n", to_canonical_json(&Value::Object(root)));
+    let document_bytes = json_text.into_bytes();
     files.insert(
         format!("{folder_name}/{folder_base}.oca"),
-        json_text.into_bytes(),
+        document_bytes.clone(),
+    );
+    // The estate meta file, inside the bundle (Owner
+    // ruling 2026-12-01, Item 14B walk #8): minimal —
+    // the document's hash, the exporter, the format
+    // versions, and the loss report's name — under an
+    // estate-prefixed name external tools ignore. It is
+    // derived only from the export itself, so twin
+    // exports carry byte-identical meta.
+    let meta = OcaMeta {
+        document_sha256: sha256_hex(&document_bytes),
+        exporter: format!("lumen-interchange {}", env!("CARGO_PKG_VERSION")),
+        oca_version: OCA_VERSION.to_string(),
+        loss_report: format!("{folder_name}.loss.json"),
+    };
+    files.insert(
+        format!("{folder_name}/{OCA_META_FILE_NAME}"),
+        meta.to_file_bytes(),
     );
 
     Ok(OcaExport {
@@ -479,6 +528,165 @@ pub fn export_oca(scene: &OcaScene) -> InterchangeResult<OcaExport> {
         files: files.into_iter().collect(),
         report,
     })
+}
+
+/// The bundle meta file's name, at the bundle root:
+/// estate-prefixed (`lumen_`) so external OCA tools
+/// ignore it safely.
+pub const OCA_META_FILE_NAME: &str = "lumen_meta.json";
+/// The bundle meta format tag.
+pub const OCA_META_FORMAT: &str = "lumen-interchange-oca-meta/1";
+
+/// The estate meta document inside an OCA bundle
+/// (format `lumen-interchange-oca-meta/1`): the minimal
+/// provenance an estate reader needs — which document
+/// this bundle carries (by hash), who exported it, the
+/// format versions in play, and where the loss report
+/// lives (beside the bundle folder, as the CLI writes
+/// it). Deterministic: no timestamps, no host data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OcaMeta {
+    /// SHA-256 of the bundle's own `.oca` document
+    /// bytes, lowercase hex — the pairing a reader
+    /// verifies before trusting the meta.
+    pub document_sha256: String,
+    /// The exporter and its version
+    /// (`lumen-interchange <version>`).
+    pub exporter: String,
+    /// The OCA format version the bundle speaks.
+    pub oca_version: String,
+    /// The loss report's file name, written beside the
+    /// bundle folder.
+    pub loss_report: String,
+}
+
+impl OcaMeta {
+    /// The meta as canonical JSON.
+    pub fn to_json(&self) -> String {
+        let mut formats = Map::new();
+        formats.insert(
+            "loss_report".to_string(),
+            Value::String("lumen-interchange-loss/1".to_string()),
+        );
+        formats.insert(
+            "meta".to_string(),
+            Value::String(OCA_META_FORMAT.to_string()),
+        );
+        formats.insert("oca".to_string(), Value::String(self.oca_version.clone()));
+        let mut root = Map::new();
+        root.insert(
+            "document_sha256".to_string(),
+            Value::String(self.document_sha256.clone()),
+        );
+        root.insert("exporter".to_string(), Value::String(self.exporter.clone()));
+        root.insert(
+            "format".to_string(),
+            Value::String(OCA_META_FORMAT.to_string()),
+        );
+        root.insert("formats".to_string(), Value::Object(formats));
+        root.insert(
+            "loss_report".to_string(),
+            Value::String(self.loss_report.clone()),
+        );
+        to_canonical_json(&Value::Object(root))
+    }
+
+    /// The meta's file bytes (canonical JSON, one
+    /// trailing newline — the bundle document's own
+    /// convention).
+    pub fn to_file_bytes(&self) -> Vec<u8> {
+        format!("{}\n", self.to_json()).into_bytes()
+    }
+}
+
+fn meta_shape_error(message: impl Into<String>) -> InterchangeError {
+    InterchangeError::new("INT-OCA-META", message)
+}
+
+/// Parses and validates a bundle meta document. Shape
+/// problems refuse as `INT-OCA-META`.
+pub fn parse_oca_meta(text: &str) -> InterchangeResult<OcaMeta> {
+    let doc: Value = serde_json::from_str(text)
+        .map_err(|e| meta_shape_error(format!("bundle meta is not JSON: {e}")))?;
+    let root = doc
+        .as_object()
+        .ok_or_else(|| meta_shape_error("bundle meta is not an object"))?;
+    match root.get("format").and_then(Value::as_str) {
+        Some(OCA_META_FORMAT) => {}
+        other => {
+            return Err(meta_shape_error(format!(
+                "bundle meta format is {other:?}, not {OCA_META_FORMAT}"
+            )));
+        }
+    }
+    let field = |name: &str| -> InterchangeResult<String> {
+        root.get(name)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| meta_shape_error(format!("bundle meta {name} is missing")))
+    };
+    let document_sha256 = field("document_sha256")?;
+    if document_sha256.len() != 64
+        || !document_sha256
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(meta_shape_error(
+            "bundle meta document_sha256 is not a lowercase hex SHA-256",
+        ));
+    }
+    let oca_version = root
+        .get("formats")
+        .and_then(Value::as_object)
+        .and_then(|formats| formats.get("oca"))
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| meta_shape_error("bundle meta formats.oca is missing"))?;
+    Ok(OcaMeta {
+        document_sha256,
+        exporter: field("exporter")?,
+        oca_version,
+        loss_report: field("loss_report")?,
+    })
+}
+
+/// The reader path for an OCA bundle's file set: when
+/// the estate meta file is present, its fields are
+/// surfaced — after verifying its `document_sha256`
+/// against the bundle's own document bytes. A mismatch
+/// refuses as `INT-OCA-META-MISMATCH` (the same posture
+/// as the XDTS sidecar pairing: a meta that does not
+/// belong to this document is never trusted). When the
+/// meta is absent — a bundle from another exporter, or
+/// an older estate export — the read succeeds with
+/// `None`: today's behaviour, unchanged.
+pub fn read_oca_meta(files: &[(String, Vec<u8>)]) -> InterchangeResult<Option<OcaMeta>> {
+    let Some((_, meta_bytes)) = files
+        .iter()
+        .find(|(path, _)| path.ends_with(OCA_META_FILE_NAME))
+    else {
+        return Ok(None);
+    };
+    let meta_text = String::from_utf8(meta_bytes.clone())
+        .map_err(|_| meta_shape_error("bundle meta is not UTF-8"))?;
+    let meta = parse_oca_meta(&meta_text)?;
+    let document = files
+        .iter()
+        .find(|(path, _)| path.ends_with(".oca"))
+        .ok_or_else(|| meta_shape_error("bundle carries a meta but no .oca document"))?;
+    let actual = sha256_hex(&document.1);
+    if meta.document_sha256 != actual {
+        return Err(InterchangeError::new(
+            "INT-OCA-META-MISMATCH",
+            format!(
+                "bundle meta is bound to document sha256 {} but the bundle's \
+                 document hashes to {actual}; the meta belongs to a \
+                 different document",
+                meta.document_sha256
+            ),
+        ));
+    }
+    Ok(Some(meta))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -515,6 +723,46 @@ fn layer_kind(layer: &OcaLayer) -> InterchangeResult<LayerKind> {
             format!("layer {:?} carries no frames", layer.name),
         )
     })
+}
+
+/// The mixed-media census: one refusal naming every
+/// layer that mixes media kinds, with the frame ranges
+/// each kind covers in that layer — never a
+/// fail-on-first that hides the other mixed layers
+/// (Owner ruling 2026-12-01, Item 14B walk #4: the
+/// refusal is kept, and it must name the split).
+fn census_media_kinds(scene: &OcaScene) -> InterchangeResult<()> {
+    let mut mixed: Vec<String> = Vec::new();
+    for layer in &scene.layers {
+        let mut vector_ranges: Vec<String> = Vec::new();
+        let mut paint_ranges: Vec<String> = Vec::new();
+        for frame in &layer.frames {
+            let range = format!("{}..={}", frame.start, frame.start + frame.duration - 1);
+            match frame.media {
+                OcaMedia::Vector(_) => vector_ranges.push(range),
+                OcaMedia::Png { .. } => paint_ranges.push(range),
+            }
+        }
+        if !vector_ranges.is_empty() && !paint_ranges.is_empty() {
+            mixed.push(format!(
+                "{:?} (vector frames {}; paint frames {})",
+                layer.name,
+                vector_ranges.join(", "),
+                paint_ranges.join(", ")
+            ));
+        }
+    }
+    if mixed.is_empty() {
+        Ok(())
+    } else {
+        Err(InterchangeError::new(
+            "INT-OCA-MIXED-MEDIA",
+            format!(
+                "layers mix media kinds: {}; an OCA layer carries one media kind",
+                mixed.join("; ")
+            ),
+        ))
+    }
 }
 
 /// The scene census: names unique, frames ordered,
@@ -555,23 +803,42 @@ fn census_scene(scene: &OcaScene) -> InterchangeResult<()> {
             ));
         }
     }
+    // Duplicate layer names: one refusal naming every
+    // collision group — each duplicated name with the
+    // indices of all layers carrying it — never a
+    // fail-on-first that hides the other collisions
+    // (Owner ruling 2026-12-01, Item 14B walk #3: the
+    // refusal is kept, and it must enumerate).
+    let mut name_groups: Vec<(&str, Vec<usize>)> = Vec::new();
     for (index, layer) in scene.layers.iter().enumerate() {
+        match name_groups.iter_mut().find(|(name, _)| *name == layer.name) {
+            Some((_, indices)) => indices.push(index),
+            None => name_groups.push((layer.name.as_str(), vec![index])),
+        }
+    }
+    let collisions: Vec<String> = name_groups
+        .iter()
+        .filter(|(_, indices)| indices.len() > 1)
+        .map(|(name, indices)| {
+            let listed: Vec<String> = indices.iter().map(usize::to_string).collect();
+            format!("{name:?} on layers {}", listed.join(", "))
+        })
+        .collect();
+    if !collisions.is_empty() {
+        return Err(InterchangeError::new(
+            "INT-OCA-DUP-LAYER",
+            format!(
+                "layer names are not unique: {}; OCA layer names must be unique",
+                collisions.join("; ")
+            ),
+        ));
+    }
+    census_media_kinds(scene)?;
+    for layer in &scene.layers {
         if layer.name.is_empty() {
             return Err(InterchangeError::new(
                 "INT-OCA-SHAPE",
                 "a layer name is empty",
-            ));
-        }
-        if scene.layers[..index]
-            .iter()
-            .any(|earlier| earlier.name == layer.name)
-        {
-            return Err(InterchangeError::new(
-                "INT-OCA-DUP-LAYER",
-                format!(
-                    "layer name {:?} is used twice; OCA layer names must be unique",
-                    layer.name
-                ),
             ));
         }
         if !(0.0..=1.0).contains(&layer.opacity) {
