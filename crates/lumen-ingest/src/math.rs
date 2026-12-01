@@ -100,6 +100,45 @@ pub fn q_axis_angle(axis: Vec3, angle_rad: f64) -> Quat {
     [axis[0] * s, axis[1] * s, axis[2] * s, half.cos()]
 }
 
+/// The minimal rotation taking unit vector `a` to unit
+/// vector `b`, as a quaternion. Parallel vectors give the
+/// identity; antiparallel vectors give a half-turn about a
+/// deterministic perpendicular axis. (The direction-transfer
+/// prototype's `rot_align`, ported — Mocap Transposition
+/// Programme, Phase C cure.)
+pub fn q_align(a: Vec3, b: Vec3) -> Quat {
+    let cr = v_cross(a, b);
+    let n = v_len(cr);
+    let dt = v_dot(a, b).clamp(-1.0, 1.0);
+    if n < 1e-9 {
+        if dt > 0.0 {
+            return QUAT_IDENTITY;
+        }
+        let ax = if a[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        return q_axis_angle(v_norm(v_cross(a, ax)), std::f64::consts::PI);
+    }
+    q_axis_angle(v_scale(cr, 1.0 / n), dt.acos())
+}
+
+/// A deterministic unit vector perpendicular to unit `d`:
+/// the direction prototype's reference projection (the x
+/// axis unless `d` is near it, else z), projected onto the
+/// plane normal to `d` and normalised. A zero result means
+/// `d` was not a usable direction; callers treat that as
+/// degenerate and fall back rather than approximate.
+pub fn v_perp_ref(d: Vec3) -> Vec3 {
+    let r = if d[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    v_norm(v_sub(r, v_scale(d, v_dot(r, d))))
+}
+
 /// Rotates vector `v` by unit quaternion `q`.
 pub fn q_rotate(q: Quat, v: Vec3) -> Vec3 {
     let u = [q[0], q[1], q[2]];

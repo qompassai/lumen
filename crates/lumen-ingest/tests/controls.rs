@@ -22,7 +22,7 @@ use lumen_ingest::mapping::{self, Mapping};
 use lumen_ingest::math::{q_axis_angle, q_rotate};
 use lumen_ingest::motion::{JointChannel, JointKey, MorphChannel, RotationKey, SourceMotion};
 use lumen_ingest::profile::{Profile, registered_profile};
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest, ingest};
+use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode, ingest};
 
 const VALVE_PROFILE_JSON: &str = include_str!("../profiles/valve-biped.json");
 const CMU_PROFILE_JSON: &str = include_str!("../profiles/cmu-bvh.json");
@@ -44,6 +44,8 @@ fn request(name: &str) -> IngestRequest {
         rate_num: 30,
         rate_den: 1,
         bounds: DeviationBounds::default(),
+        rotation_mode: RotationMode::WorldDelta,
+        contact_lock: false,
     }
 }
 

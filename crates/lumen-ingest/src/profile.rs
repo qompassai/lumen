@@ -62,6 +62,27 @@ pub struct ProfileJoint {
     pub flexion_note: Option<String>,
 }
 
+/// Where a profile's joint positions sit on the segments
+/// they name — the convention the direction-transfer mode
+/// reads source segment directions under. Declared per
+/// profile document (`segment_convention`); a profile that
+/// does not declare one parses fine and runs the
+/// world-delta mode, but the direction mode refuses it by
+/// name rather than guess (Phase C cure).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SegmentConvention {
+    /// Joint positions are DISTAL: the joint named by a
+    /// bone sits at that bone's far end — the segment a
+    /// joint's rotation steers runs from its parent joint's
+    /// position to its own (Acclaim/ASF convention).
+    Distal,
+    /// Joint positions are PROXIMAL: a joint sits at its
+    /// own pivot — the segment its rotation steers runs
+    /// from its own position to its principal child's
+    /// (BVH / node-rig convention).
+    Proximal,
+}
+
 /// A validated skeleton profile.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Profile {
@@ -81,6 +102,9 @@ pub struct Profile {
     pub basis_det: f64,
     /// Whether the profile declared itself left-handed.
     pub left_handed: bool,
+    /// The declared segment convention, where the document
+    /// declares one (see [`SegmentConvention`]).
+    pub segment_convention: Option<SegmentConvention>,
     /// Joints in document order (parents precede children).
     pub joints: Vec<ProfileJoint>,
     /// The ecosystem's morph-name set, where one exists.
@@ -142,6 +166,18 @@ impl Profile {
                 morphs.len()
             )));
         }
+        let segment_convention = match root.get("segment_convention") {
+            None => None,
+            Some(value) => match value.as_str() {
+                Some("distal") => Some(SegmentConvention::Distal),
+                Some("proximal") => Some(SegmentConvention::Proximal),
+                _ => {
+                    return Err(malformed(format!(
+                        "segment_convention {value:?} is not \"distal\" or \"proximal\""
+                    )));
+                }
+            },
+        };
         let hash = lumen_engine::canonical::sha256_hex(
             lumen_engine::canonical::to_canonical_json(doc).as_bytes(),
         );
@@ -153,6 +189,7 @@ impl Profile {
             basis,
             basis_det,
             left_handed,
+            segment_convention,
             joints,
             morphs,
             sources,

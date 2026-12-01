@@ -10,6 +10,7 @@
   "handedness": "right"
  },
  "unit_meters": 0.01,
+ "segment_convention": "proximal",
  "sources": [
   "Adobe Mixamo documentation and export practice: mixamorig:-prefixed joint names, FBX exports in centimetres, Y up",
   "Mixamo rig structure: Hips/Spine/Spine1/Spine2 chain, three-segment finger chains per hand"

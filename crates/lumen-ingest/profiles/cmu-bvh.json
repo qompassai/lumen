@@ -10,6 +10,7 @@
   "handedness": "right"
  },
  "unit_meters": 0.0254,
+ "segment_convention": "proximal",
  "sources": [
   "Biovision BVH format description (HIERARCHY/OFFSET/CHANNELS); per-joint Euler order is read from each file's CHANNELS declaration at adapter time, never assumed",
   "CMU Motion Capture Database (mocap.cs.cmu.edu) subject skeleton: Hips/LowerBack/Spine/Spine1 chain, HipJoint offset joints, Neck1 segment",

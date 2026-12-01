@@ -20,7 +20,7 @@ use lumen_ingest::mapping::Mapping;
 use lumen_ingest::mocap::to_source_motion as mocap_to_source_motion;
 use lumen_ingest::motion::SourceMotion;
 use lumen_ingest::profile::{JointClass, Profile};
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest, ingest};
+use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode, ingest};
 use serde_json::Value;
 
 fn arg(args: &[String], key: &str) -> Option<String> {
@@ -123,11 +123,18 @@ fn run() -> Result<(), String> {
     if let Some(v) = arg(&args, "--bound-rotation-deg").and_then(|s| s.parse().ok()) {
         bounds.rotation_deg = v;
     }
+    let rotation_mode = match arg(&args, "--rotation-mode").as_deref() {
+        None | Some("world-delta") => RotationMode::WorldDelta,
+        Some("direction") => RotationMode::Direction,
+        Some(other) => return Err(format!("unknown --rotation-mode {other:?}")),
+    };
     let request = IngestRequest {
         clip_name: name,
         rate_num: rate,
         rate_den: 1,
         bounds,
+        rotation_mode,
+        contact_lock: args.iter().any(|a| a == "--contact-lock"),
     };
     let output = ingest(&profile, &mapping, &rig, &rig_doc, &motion, &request)
         .map_err(|e| format!("{e}"))?;

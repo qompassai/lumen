@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use lumen_ingest::mapping::{self, Mapping};
 use lumen_ingest::mocap::{CANONICAL_RIG_HASH, ingest_mocap, to_source_motion};
 use lumen_ingest::profile::{Profile, registered_profile};
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest};
+use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode};
 
 const DRAFT: &[u8] = include_bytes!("fixtures/ayaka3s-trim6.clip.json");
 
@@ -33,6 +33,8 @@ fn request(name: &str) -> IngestRequest {
         rate_num: 30,
         rate_den: 1,
         bounds: DeviationBounds::default(),
+        rotation_mode: RotationMode::WorldDelta,
+        contact_lock: false,
     }
 }
 

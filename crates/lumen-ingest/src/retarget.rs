@@ -34,6 +34,32 @@
 //!    midpoints. A channel over its bound refuses the whole
 //!    ingest (`LMN-ING-DEVIATION`).
 //!
+//! 5. **Rotation modes.** The shipped mode is the
+//!    world-delta transfer of step 2 (`RotationMode::
+//!    WorldDelta`). The Phase C cure adds `RotationMode::
+//!    Direction`: each mapped joint's world rotation is
+//!    solved so the segment it steers points along the
+//!    source segment's world direction (carried through
+//!    the profile basis), with twist taken from the
+//!    source's world delta about that segment — the
+//!    measured cure for the delta mode's limb-direction
+//!    error on differently-framed rigs (Phase C section
+//!    C.2: legs ~33 deg, arms ~57 deg, reach 427-663 mm).
+//!    Direction mode reads segment directions under the
+//!    profile's declared `segment_convention` and refuses
+//!    a profile that declares none. An optional **IK
+//!    contact lock** (direction mode only) then pins each
+//!    leg's ankle, via a two-bone solve, to the position
+//!    direction transfer gave it when a contact interval
+//!    opened — intervals detected under the measuring
+//!    instrument's constants on both the world-delta ankle
+//!    track (the stance of record) and the direction
+//!    mode's own — so the proportion skate the direction
+//!    mode introduces through a stance is removed without
+//!    spending the reach it bought; the lock's chains,
+//!    intervals, and clamp residuals are reported in the
+//!    ingest record.
+//!
 //! Twin runs of the same inputs produce byte-identical clip
 //! bytes and identical records: the record carries content
 //! hashes only, no timestamps.
@@ -45,11 +71,12 @@ use lumen_engine::rig::Rig;
 
 use crate::mapping::Mapping;
 use crate::math::{
-    Quat, Vec3, q_angle_between_deg, q_change_basis, q_conj, q_mul, q_norm, q_rotate, q_slerp,
-    v_add, v_len, v_lerp, v_scale, v_sub,
+    Quat, Vec3, m_apply, q_align, q_angle_between_deg, q_axis_angle, q_change_basis, q_conj, q_mul,
+    q_norm, q_rotate, q_slerp, v_add, v_cross, v_dot, v_len, v_lerp, v_norm, v_perp_ref, v_scale,
+    v_sub,
 };
 use crate::motion::SourceMotion;
-use crate::profile::Profile;
+use crate::profile::{Profile, SegmentConvention};
 use crate::{ADAPTER_ID, IngestError, IngestResult};
 
 /// Per-channel resample deviation bounds. A channel whose
@@ -74,6 +101,54 @@ impl Default for DeviationBounds {
     }
 }
 
+/// How joint rotations transfer from source to target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RotationMode {
+    /// World-space rest-delta transfer (the shipped Phase 0
+    /// mechanism): each joint's world rotational delta from
+    /// its own rest is applied to the target joint's rest
+    /// world rotation. Faithful to root path and contacts;
+    /// limb directions are approximate where source and
+    /// target bone local frames differ (Phase C section
+    /// C.2 measured legs ~33 deg, arms ~57 deg from ASF
+    /// sources onto Mixamo-framed rigs).
+    WorldDelta,
+    /// Direction transfer (Phase C cure): each mapped
+    /// joint's world rotation is solved so the segment it
+    /// steers points along the source segment's world
+    /// direction, with twist taken from the source's world
+    /// delta about that segment. Requires the profile to
+    /// declare its segment convention; refuses by name
+    /// where it does not.
+    Direction,
+}
+
+impl RotationMode {
+    /// The mode's name in records and driver flags.
+    pub fn name(&self) -> &'static str {
+        match self {
+            RotationMode::WorldDelta => "world-delta",
+            RotationMode::Direction => "direction",
+        }
+    }
+}
+
+/// What the IK contact lock did, reported in the record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LockReport {
+    /// Target ankle node ids of the locked leg chains.
+    pub chains: Vec<String>,
+    /// Contact intervals detected on the source ankle
+    /// tracks, summed over chains.
+    pub intervals: usize,
+    /// Sample frames in which at least one chain was
+    /// locked (weight > 0, ramps included).
+    pub frames_locked: usize,
+    /// Worst two-bone reach clamp over locked frames, in
+    /// millimetres (0 = every locked ankle was reachable).
+    pub max_clamp_mm: f64,
+}
+
 /// One ingest request.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IngestRequest {
@@ -85,6 +160,13 @@ pub struct IngestRequest {
     pub rate_den: u64,
     /// Deviation bounds.
     pub bounds: DeviationBounds,
+    /// Rotation transfer mode.
+    pub rotation_mode: RotationMode,
+    /// IK contact lock (direction mode only): restore each
+    /// leg's ankle to its world-delta-mode path during
+    /// source contact intervals by a two-bone solve on the
+    /// hip/knee world rotations.
+    pub contact_lock: bool,
 }
 
 /// One channel's measured resample deviation.
@@ -139,6 +221,11 @@ pub struct IngestRecord {
     pub deviations: Vec<ChannelDeviation>,
     /// Named losses (classes, with measurements).
     pub losses: Vec<String>,
+    /// The rotation transfer mode that produced the clip
+    /// (`world-delta` or `direction`).
+    pub rotation_mode: String,
+    /// The contact lock's report, where the lock ran.
+    pub lock: Option<LockReport>,
 }
 
 impl IngestRecord {
@@ -168,6 +255,15 @@ impl IngestRecord {
                 json!({"channel": d.channel, "kind": d.kind, "max": d.max, "bound": d.bound})
             }).collect::<Vec<_>>(),
             "losses": self.losses,
+            "rotation_mode": self.rotation_mode,
+            "lock": self.lock.as_ref().map(|l| {
+                json!({
+                    "chains": l.chains,
+                    "intervals": l.intervals,
+                    "frames_locked": l.frames_locked,
+                    "max_clamp_mm": l.max_clamp_mm,
+                })
+            }),
         })
     }
 }
@@ -409,6 +505,58 @@ pub fn ingest(
         })
         .collect();
 
+    // ---- rotation-mode setup --------------------------------
+    let direction = request.rotation_mode == RotationMode::Direction;
+    if request.contact_lock && !direction {
+        return Err(IngestError::new(
+            "LMN-ING-LOCK-MODE",
+            "the IK contact lock restores the foot path that direction \
+             transfer spends; it is defined on the direction rotation \
+             mode and refuses to run on world-delta output",
+        ));
+    }
+    if direction && profile.segment_convention.is_none() {
+        return Err(IngestError::new(
+            "LMN-ING-DIRECTION-CONVENTION",
+            format!(
+                "profile {:?} declares no segment_convention; direction \
+                 transfer reads source segment directions under the \
+                 profile's declared convention (distal or proximal) and \
+                 refuses to guess it",
+                profile.name
+            ),
+        ));
+    }
+    let dir_joints: Vec<Option<DirJoint>> = if direction {
+        build_dir_joints(
+            profile,
+            &parents,
+            &src_rest.0,
+            rig,
+            &mapped_targets,
+            &rig_rest.0,
+        )
+    } else {
+        Vec::new()
+    };
+    let lock_chains: Vec<LockChain> = if request.contact_lock {
+        let chains = derive_lock_chains(rig, &mapped_targets, root_target, &rig_rest.0);
+        if chains.is_empty() {
+            return Err(IngestError::new(
+                "LMN-ING-LOCK-NO-CHAINS",
+                "contact lock requested but no leg chain (a mapped \
+                 hip -> knee -> ankle chain under the rig root) exists \
+                 in the mapping/rig pair; refusing to no-op silently",
+            ));
+        }
+        chains
+    } else {
+        Vec::new()
+    };
+
+    // ---- per-sample poses -----------------------------------
+    let mut frame_poses: Vec<FramePose> = Vec::with_capacity(times.len());
+    let mut delta_poses: Vec<FramePose> = Vec::new();
     for &time in &times {
         let locals = sample_source_locals(profile, motion, mapping, time);
         let src_world = fk(&locals, &parents);
@@ -421,29 +569,72 @@ pub fn ingest(
         }
         // Ride unmapped nodes through their parents so mapped
         // descendants get true locals.
-        for (i, node) in rig.nodes.iter().enumerate() {
-            if let Some(p) = node.parent {
-                let is_mapped = mapped_targets.iter().any(|&(_, t)| t == i);
-                if !is_mapped {
-                    target_world_q[i] = q_mul(target_world_q[p], widen_q(node.rotation));
-                }
-            }
+        ride_unmapped(rig, &mapped_targets, &mut target_world_q);
+        // Root translation.
+        let src_disp = v_sub(src_world.0[root_joint], src_rest.0[root_joint]);
+        let canon_disp = m_apply(profile.basis, src_disp);
+        let root_pos = v_add(rig_rest.0[root_target], v_scale(canon_disp, root_scale));
+        if !direction {
+            frame_poses.push(FramePose {
+                world_q: target_world_q,
+                root_pos,
+            });
+            continue;
         }
+        // Direction transfer: solve each mapped joint's world
+        // rotation from its segment direction + twist; joints
+        // with no derivable segment keep the delta result.
+        let mut dir_q: Vec<Quat> = rig_rest.1.clone();
+        for (k, &(src_idx, tgt_idx)) in mapped_targets.iter().enumerate() {
+            dir_q[tgt_idx] = match &dir_joints[k] {
+                Some(dj) => direction_world_q(
+                    dj,
+                    &src_world.0,
+                    &src_world.1[src_idx],
+                    &src_rest.1[src_idx],
+                    profile,
+                    &rig_rest.1[tgt_idx],
+                    target_world_q[tgt_idx],
+                ),
+                None => target_world_q[tgt_idx],
+            };
+        }
+        ride_unmapped(rig, &mapped_targets, &mut dir_q);
+        if request.contact_lock {
+            delta_poses.push(FramePose {
+                world_q: target_world_q,
+                root_pos,
+            });
+        }
+        frame_poses.push(FramePose {
+            world_q: dir_q,
+            root_pos,
+        });
+    }
+    let lock_report = if request.contact_lock {
+        Some(apply_contact_lock(
+            rig,
+            &lock_chains,
+            &mut frame_poses,
+            &delta_poses,
+            &times,
+        ))
+    } else {
+        None
+    };
+    for (fi, &time) in times.iter().enumerate() {
+        let pose = &frame_poses[fi];
         for &(_, tgt_idx) in &mapped_targets {
             let local = match rig.nodes[tgt_idx].parent {
-                None => target_world_q[tgt_idx],
-                Some(p) => q_mul(q_conj(target_world_q[p]), target_world_q[tgt_idx]),
+                None => pose.world_q[tgt_idx],
+                Some(p) => q_mul(q_conj(pose.world_q[p]), pose.world_q[tgt_idx]),
             };
             match rot_curves.iter_mut().find(|(n, _)| *n == tgt_idx) {
                 Some((_, curve)) => curve.push((time, q_norm(local))),
                 None => rot_curves.push((tgt_idx, vec![(time, q_norm(local))])),
             }
         }
-        // Root translation.
-        let src_disp = v_sub(src_world.0[root_joint], src_rest.0[root_joint]);
-        let canon_disp = crate::math::m_apply(profile.basis, src_disp);
-        let root_pos = v_add(rig_rest.0[root_target], v_scale(canon_disp, root_scale));
-        root_curve.push((time, root_pos));
+        root_curve.push((time, pose.root_pos));
     }
 
     // ---- resample onto the integer grid --------------------
@@ -643,6 +834,8 @@ pub fn ingest(
         dropped_morphs,
         deviations,
         losses,
+        rotation_mode: request.rotation_mode.name().to_string(),
+        lock: lock_report,
     };
     Ok(IngestOutput {
         clip_document: frozen,
@@ -660,6 +853,536 @@ fn deviation_error(entry: &ChannelDeviation) -> IngestError {
             entry.channel, entry.max, entry.bound
         ),
     )
+}
+
+/// One sample's solved pose: world rotations per rig node
+/// plus the root node's world position.
+struct FramePose {
+    world_q: Vec<Quat>,
+    root_pos: Vec3,
+}
+
+/// Rides unmapped nodes through their parents (rest locals)
+/// so mapped descendants get true locals. Parents precede
+/// children in the rig's node order.
+fn ride_unmapped(rig: &Rig, mapped_targets: &[(usize, usize)], world_q: &mut [Quat]) {
+    for (i, node) in rig.nodes.iter().enumerate() {
+        if let Some(p) = node.parent {
+            let is_mapped = mapped_targets.iter().any(|&(_, t)| t == i);
+            if !is_mapped {
+                world_q[i] = q_mul(world_q[p], widen_q(node.rotation));
+            }
+        }
+    }
+}
+
+/// Whether node `n` has a mapped descendant in the given
+/// children/flags graph (either skeleton space).
+fn has_mapped_desc(children: &[Vec<usize>], is_mapped: &[bool], n: usize) -> bool {
+    children[n]
+        .iter()
+        .any(|&c| is_mapped[c] || has_mapped_desc(children, is_mapped, c))
+}
+
+/// Per-mapped-joint direction-transfer data, precomputed
+/// from the rest poses (Phase C cure).
+struct DirJoint {
+    /// Target rest segment direction (unit, target space):
+    /// from the joint to its aim child.
+    d0_tgt: Vec3,
+    /// Source rest segment direction (unit, carried into
+    /// the canonical frame through the profile basis).
+    d0_src: Vec3,
+    /// Source segment endpoints in profile space: the
+    /// segment direction is `pos[seg_b] - pos[seg_a]`,
+    /// endpoints chosen under the profile's declared
+    /// segment convention.
+    seg_a: usize,
+    seg_b: usize,
+}
+
+/// Builds the direction data for every mapped pair. A pair
+/// gets `None` — and keeps the world-delta result — where
+/// no segment is derivable (no aim child on the target, no
+/// parent/child segment on the source, or a degenerate
+/// rest direction). The root always lands here: it has no
+/// parent segment under either convention, so root
+/// rotation stays the delta transfer's, as in the
+/// prototype.
+fn build_dir_joints(
+    profile: &Profile,
+    parents: &[Option<usize>],
+    src_rest_pos: &[Vec3],
+    rig: &Rig,
+    mapped_targets: &[(usize, usize)],
+    rig_rest_pos: &[Vec3],
+) -> Vec<Option<DirJoint>> {
+    let mut rig_children: Vec<Vec<usize>> = vec![Vec::new(); rig.nodes.len()];
+    for (i, node) in rig.nodes.iter().enumerate() {
+        if let Some(p) = node.parent {
+            rig_children[p].push(i);
+        }
+    }
+    let mapped_tgt_flags: Vec<bool> = (0..rig.nodes.len())
+        .map(|t| mapped_targets.iter().any(|&(_, x)| x == t))
+        .collect();
+    let mut prof_children: Vec<Vec<usize>> = vec![Vec::new(); profile.joints.len()];
+    for (i, p) in parents.iter().enumerate() {
+        if let Some(p) = p {
+            prof_children[*p].push(i);
+        }
+    }
+    let mapped_src_flags: Vec<bool> = (0..profile.joints.len())
+        .map(|j| mapped_targets.iter().any(|&(src, _)| src == j))
+        .collect();
+    let convention = profile
+        .segment_convention
+        .expect("direction mode checked the convention");
+    mapped_targets
+        .iter()
+        .map(|&(src, tgt)| {
+            // Aim child (the prototype's rule): the first
+            // child that is mapped or carries a mapped
+            // descendant, else the first child.
+            let aim = {
+                let kids = &rig_children[tgt];
+                kids.iter()
+                    .copied()
+                    .find(|&c| {
+                        mapped_tgt_flags[c] || has_mapped_desc(&rig_children, &mapped_tgt_flags, c)
+                    })
+                    .or_else(|| kids.first().copied())
+            }?;
+            let d0_tgt_raw = v_sub(rig_rest_pos[aim], rig_rest_pos[tgt]);
+            if v_len(d0_tgt_raw) < 1e-12 {
+                return None;
+            }
+            let (seg_a, seg_b) = match convention {
+                SegmentConvention::Distal => (parents[src]?, src),
+                SegmentConvention::Proximal => {
+                    let child = proximal_child(
+                        profile,
+                        parents,
+                        &prof_children,
+                        &mapped_src_flags,
+                        mapped_targets,
+                        src,
+                        aim,
+                    )?;
+                    (src, child)
+                }
+            };
+            let d0_src_raw = v_sub(src_rest_pos[seg_b], src_rest_pos[seg_a]);
+            if v_len(d0_src_raw) < 1e-12 {
+                return None;
+            }
+            let d0_src = v_norm(m_apply(profile.basis, d0_src_raw));
+            if v_len(d0_src) < 0.5 {
+                return None;
+            }
+            Some(DirJoint {
+                d0_tgt: v_norm(d0_tgt_raw),
+                d0_src,
+                seg_a,
+                seg_b,
+            })
+        })
+        .collect()
+}
+
+/// The profile child of `s` whose subtree carries the
+/// segment to the aim target (proximal convention): the
+/// child on the path to the source joint that maps onto
+/// the aim target, or — where the aim target is unmapped —
+/// the target aim rule mirrored in profile space.
+fn proximal_child(
+    profile: &Profile,
+    parents: &[Option<usize>],
+    prof_children: &[Vec<usize>],
+    mapped_src_flags: &[bool],
+    mapped_targets: &[(usize, usize)],
+    s: usize,
+    aim_tgt: usize,
+) -> Option<usize> {
+    if let Some(&(sa, _)) = mapped_targets.iter().find(|&&(_, t)| t == aim_tgt)
+        && sa != s
+    {
+        let mut cur = sa;
+        let mut guard = 0;
+        while parents[cur] != Some(s) {
+            cur = parents[cur]?;
+            guard += 1;
+            if guard > profile.joints.len() {
+                return None;
+            }
+        }
+        return Some(cur);
+    }
+    let kids = &prof_children[s];
+    kids.iter()
+        .copied()
+        .find(|&c| mapped_src_flags[c] || has_mapped_desc(prof_children, mapped_src_flags, c))
+        .or_else(|| kids.first().copied())
+}
+
+/// One joint's direction-transferred world rotation for one
+/// sample: minimal alignment of the target's rest segment
+/// direction onto the source's current segment direction,
+/// plus the source delta's twist about that segment. A
+/// degenerate current segment keeps the delta result.
+#[allow(clippy::too_many_arguments)]
+fn direction_world_q(
+    dj: &DirJoint,
+    src_pos: &[Vec3],
+    src_q: &Quat,
+    src_rest_q: &Quat,
+    profile: &Profile,
+    rest_q: &Quat,
+    delta_q: Quat,
+) -> Quat {
+    let d_raw = v_sub(src_pos[dj.seg_b], src_pos[dj.seg_a]);
+    if v_len(d_raw) < 1e-12 {
+        return delta_q;
+    }
+    let d_cur = v_norm(m_apply(profile.basis, d_raw));
+    if v_len(d_cur) < 0.5 {
+        return delta_q;
+    }
+    let delta = q_mul(*src_q, q_conj(*src_rest_q));
+    let delta_c = q_change_basis(delta, profile.basis, profile.basis_det);
+    let phi = twist_angle(delta_c, dj.d0_src, d_cur);
+    q_norm(q_mul(
+        q_axis_angle(d_cur, phi),
+        q_mul(q_align(dj.d0_tgt, d_cur), *rest_q),
+    ))
+}
+
+/// The signed twist of a world rotational delta about a
+/// segment axis, measured against the segment's rest
+/// direction — the direction prototype's `twist_angle`,
+/// ported. Degenerate projections give zero twist (the
+/// alignment term still applies) rather than a guess.
+fn twist_angle(delta_c: Quat, d_rest: Vec3, d_cur: Vec3) -> f64 {
+    let p0 = v_perp_ref(d_rest);
+    if v_len(p0) < 0.5 {
+        return 0.0;
+    }
+    let p1 = q_rotate(delta_c, p0);
+    let proj = |v: Vec3| -> Option<Vec3> {
+        let p = v_sub(v, v_scale(d_cur, v_dot(v, d_cur)));
+        if v_len(p) < 1e-9 {
+            None
+        } else {
+            Some(v_norm(p))
+        }
+    };
+    match (proj(p0), proj(p1)) {
+        (Some(q0), Some(q1)) => v_dot(v_cross(q0, q1), d_cur).atan2(v_dot(q0, q1).clamp(-1.0, 1.0)),
+        _ => 0.0,
+    }
+}
+
+/// One leg chain for the contact lock: rig node indices of
+/// hip/knee/ankle, the source joint driving the ankle, and
+/// the target's rest segment lengths.
+struct LockChain {
+    hip: usize,
+    knee: usize,
+    ankle: usize,
+    l1: f64,
+    l2: f64,
+    name: String,
+}
+
+/// Derives the lockable leg chains structurally: a mapped
+/// ankle whose knee and hip are also mapped, whose hip
+/// hangs directly under the rig root, and where hip and
+/// knee each carry exactly one effective child (mapped or
+/// carrying a mapped descendant) — the knee and the ankle
+/// respectively. The effective-child test is what keeps
+/// arm/neck chains out: their would-be "hip" is a spine
+/// node carrying several mapped subtrees, while a leg's
+/// hip carries only the leg (unmapped riders — twist
+/// helpers, cloth — do not count). On the estate's rigs
+/// this finds exactly the two legs.
+fn derive_lock_chains(
+    rig: &Rig,
+    mapped_targets: &[(usize, usize)],
+    root_target: usize,
+    rig_rest_pos: &[Vec3],
+) -> Vec<LockChain> {
+    let src_of = |t: usize| {
+        mapped_targets
+            .iter()
+            .find(|&&(_, x)| x == t)
+            .map(|&(src, _)| src)
+    };
+    let mut rig_children: Vec<Vec<usize>> = vec![Vec::new(); rig.nodes.len()];
+    for (i, node) in rig.nodes.iter().enumerate() {
+        if let Some(p) = node.parent {
+            rig_children[p].push(i);
+        }
+    }
+    let mapped_flags: Vec<bool> = (0..rig.nodes.len())
+        .map(|t| mapped_targets.iter().any(|&(_, x)| x == t))
+        .collect();
+    let effective_children = |n: usize| -> Vec<usize> {
+        rig_children[n]
+            .iter()
+            .copied()
+            .filter(|&c| mapped_flags[c] || has_mapped_desc(&rig_children, &mapped_flags, c))
+            .collect()
+    };
+    let mut chains = Vec::new();
+    for &(_, ankle) in mapped_targets {
+        let Some(knee) = rig.nodes[ankle].parent else {
+            continue;
+        };
+        let Some(hip) = rig.nodes[knee].parent else {
+            continue;
+        };
+        if rig.nodes[hip].parent != Some(root_target)
+            || src_of(knee).is_none()
+            || src_of(hip).is_none()
+            || effective_children(hip) != [knee]
+            || effective_children(knee) != [ankle]
+        {
+            continue;
+        }
+        let l1 = v_len(v_sub(rig_rest_pos[knee], rig_rest_pos[hip]));
+        let l2 = v_len(v_sub(rig_rest_pos[ankle], rig_rest_pos[knee]));
+        if l1 < 1e-9 || l2 < 1e-9 {
+            continue;
+        }
+        chains.push(LockChain {
+            hip,
+            knee,
+            ankle,
+            l1,
+            l2,
+            name: rig.nodes[ankle].id.clone(),
+        });
+    }
+    chains
+}
+
+/// Contact intervals in one ankle track under the
+/// measuring instrument's constants (height <= track
+/// minimum + 0.02 m, |vertical velocity| <= 0.10 m/s,
+/// intervals of >= 2 samples). The track read is the
+/// WORLD-DELTA mode's ankle path or the direction mode's
+/// own: Phase C proved the delta path contact-faithful,
+/// and the source-space foot points satisfy the constants
+/// only sparsely (the mocap foot rolls heel-to-toe, so no
+/// single source point stays planted) — measured on the
+/// walk trial: 1 interval on the source ankle point vs 9
+/// on the transferred track.
+fn contact_intervals(track: &[Vec3], times: &[f64]) -> Vec<(usize, usize)> {
+    let n = track.len();
+    if n < 2 {
+        return Vec::new();
+    }
+    let min_y = track.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+    let mut contact = vec![false; n];
+    for i in 0..n {
+        let vy = if i == 0 {
+            (track[1][1] - track[0][1]) / (times[1] - times[0])
+        } else if i == n - 1 {
+            (track[n - 1][1] - track[n - 2][1]) / (times[n - 1] - times[n - 2])
+        } else {
+            (track[i + 1][1] - track[i - 1][1]) / (times[i + 1] - times[i - 1])
+        };
+        contact[i] = track[i][1] <= min_y + 0.02 && vy.abs() <= 0.10;
+    }
+    let mut intervals = Vec::new();
+    let mut i = 0usize;
+    while i < n {
+        if !contact[i] {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j + 1 < n && contact[j + 1] {
+            j += 1;
+        }
+        if j - i + 1 >= 2 {
+            intervals.push((i, j));
+        }
+        i = j + 1;
+    }
+    intervals
+}
+
+/// Lock weights from contact intervals: 1.0 inside an
+/// interval, with a single half-weight sample on either
+/// side (interval endpoints are fully locked). Each frame also
+/// carries its pin target: the direction-mode ankle
+/// position at the opening frame of the interval that
+/// governs it (the strongest weight wins; ties keep the
+/// earlier interval's pin).
+fn lock_weights(
+    intervals: &[(usize, usize)],
+    ankle_track: &[Vec3],
+    n: usize,
+) -> (Vec<f64>, Vec<Vec3>) {
+    let mut weights = vec![0.0f64; n];
+    let mut pins = vec![[0.0; 3]; n];
+    for &(a, b) in intervals {
+        let pin = ankle_track[a];
+        let apply = |idx: usize, w: f64, weights: &mut Vec<f64>, pins: &mut Vec<Vec3>| {
+            if w > weights[idx] {
+                weights[idx] = w;
+                pins[idx] = pin;
+            }
+        };
+        for idx in a..=b {
+            apply(idx, 1.0, &mut weights, &mut pins);
+        }
+        // A single half-weight sample on either side: a
+        // two-sample ramp lets the measuring instrument's
+        // contact window leak one frame into the blend-out
+        // and re-read the drift the pin removed (measured
+        // on the walk trial: 56.6 mm through the ramp vs
+        // 0.0 mm inside the pin).
+        if a >= 1 {
+            apply(a - 1, 0.5, &mut weights, &mut pins);
+        }
+        if b + 1 < n {
+            apply(b + 1, 0.5, &mut weights, &mut pins);
+        }
+    }
+    (weights, pins)
+}
+
+/// World positions of every rig node under the given world
+/// rotations and root position (rest translations).
+fn world_positions(rig: &Rig, world_q: &[Quat], root_pos: Vec3) -> Vec<Vec3> {
+    let mut pos: Vec<Vec3> = Vec::with_capacity(rig.nodes.len());
+    for node in &rig.nodes {
+        match node.parent {
+            None => pos.push(root_pos),
+            Some(p) => pos.push(v_add(
+                pos[p],
+                q_rotate(world_q[p], widen_v(node.translation)),
+            )),
+        }
+    }
+    pos
+}
+
+/// The IK contact lock: a foot-pin. Contact intervals are
+/// detected under the instrument's constants on BOTH the
+/// world-delta ankle track (the stance of record — Phase C
+/// proved that path contact-faithful) and the direction
+/// mode's own ankle track (the windows the battery will
+/// itself call contacts on the shipped clip). During an
+/// interval the ankle is held at the position direction
+/// transfer gave it when the interval opened — on-chord,
+/// so the reach the direction mode bought is kept, and
+/// still, so the arc drift that differing femur:tibia
+/// proportions cause through a stance is removed. The
+/// hold is reached by a two-bone solve that rewrites the
+/// hip and knee world rotations (the ankle's world
+/// rotation — the foot's orientation — is left as
+/// direction transfer set it); the knee's pole is the
+/// direction-mode knee, so the solve preserves the pose's
+/// knee direction while fixing the segment lengths. Reach
+/// clamps are measured into the report, never hidden.
+fn apply_contact_lock(
+    rig: &Rig,
+    chains: &[LockChain],
+    frame_poses: &mut [FramePose],
+    delta_poses: &[FramePose],
+    times: &[f64],
+) -> LockReport {
+    let n = frame_poses.len();
+    // Direction- and delta-mode world positions per frame.
+    let dir_pos: Vec<Vec<Vec3>> = frame_poses
+        .iter()
+        .map(|p| world_positions(rig, &p.world_q, p.root_pos))
+        .collect();
+    let delta_pos: Vec<Vec<Vec3>> = delta_poses
+        .iter()
+        .map(|p| world_positions(rig, &p.world_q, p.root_pos))
+        .collect();
+    let mut weights: Vec<Vec<f64>> = Vec::with_capacity(chains.len());
+    let mut pins: Vec<Vec<Vec3>> = Vec::with_capacity(chains.len());
+    let mut intervals = 0usize;
+    for chain in chains {
+        let dir_track: Vec<Vec3> = dir_pos.iter().map(|pos| pos[chain.ankle]).collect();
+        let delta_track: Vec<Vec3> = delta_pos.iter().map(|pos| pos[chain.ankle]).collect();
+        let mut iv = contact_intervals(&delta_track, times);
+        iv.extend(contact_intervals(&dir_track, times));
+        intervals += iv.len();
+        let (w, p) = lock_weights(&iv, &dir_track, n);
+        weights.push(w);
+        pins.push(p);
+    }
+    let mut frames_locked = 0usize;
+    let mut max_clamp_mm = 0.0f64;
+    for (fi, pose) in frame_poses.iter_mut().enumerate() {
+        if !chains
+            .iter()
+            .enumerate()
+            .any(|(ci, _)| weights[ci][fi] > 0.0)
+        {
+            continue;
+        }
+        frames_locked += 1;
+        let dir_pos_f = &dir_pos[fi];
+        for (ci, chain) in chains.iter().enumerate() {
+            let w = weights[ci][fi];
+            if w <= 0.0 {
+                continue;
+            }
+            let h = dir_pos_f[chain.hip];
+            let k_dir = dir_pos_f[chain.knee];
+            let a_dir = dir_pos_f[chain.ankle];
+            let a_tgt = v_lerp(a_dir, pins[ci][fi], w);
+            let axis = v_sub(a_tgt, h);
+            let d_raw = v_len(axis);
+            if d_raw < 1e-9 || v_len(v_sub(k_dir, h)) < 1e-9 {
+                continue;
+            }
+            let d_max = chain.l1 + chain.l2 - 1e-9;
+            let d_min = ((chain.l1 - chain.l2).abs() + 1e-9).min(d_max);
+            let d = d_raw.clamp(d_min, d_max);
+            max_clamp_mm = max_clamp_mm.max((d_raw - d).abs() * 1000.0);
+            let u = v_scale(axis, 1.0 / d_raw);
+            let a1d = (chain.l1 * chain.l1 - chain.l2 * chain.l2 + d * d) / (2.0 * d);
+            let hgt = (chain.l1 * chain.l1 - a1d * a1d).max(0.0).sqrt();
+            let pole = v_sub(k_dir, h);
+            let perp_raw = v_sub(pole, v_scale(u, v_dot(pole, u)));
+            let perp = if v_len(perp_raw) < 1e-9 {
+                v_perp_ref(u)
+            } else {
+                v_norm(perp_raw)
+            };
+            if v_len(perp) < 0.5 {
+                continue;
+            }
+            let k_new = v_add(h, v_add(v_scale(u, a1d), v_scale(perp, hgt)));
+            if v_len(v_sub(k_new, h)) < 1e-9 {
+                continue;
+            }
+            let q_hip = pose.world_q[chain.hip];
+            let q_knee = pose.world_q[chain.knee];
+            let a1 = q_align(v_norm(v_sub(k_dir, h)), v_norm(v_sub(k_new, h)));
+            let a_mid = v_add(k_new, q_rotate(a1, v_sub(a_dir, k_dir)));
+            if v_len(v_sub(a_mid, k_new)) < 1e-9 || v_len(v_sub(a_tgt, k_new)) < 1e-9 {
+                continue;
+            }
+            let a2 = q_align(v_norm(v_sub(a_mid, k_new)), v_norm(v_sub(a_tgt, k_new)));
+            pose.world_q[chain.hip] = q_norm(q_mul(a1, q_hip));
+            pose.world_q[chain.knee] = q_norm(q_mul(a2, q_mul(a1, q_knee)));
+        }
+    }
+    LockReport {
+        chains: chains.iter().map(|c| c.name.clone()).collect(),
+        intervals,
+        frames_locked,
+        max_clamp_mm,
+    }
 }
 
 fn widen_q(q: [f32; 4]) -> Quat {

@@ -618,6 +618,7 @@ pub fn profile_document(skel: &AsfSkeleton, subject: &str) -> Value {
         "ecosystem": "CMU Motion Capture Database ASF skeleton (Acclaim), generated per subject",
         "frame": {"x": "left", "y": "up", "z": "forward", "handedness": "right"},
         "unit_meters": skel.unit_meters(),
+        "segment_convention": "distal",
         "sources": [
             "Acclaim ASF/AMC format description (:bonedata direction/length/axis/dof/limits, :hierarchy)",
             "CMU Motion Capture Database FAQ scale note (metres = value * (1/length_scale) * 2.54 / 100)",

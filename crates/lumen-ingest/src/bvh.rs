@@ -379,6 +379,7 @@ pub fn profile_document(
         "ecosystem": "BVH hierarchy as declared by the source file itself",
         "frame": {"x": "left", "y": "up", "z": "forward", "handedness": "right"},
         "unit_meters": 0.0254,
+        "segment_convention": "proximal",
         "sources": [
             "Biovision BVH format description (HIERARCHY/OFFSET/CHANNELS/MOTION)",
             "The source file's own HIERARCHY section (offsets, channel declarations)",

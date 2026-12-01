@@ -174,6 +174,8 @@ pub fn ingest_clip(req: &IngestClipReq) -> Result<Value, String> {
         rate_num: req.rate_num,
         rate_den: req.rate_den,
         bounds: DeviationBounds::default(),
+        rotation_mode: lumen_ingest::retarget::RotationMode::WorldDelta,
+        contact_lock: false,
     };
     let out = ingest(&profile, &mapping, &rig, &rig_doc, &motion, &request)
         .map_err(|e| format!("REFUSED {}: {}", e.code(), e.message()))?;

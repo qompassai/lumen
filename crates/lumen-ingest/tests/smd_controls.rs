@@ -32,7 +32,7 @@ use lumen_ingest::census::{bone_angle_deg, evaluator_snapshots, fk_snapshots, su
 use lumen_ingest::mapping::{self, Mapping};
 use lumen_ingest::math::{q_angle_between_deg, q_norm, q_rotate};
 use lumen_ingest::profile::registered_profile;
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest};
+use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode};
 use lumen_ingest::smd::{SmdOptions, ingest_smd, read_smd};
 
 const KNOWN_MOTION: &str = include_str!("fixtures/smd/known_motion.smd");
@@ -60,6 +60,8 @@ fn request(name: &str, rate_num: u64) -> IngestRequest {
         rate_num,
         rate_den: 1,
         bounds: DeviationBounds::default(),
+        rotation_mode: RotationMode::WorldDelta,
+        contact_lock: false,
     }
 }
 

@@ -10,6 +10,7 @@
   "handedness": "right"
  },
  "unit_meters": 1.0,
+ "segment_convention": "proximal",
  "sources": [
   "tools/mocap retarget/canonical162.json (hierarchy + IBM-derived world rest pose; hierarchy_sha256 a570e608f574d0968be507ec18ea77403b2d16aa366489cff962d5024d33754e)",
   "tools/mocap mocap/retarget.py DRIVEN (20 driven joints) and mocap/emit.py (finger-flexion rotation channels; mocapface.* face parameter channels)",

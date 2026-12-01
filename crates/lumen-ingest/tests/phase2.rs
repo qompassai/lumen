@@ -31,7 +31,7 @@ use lumen_ingest::mapping::{self, Mapping};
 use lumen_ingest::math::{q_angle_between_deg, q_axis_angle, q_conj, q_mul, q_rotate};
 use lumen_ingest::motion::{RotationKey, SourceMotion};
 use lumen_ingest::profile::{JointClass, Profile, registered_profile};
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest, ingest};
+use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode, ingest};
 
 // ---------------------------------------------------------------------
 // Helpers
@@ -63,6 +63,8 @@ fn request(name: &str, rate_num: u64) -> IngestRequest {
         rate_num,
         rate_den: 1,
         bounds: DeviationBounds::default(),
+        rotation_mode: RotationMode::WorldDelta,
+        contact_lock: false,
     }
 }
 
