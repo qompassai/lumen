@@ -302,7 +302,10 @@ enum PolicyAction {
 }
 
 /// CLI face of the four `canon_*` tools: field-for-field the MCP
-/// request structs, so both surfaces take the same parameters.
+/// request structs for resolve, gate, and convert. For generate the
+/// claim is narrower -- field-set identical; representation differs
+/// (MCP nested required params object vs CLI flat optional flags;
+/// typed arrays vs JSON-text/@path).
 #[derive(Subcommand)]
 enum CanonAction {
     /// Resolve a canon handle + record pin to a record summary.
@@ -337,6 +340,9 @@ enum CanonAction {
     },
     /// Anchored generation broker: validate a job, gate its outputs,
     /// persist a provenance receipt. There is no unanchored mode.
+    /// Parity wording (T5, 2026-12-01): field-set identical;
+    /// representation differs (MCP nested required params object vs
+    /// CLI flat optional flags; typed arrays vs JSON-text/@path).
     Generate {
         /// Canon handle: canon://<lane>/<character>@<version>.
         #[arg(long)]
