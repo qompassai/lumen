@@ -10,9 +10,20 @@
 //!    entry and no drop entry all refuse by name.
 //! 2. **World-space rest-delta transfer.** Source world
 //!    transforms come from forward kinematics over the
-//!    profile hierarchy (drop-listed joints are frozen at
-//!    rest: their motion does not reach the target, and the
-//!    freeze is recorded). Each joint's world rotational
+//!    profile hierarchy, sampling EVERY joint's channel:
+//!    the source FK is a measurement of the source motion,
+//!    so a drop-listed joint's rotation still composes into
+//!    its descendants' world transforms (its motion folds
+//!    into the mapped descendants that the canonical chain
+//!    drives); the drop list governs which TARGET joints
+//!    are driven, never the source's own kinematics, and
+//!    the drops are recorded in the loss census. (Cured
+//!    2026-11-30, W1 remainders lane: the earlier freeze of
+//!    drop-listed joints at rest in the source FK deleted
+//!    the articulated upperback/lowerneck motion from every
+//!    ASF upper-body delta and segment direction — the
+//!    dominant term in the dance arm-direction error then
+//!    attributed to twist degradation.) Each joint's world rotational
 //!    delta from its own rest is re-expressed in the
 //!    canonical frame through the profile's basis (the
 //!    det-weighted conjugation in `math::q_change_basis`,
@@ -557,8 +568,14 @@ pub fn ingest(
     // ---- per-sample poses -----------------------------------
     let mut frame_poses: Vec<FramePose> = Vec::with_capacity(times.len());
     let mut delta_poses: Vec<FramePose> = Vec::new();
+    // Parallel-transport twist state, one slot per mapped
+    // target, carried along the sample sequence (W1 cure:
+    // the twist reference travels with the segment instead
+    // of being re-derived from the rest pose every sample).
+    let mut twist_state: Vec<Option<TwistTransport>> =
+        (0..mapped_targets.len()).map(|_| None).collect();
     for &time in &times {
-        let locals = sample_source_locals(profile, motion, mapping, time);
+        let locals = sample_source_locals(profile, motion, time);
         let src_world = fk(&locals, &parents);
         // World rotational deltas, canonicalised.
         let mut target_world_q: Vec<Quat> = rig_rest.1.clone();
@@ -595,6 +612,7 @@ pub fn ingest(
                     profile,
                     &rig_rest.1[tgt_idx],
                     target_world_q[tgt_idx],
+                    &mut twist_state[k],
                 ),
                 None => target_world_q[tgt_idx],
             };
@@ -1039,6 +1057,7 @@ fn direction_world_q(
     profile: &Profile,
     rest_q: &Quat,
     delta_q: Quat,
+    twist_pt: &mut Option<TwistTransport>,
 ) -> Quat {
     let d_raw = v_sub(src_pos[dj.seg_b], src_pos[dj.seg_a]);
     if v_len(d_raw) < 1e-12 {
@@ -1050,24 +1069,83 @@ fn direction_world_q(
     }
     let delta = q_mul(*src_q, q_conj(*src_rest_q));
     let delta_c = q_change_basis(delta, profile.basis, profile.basis_det);
-    let phi = twist_angle(delta_c, dj.d0_src, d_cur);
+    let phi = twist_angle_pt(delta_c, dj.d0_src, d_cur, twist_pt);
     q_norm(q_mul(
         q_axis_angle(d_cur, phi),
         q_mul(q_align(dj.d0_tgt, d_cur), *rest_q),
     ))
 }
 
-/// The signed twist of a world rotational delta about a
-/// segment axis, measured against the segment's rest
-/// direction — the direction prototype's `twist_angle`,
-/// ported. Degenerate projections give zero twist (the
-/// alignment term still applies) rather than a guess.
-fn twist_angle(delta_c: Quat, d_rest: Vec3, d_cur: Vec3) -> f64 {
+/// Parallel-transport twist state for one direction-solved
+/// joint, carried along the sample sequence: the previous
+/// sample's segment direction and the twist-free reference
+/// transported onto it (unit, perpendicular to it).
+#[derive(Clone, Copy)]
+struct TwistTransport {
+    prev_dir: Vec3,
+    refv: Vec3,
+}
+
+/// The signed twist of a world rotational delta about the
+/// current segment axis, measured against a reference that
+/// is PARALLEL-TRANSPORTED along the segment direction's
+/// frame-to-frame path (the W1 cure). The fixed-reference
+/// form this replaces projected the REST reference onto the
+/// current plane every sample; at large swing amplitudes
+/// that projection swings through the segment axis and the
+/// measured twist degrades (arm direction error 22-24 deg
+/// on dance vs 7-9 deg on walk). Transporting the reference
+/// by the minimal arc between consecutive directions makes
+/// a pure swing read ~zero twist at any amplitude, and only
+/// true axial rotation registers. First sample: the rest
+/// reference is transported by the single minimal arc
+/// rest -> current. A degenerate current segment never
+/// reaches this function (the caller keeps the delta
+/// result and the state is left untouched, so the next
+/// valid sample transports from the last valid direction).
+/// Degenerate projections give zero twist (the alignment
+/// term still applies) rather than a guess.
+fn twist_angle_pt(
+    delta_c: Quat,
+    d_rest: Vec3,
+    d_cur: Vec3,
+    pt: &mut Option<TwistTransport>,
+) -> f64 {
     let p0 = v_perp_ref(d_rest);
     if v_len(p0) < 0.5 {
         return 0.0;
     }
     let p1 = q_rotate(delta_c, p0);
+    // Transport the reference onto the current direction:
+    // rotate the carried reference by the minimal arc from
+    // the previous direction, then re-orthogonalise (drift
+    // guard). A collapsed transport falls back to the
+    // deterministic perpendicular of the current direction.
+    let transported = |from: Vec3, r: Vec3| -> Vec3 {
+        let rot = q_rotate(q_align(from, d_cur), r);
+        let orth = v_sub(rot, v_scale(d_cur, v_dot(rot, d_cur)));
+        if v_len(orth) < 0.5 {
+            v_perp_ref(d_cur)
+        } else {
+            v_norm(orth)
+        }
+    };
+    let refv = match pt {
+        Some(s) => {
+            let r = transported(s.prev_dir, s.refv);
+            s.prev_dir = d_cur;
+            s.refv = r;
+            r
+        }
+        None => {
+            let r = transported(d_rest, p0);
+            *pt = Some(TwistTransport {
+                prev_dir: d_cur,
+                refv: r,
+            });
+            r
+        }
+    };
     let proj = |v: Vec3| -> Option<Vec3> {
         let p = v_sub(v, v_scale(d_cur, v_dot(v, d_cur)));
         if v_len(p) < 1e-9 {
@@ -1076,7 +1154,7 @@ fn twist_angle(delta_c: Quat, d_rest: Vec3, d_cur: Vec3) -> f64 {
             Some(v_norm(p))
         }
     };
-    match (proj(p0), proj(p1)) {
+    match (proj(refv), proj(p1)) {
         (Some(q0), Some(q1)) => v_dot(v_cross(q0, q1), d_cur).atan2(v_dot(q0, q1).clamp(-1.0, 1.0)),
         _ => 0.0,
     }
@@ -1445,22 +1523,18 @@ fn leg_length(world_pos: &[Vec3], profile: &Profile, hip: &str, ankle: &str) -> 
 }
 
 /// Samples every profile joint's local TRS at `time`
-/// (seconds). Mapped joints interpolate their channels;
-/// dropped joints and unkeyed joints ride rest — the drop
-/// freeze that makes a drop honest.
-fn sample_source_locals(
-    profile: &Profile,
-    motion: &SourceMotion,
-    mapping: &Mapping,
-    time: f64,
-) -> Vec<(Vec3, Quat)> {
+/// (seconds). Every joint with a channel interpolates it —
+/// mapped, drop-listed, or unmapped: the source FK is a
+/// measurement of the source motion, and a drop-listed
+/// joint's rotation composes into its descendants' world
+/// transforms even though no target joint is driven from
+/// it directly. Unkeyed joints ride rest.
+fn sample_source_locals(profile: &Profile, motion: &SourceMotion, time: f64) -> Vec<(Vec3, Quat)> {
     let mut out = Vec::with_capacity(profile.joints.len());
     for joint in &profile.joints {
         let mut t = joint.rest_offset;
         let mut q = joint.rest_rotation;
-        if mapping.target_for(&joint.name).is_some()
-            && let Some(channel) = motion.joints.iter().find(|c| c.joint == joint.name)
-        {
+        if let Some(channel) = motion.joints.iter().find(|c| c.joint == joint.name) {
             t = sample_translation(channel, time, motion.frame_time, joint.rest_offset);
             q = sample_rotation(channel, time, motion.frame_time, joint.rest_rotation);
         }
