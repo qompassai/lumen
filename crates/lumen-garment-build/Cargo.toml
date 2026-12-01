@@ -1,0 +1,21 @@
+[package]
+name = "lumen-garment-build"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "G-W1 garment foundry builder (lumen side, generic seeds only): drafts resolved garment templates onto body surfaces and lofts fitted, skinned garment GLBs (garment-draft/1, garment-fit-report/1). Independent implementation pinned to the torogao builder by the T-G6 byte-agreement gate."
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+lumen-garment = { path = "../lumen-garment" }
+
+[[bin]]
+name = "lumen-garment-build"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -3122,6 +3122,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-garment-build"
+version = "0.1.0"
+dependencies = [
+ "lumen-garment",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-inbetween"
 version = "0.1.0"
 dependencies = [
