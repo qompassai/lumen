@@ -9,6 +9,18 @@
   preserve device regions instead of redrawing them away, with the
   policy knobs in `lumen-policy.toml`. Proof gate (D-1511): Domi 2
   IoU 0.937 @0.6, Lush 4 IoU 0.976.
+  **Retired 2026-11-30 (recorded 2026-12-01):** the regional tool
+  did not survive the engine-replace landing. Merge b96fa80 took
+  the engine line's `src/main.rs` (that line forked 2026-10-29,
+  before L7, and never carried the registration), and reconcile
+  commit 86f9225 ("regional excision") deliberately deleted the
+  orphaned remains - `src/generation/regional.rs`, the
+  `iris_regional_img2img` template, the workflow JSON above, and
+  `docs/generation/REGIONAL.md`. `lumen_img2img_regional` is not
+  a registered tool; the agent card's generation skill named it
+  until 2026-12-01, when the claim was struck and a mechanical
+  card/registry census (`tests/agent_card_census.rs`) was added
+  so a phantom cannot recur.
 - **`hf_dataset_upload` tool (D-1323).** Generated-media backup —
   finished media to a Hugging Face dataset, labelled candidate — as
   lane-neutral lumen machinery, replacing the per-programme Python
