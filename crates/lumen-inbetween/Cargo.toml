@@ -1,0 +1,30 @@
+[package]
+name = "lumen-inbetween"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-inbetween: deterministic autoinbetweening for lumen-vector-level/1 — stroke correspondence by style then geometry, spline interpolation at exact parameters, generated levels marked as candidates in a run record. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_inbetween"
+path = "src/lib.rs"
+
+[dependencies]
+# The vector format this generator consumes and produces.
+# Developed against the Item 2 lane's format specification
+# (`lumen-vector-level/1`); the landing of this crate is
+# sequenced after lumen-vector's own landing.
+lumen-vector = { version = "0.1.0", path = "../lumen-vector" }
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+# PNG output for the trial example only; the library itself
+# stays dependency-lean.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.rust]
+unsafe_code = "forbid"
