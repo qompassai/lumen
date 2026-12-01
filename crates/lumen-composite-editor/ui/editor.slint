@@ -1,0 +1,100 @@
+import { Button, LineEdit, ListView, VerticalBox, HorizontalBox, TextEdit } from "std-widgets.slint";
+
+// The composite schematic editor surface. Every control here
+// issues a named command through the Rust side's command stack;
+// no widget holds a write path to the document (editor
+// command-stack standard). Motion: the surface is static — no
+// animated transitions are declared, so there is nothing to
+// gate under the UI-motion standards.
+export component EditorWindow inherits Window {
+    title: "lumen-composite editor";
+    width: 1080px;
+    height: 720px;
+
+    in-out property <[string]> node-rows: [];
+    in-out property <[string]> stack-rows: [];
+    in-out property <string> status: "";
+    in-out property <string> op-json: "{\"kind\":\"blur\",\"radius\":1}";
+    in-out property <string> edge-from: "";
+    in-out property <string> edge-to: "";
+    in-out property <string> edge-slot: "0";
+    in-out property <int> selected-node: -1;
+
+    callback add-op(string);
+    callback remove-selected();
+    callback set-output-selected();
+    callback apply-op-json();
+    callback connect-edge();
+    callback disconnect-edge();
+    callback undo();
+    callback redo();
+    callback freeze();
+    callback save();
+    callback node-selected(int);
+
+    HorizontalBox {
+        VerticalBox {
+            width: 300px;
+            Text { text: "Nodes"; font-weight: 700; }
+            ListView {
+                for row[idx] in root.node-rows: Rectangle {
+                    height: 24px;
+                    background: idx == root.selected-node ? #335577 : transparent;
+                    TouchArea { clicked => { root.node-selected(idx); } }
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: "Add node (full op, default parameters)"; font-weight: 700; }
+            HorizontalBox {
+                Button { text: "input"; clicked => { root.add-op("input"); } }
+                Button { text: "blend"; clicked => { root.add-op("blend"); } }
+                Button { text: "grade"; clicked => { root.add-op("grade"); } }
+                Button { text: "blur"; clicked => { root.add-op("blur"); } }
+                Button { text: "glow"; clicked => { root.add-op("glow"); } }
+            }
+            HorizontalBox {
+                Button { text: "bokeh"; clicked => { root.add-op("bokeh"); } }
+                Button { text: "warp"; clicked => { root.add-op("warp"); } }
+                Button { text: "matte"; clicked => { root.add-op("matte"); } }
+                Button { text: "key_mix"; clicked => { root.add-op("key_mix"); } }
+                Button { text: "grain"; clicked => { root.add-op("grain"); } }
+            }
+            HorizontalBox {
+                Button { text: "Remove selected"; clicked => { root.remove-selected(); } }
+                Button { text: "Set output"; clicked => { root.set-output-selected(); } }
+            }
+        }
+        VerticalBox {
+            Text { text: "Selected node's op (JSON — every parameter, exact)"; font-weight: 700; }
+            TextEdit {
+                height: 90px;
+                text <=> root.op-json;
+            }
+            Button { text: "Apply op to selected (replace-op)"; clicked => { root.apply-op-json(); } }
+            Text { text: "Edge"; font-weight: 700; }
+            HorizontalBox {
+                LineEdit { text <=> root.edge-from; placeholder-text: "from"; }
+                LineEdit { text <=> root.edge-to; placeholder-text: "to"; }
+                LineEdit { text <=> root.edge-slot; placeholder-text: "slot"; width: 48px; }
+            }
+            HorizontalBox {
+                Button { text: "Connect"; clicked => { root.connect-edge(); } }
+                Button { text: "Disconnect"; clicked => { root.disconnect-edge(); } }
+            }
+            HorizontalBox {
+                Button { text: "Undo"; clicked => { root.undo(); } }
+                Button { text: "Redo"; clicked => { root.redo(); } }
+                Button { text: "Freeze (validate)"; clicked => { root.freeze(); } }
+                Button { text: "Save"; clicked => { root.save(); } }
+            }
+            Text { text: "Command stack"; font-weight: 700; }
+            ListView {
+                for row in root.stack-rows: Rectangle {
+                    height: 22px;
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: root.status; wrap: word-wrap; }
+        }
+    }
+}

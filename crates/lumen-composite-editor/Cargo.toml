@@ -1,0 +1,30 @@
+[package]
+name = "lumen-composite-editor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The Slint schematic editor for lumen-composite graphs (OpenToonz adaptation Item 5, editor phase). All mutations flow through named, data-carrying commands on an inspectable stack, per the estate editor command-stack standard; the command vocabulary covers every operation the lumen-composite/1 format exposes, so hand authoring and code authoring are at parity (dual-usability doctrine)."
+
+[lib]
+name = "lumen_composite_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-composite-editor"
+path = "src/bin/composite-editor.rs"
+
+[dependencies]
+lumen-composite = { version = "0.1.0", path = "../lumen-composite" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No crate-level unsafe forbid: the editor binary embeds
+# Slint-generated code whose items carry #[allow(unsafe_code)],
+# which a crate-level forbid overrules (E0453) — the same
+# posture as lumen-shell. The hand-written library forbids
+# unsafe in-source.

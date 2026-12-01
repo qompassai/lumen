@@ -3061,6 +3061,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-composite-editor"
+version = "0.1.0"
+dependencies = [
+ "lumen-composite",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "lumen-engine"
 version = "1.0.0"
 dependencies = [
