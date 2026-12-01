@@ -11,11 +11,54 @@
 //! body document against their freezes of record, the body
 //! document's identity against the resolved document, the
 //! body GLB by S0 census + skeleton presence.
+//!
+//! The CLI surface is clap-derived (the lumen repo's CLI
+//! convention, as in the main `lumen` binary): unknown
+//! options are refused by name and every subcommand carries
+//! `--help`. Subcommand names, option names, and defaults
+//! are the surface of record — scripts and the T-G6
+//! cross-implementation gate invoke exactly these.
+//!
+//! Options, enumerated (all are `--long <value>`):
+//!
+//! Shared input options (`draft` and `build`):
+//!   --resolved <path>         resolved-garment/1 document (required)
+//!   --resolved-freeze <hex>   the resolved document's freeze of record (required)
+//!   --body <path>             body-parameters/1 document (required)
+//!   --body-freeze <hex>       body freeze pin; must agree with the
+//!                             resolved document's body reference
+//!   --body-glb <path>         body surface GLB (required)
+//!   --body-meshes <a,b,...>   restrict the body surface to these
+//!                             mesh names (comma-separated)
+//!   --anchors <path>          garment-anchors/1 adapter document
+//!   --anchors-freeze <hex>    the anchors document's freeze; without
+//!                             it the anchors load unpinned
+//!
+//! `draft` adds:
+//!   --out <path>              where the garment-draft/1 JSON is written (required)
+//!
+//! `build` adds:
+//!   --out-dir <dir>           output directory for garment.glb,
+//!                             garment-draft.json, garment-fit-report.json (required)
+//!   --station-bar <metres>    station-check bar (default 0.040)
+//!   --thresholds-note <text>  fit-report thresholds note (default:
+//!                             the §3.9 measured-distribution note)
+//!   --candidates <a,b,...>    candidate body documents for the
+//!                             best-match margin evidence (comma-separated)
+//!   --from-draft <path>       build from an existing garment-draft/1
+//!                             instead of drafting
+//!
+//! `verify` takes:
+//!   --glb <path>              built garment GLB (required)
+//!   --report <path>           its garment-fit-report/1 (required)
+//!
+//! `hash` takes:
+//!   --file <path>             JSON document to freeze (required)
+//!   --dialect <a|b>           freeze dialect (default a)
 
-use std::collections::HashMap;
 use std::process::ExitCode;
 
-use serde_json::Value;
+use clap::{Args, Parser, Subcommand};
 use lumen_garment_build::body::BodySurface;
 use lumen_garment_build::build::{self, Thresholds};
 use lumen_garment_build::canonical::{freeze_a, freeze_b, parse_exact, sha256_hex};
@@ -24,10 +67,108 @@ use lumen_garment_build::inputs::{
     load_constants, load_unpinned, verify_freeze, AnchorsDoc, BodyDoc, ResolvedDoc,
 };
 use lumen_garment_build::{GwbError, GwbResult};
+use serde_json::Value;
+
+#[derive(Parser)]
+#[command(
+    name = "lumen-garment-build",
+    version,
+    about = "G-W1 garment foundry builder (lumen side, generic seeds only)"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Draft a resolved garment template onto a body surface:
+    /// inputs -> garment-draft/1 JSON.
+    Draft {
+        #[command(flatten)]
+        inputs: InputArgs,
+        /// Where the garment-draft/1 JSON is written.
+        #[arg(long)]
+        out: String,
+    },
+    /// Build a fitted garment: inputs -> garment GLB +
+    /// garment-draft/1 + garment-fit-report/1 in an output directory.
+    Build {
+        #[command(flatten)]
+        inputs: InputArgs,
+        /// Output directory for garment.glb, garment-draft.json,
+        /// garment-fit-report.json.
+        #[arg(long)]
+        out_dir: String,
+        /// Station-check bar, in metres.
+        #[arg(long, default_value = "0.040")]
+        station_bar: f64,
+        /// Fit-report thresholds note.
+        #[arg(long)]
+        thresholds_note: Option<String>,
+        /// Candidate body documents for the best-match margin
+        /// evidence (comma-separated paths).
+        #[arg(long)]
+        candidates: Option<String>,
+        /// Build from an existing garment-draft/1 instead of drafting.
+        #[arg(long)]
+        from_draft: Option<String>,
+    },
+    /// Verify a built GLB against its fit report.
+    Verify {
+        /// Built garment GLB.
+        #[arg(long)]
+        glb: String,
+        /// Its garment-fit-report/1.
+        #[arg(long)]
+        report: String,
+    },
+    /// Print a JSON document's freeze (dialect A or B).
+    Hash {
+        /// JSON document to freeze.
+        #[arg(long)]
+        file: String,
+        /// Freeze dialect.
+        #[arg(long, default_value = "a")]
+        dialect: String,
+    },
+}
+
+/// The input options shared by `draft` and `build`.
+#[derive(Args)]
+struct InputArgs {
+    /// Resolved-garment/1 document.
+    #[arg(long)]
+    resolved: String,
+    /// The resolved document's freeze of record.
+    #[arg(long)]
+    resolved_freeze: String,
+    /// Body-parameters/1 document.
+    #[arg(long)]
+    body: String,
+    /// Body freeze pin; must agree with the resolved
+    /// document's body reference.
+    #[arg(long)]
+    body_freeze: Option<String>,
+    /// Body surface GLB.
+    #[arg(long)]
+    body_glb: String,
+    /// Restrict the body surface to these mesh names
+    /// (comma-separated).
+    #[arg(long)]
+    body_meshes: Option<String>,
+    /// Garment-anchors/1 adapter document.
+    #[arg(long)]
+    anchors: Option<String>,
+    /// The anchors document's freeze; without it the anchors
+    /// load unpinned.
+    #[arg(long)]
+    anchors_freeze: Option<String>,
+}
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
+    let cli = Cli::parse();
+    match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("lumen-garment-build: {e}");
@@ -36,44 +177,27 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(args: &[String]) -> GwbResult<()> {
-    let (cmd, rest) = args
-        .split_first()
-        .ok_or_else(|| GwbError::field("usage: lumen-garment-build <draft|build|verify|hash> [options]".into()))?;
-    let opts = parse_opts(rest);
-    match cmd.as_str() {
-        "draft" => cmd_draft(&opts),
-        "build" => cmd_build(&opts),
-        "verify" => cmd_verify(&opts),
-        "hash" => cmd_hash(&opts),
-        other => Err(GwbError::field(format!("unknown subcommand `{other}`"))),
+fn run(cli: Cli) -> GwbResult<()> {
+    match cli.command {
+        Command::Draft { inputs, out } => cmd_draft(&inputs, &out),
+        Command::Build {
+            inputs,
+            out_dir,
+            station_bar,
+            thresholds_note,
+            candidates,
+            from_draft,
+        } => cmd_build(
+            &inputs,
+            &out_dir,
+            station_bar,
+            thresholds_note,
+            candidates,
+            from_draft,
+        ),
+        Command::Verify { glb, report } => cmd_verify(&glb, &report),
+        Command::Hash { file, dialect } => cmd_hash(&file, &dialect),
     }
-}
-
-fn parse_opts(args: &[String]) -> HashMap<String, String> {
-    let mut out = HashMap::new();
-    let mut i = 0;
-    while i < args.len() {
-        let a = &args[i];
-        if let Some(key) = a.strip_prefix("--") {
-            if i + 1 < args.len() && !args[i + 1].starts_with("--") {
-                out.insert(key.to_string(), args[i + 1].clone());
-                i += 2;
-            } else {
-                out.insert(key.to_string(), "true".to_string());
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
-
-fn req(opts: &HashMap<String, String>, key: &str) -> GwbResult<String> {
-    opts.get(key)
-        .cloned()
-        .ok_or_else(|| GwbError::field(format!("missing required option --{key}")))
 }
 
 fn read_file(path: &str) -> GwbResult<Vec<u8>> {
@@ -93,20 +217,19 @@ struct Inputs {
     constants: lumen_garment_build::inputs::Constants,
 }
 
-fn load_inputs(opts: &HashMap<String, String>) -> GwbResult<Inputs> {
+fn load_inputs(opts: &InputArgs) -> GwbResult<Inputs> {
     let constants = load_constants()?;
-    let resolved_text = read_text(&req(opts, "resolved")?)?;
-    let resolved_freeze = req(opts, "resolved-freeze")?;
+    let resolved_text = read_text(&opts.resolved)?;
     let resolved = ResolvedDoc::parse(verify_freeze(
         &resolved_text,
-        &resolved_freeze,
+        &opts.resolved_freeze,
         "resolved document",
     )?)?;
-    let body_text = read_text(&req(opts, "body")?)?;
+    let body_text = read_text(&opts.body)?;
     // The body document's freeze of record is the one the
     // resolved document carries; an explicit --body-freeze
     // must agree with it.
-    if let Some(pinned) = opts.get("body-freeze") {
+    if let Some(pinned) = &opts.body_freeze {
         if *pinned != resolved.body_freeze {
             return Err(GwbError::freeze(format!(
                 "--body-freeze {pinned} disagrees with the resolved document's body \
@@ -120,10 +243,10 @@ fn load_inputs(opts: &HashMap<String, String>) -> GwbResult<Inputs> {
         &resolved.body_freeze,
         "body document",
     )?)?;
-    let anchors = match opts.get("anchors") {
+    let anchors = match &opts.anchors {
         Some(path) => {
             let text = read_text(path)?;
-            let loaded = match opts.get("anchors-freeze") {
+            let loaded = match &opts.anchors_freeze {
                 Some(f) => verify_freeze(&text, f, "anchors document")?,
                 None => load_unpinned(&text)?,
             };
@@ -131,9 +254,10 @@ fn load_inputs(opts: &HashMap<String, String>) -> GwbResult<Inputs> {
         }
         None => None,
     };
-    let glb_bytes = read_file(&req(opts, "body-glb")?)?;
+    let glb_bytes = read_file(&opts.body_glb)?;
     let body_meshes: Option<Vec<String>> = opts
-        .get("body-meshes")
+        .body_meshes
+        .as_ref()
         .map(|s| s.split(',').map(|x| x.trim().to_string()).collect());
     let body = BodySurface::load(&glb_bytes, body_meshes.as_deref())?;
     Ok(Inputs {
@@ -145,7 +269,7 @@ fn load_inputs(opts: &HashMap<String, String>) -> GwbResult<Inputs> {
     })
 }
 
-fn cmd_draft(opts: &HashMap<String, String>) -> GwbResult<()> {
+fn cmd_draft(opts: &InputArgs, out: &str) -> GwbResult<()> {
     let inputs = load_inputs(opts)?;
     let draft = lumen_garment_build::draft::draft(
         &inputs.resolved,
@@ -161,42 +285,37 @@ fn cmd_draft(opts: &HashMap<String, String>) -> GwbResult<()> {
         inputs.anchors.as_ref().map(|a| a.loaded.freeze.as_str()),
         &inputs.constants,
     );
-    let out = req(opts, "out")?;
     let text = lumen_garment_build::canonical::to_canonical_a(&doc);
-    std::fs::write(&out, text)
-        .map_err(|e| GwbError::field(format!("write {out}: {e}")))?;
+    std::fs::write(out, text).map_err(|e| GwbError::field(format!("write {out}: {e}")))?;
     println!("draft freeze: {}", freeze_a(&doc));
     println!("wrote {out}");
     Ok(())
 }
 
-fn cmd_build(opts: &HashMap<String, String>) -> GwbResult<()> {
+fn cmd_build(
+    opts: &InputArgs,
+    out_dir: &str,
+    station_bar: f64,
+    thresholds_note: Option<String>,
+    candidates: Option<String>,
+    from_draft: Option<String>,
+) -> GwbResult<()> {
     let inputs = load_inputs(opts)?;
-    let out_dir = req(opts, "out-dir")?;
-    std::fs::create_dir_all(&out_dir)
+    std::fs::create_dir_all(out_dir)
         .map_err(|e| GwbError::field(format!("create {out_dir}: {e}")))?;
-    let station_bar: f64 = opts
-        .get("station-bar")
-        .map(|s| s.parse())
-        .transpose()
-        .map_err(|_| GwbError::field("--station-bar must be a number".into()))?
-        .unwrap_or(0.040);
     let thresholds = Thresholds {
         station_bar_m: station_bar,
-        note: opts
-            .get("thresholds-note")
-            .cloned()
-            .unwrap_or_else(|| {
-                "bars are the design's §3.9 bars with the station-check bar re-derived \
-                 from the tranche's measured residual distribution (record §4); \
-                 thresholds_from_measured_distribution flips when the DESIGN §3.9 \
-                 amendment lands"
-                    .to_string()
-            }),
+        note: thresholds_note.unwrap_or_else(|| {
+            "bars are the design's §3.9 bars with the station-check bar re-derived \
+             from the tranche's measured residual distribution (record §4); \
+             thresholds_from_measured_distribution flips when the DESIGN §3.9 \
+             amendment lands"
+                .to_string()
+        }),
     };
     // Candidate body documents for the best-match margin
     // evidence (recorded, not gated in this tranche).
-    if let Some(list) = opts.get("candidates") {
+    if let Some(list) = &candidates {
         for path in list.split(',') {
             let text = read_text(path.trim())?;
             if let Ok(doc) = BodyDoc::parse(load_unpinned(&text)?) {
@@ -219,7 +338,7 @@ fn cmd_build(opts: &HashMap<String, String>) -> GwbResult<()> {
             }
         }
     }
-    let draft_override = match opts.get("from-draft") {
+    let draft_override = match &from_draft {
         Some(path) => {
             let text = read_text(path)?;
             let doc = parse_exact(&text)?;
@@ -286,9 +405,8 @@ fn cmd_build(opts: &HashMap<String, String>) -> GwbResult<()> {
     }
 }
 
-fn cmd_verify(opts: &HashMap<String, String>) -> GwbResult<()> {
-    let glb_path = req(opts, "glb")?;
-    let bytes = read_file(&glb_path)?;
+fn cmd_verify(glb_path: &str, report_path: &str) -> GwbResult<()> {
+    let bytes = read_file(glb_path)?;
     let doc = lumen_garment_build::mesh::glb::GlbDocument::parse(&bytes)
         .map_err(|e| GwbError::field(format!("GLB parse: {e}")))?;
     let embedded = doc
@@ -299,7 +417,7 @@ fn cmd_verify(opts: &HashMap<String, String>) -> GwbResult<()> {
         .and_then(Value::as_str)
         .ok_or_else(|| GwbError::field("GLB carries no garment-build fit_report_freeze".into()))?
         .to_string();
-    let report_text = read_text(&req(opts, "report")?)?;
+    let report_text = read_text(report_path)?;
     let report = parse_exact(&report_text)?;
     let report_freeze = freeze_a(&report);
     if report_freeze != embedded {
@@ -325,14 +443,13 @@ fn cmd_verify(opts: &HashMap<String, String>) -> GwbResult<()> {
     Ok(())
 }
 
-fn cmd_hash(opts: &HashMap<String, String>) -> GwbResult<()> {
-    let text = read_text(&req(opts, "file")?)?;
-    let dialect = opts.get("dialect").map(|s| s.as_str()).unwrap_or("a");
+fn cmd_hash(file: &str, dialect: &str) -> GwbResult<()> {
+    let text = read_text(file)?;
     let freeze = match dialect {
         "a" => freeze_a(&parse_exact(&text)?),
         "b" => {
-            let value: Value = serde_json::from_str(&text)
-                .map_err(|e| GwbError::field(format!("parse: {e}")))?;
+            let value: Value =
+                serde_json::from_str(&text).map_err(|e| GwbError::field(format!("parse: {e}")))?;
             freeze_b(&value)
         }
         other => return Err(GwbError::field(format!("unknown dialect `{other}`"))),

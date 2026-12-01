@@ -9,6 +9,8 @@ description = "G-W1 garment foundry builder (lumen side, generic seeds only): dr
 [dependencies]
 # float_roundtrip: correctly rounded float parsing, the same
 # freeze-hash discipline the rest of the workspace holds.
+# clap: the repo CLI convention (same spec as the root package).
+clap = { version = "4", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 lumen-garment = { path = "../lumen-garment" }
