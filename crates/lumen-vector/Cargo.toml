@@ -1,0 +1,28 @@
+[package]
+name = "lumen-vector"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-vector: the estate-native vector level — spline strokes bound to palette style IDs with ink/paint separation, deterministic canonical form, and a resolution-independent deterministic rasterizer. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_vector"
+path = "src/lib.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds
+# (serde_json's default parser lands 1 ulp off on a share of
+# 18-digit strings, so canonical re-serialization would not be
+# a fixpoint). See lumen-engine's manifest note, 2026-11-30.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+# PNG output for the trial example only; the library itself
+# stays dependency-lean (serde_json + sha2).
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.rust]
+unsafe_code = "forbid"

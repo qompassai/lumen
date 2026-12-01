@@ -54,6 +54,8 @@
 
 use std::fmt;
 
+pub mod vector;
+
 use lumen_engine::eval::Pose;
 use lumen_engine::rig::Rig;
 use sha2::{Digest, Sha256};
@@ -235,6 +237,26 @@ pub struct FrameBuffer {
 }
 
 impl FrameBuffer {
+    /// Builds a frame from raw RGBA8 bytes (row-major, no
+    /// padding) — the entry point for frame sources outside
+    /// the sprite route, e.g. the vector route (`vector`).
+    /// A byte count that does not match the dimensions is a
+    /// typed refusal, never a truncation.
+    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> RenderResult<FrameBuffer> {
+        let expected = (width as usize) * (height as usize) * 4;
+        if rgba.len() != expected {
+            return Err(malformed(format!(
+                "frame buffer holds {} bytes for {width}x{height} (expected {expected})",
+                rgba.len()
+            )));
+        }
+        Ok(FrameBuffer {
+            width,
+            height,
+            rgba,
+        })
+    }
+
     /// Frame width in pixels.
     pub fn width(&self) -> u32 {
         self.width
