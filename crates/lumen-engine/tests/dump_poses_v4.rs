@@ -18,11 +18,6 @@ use serde_json::{Value, json};
 
 const RIG_HASH: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
 
-/// The pinned sequence digest of the worked example:
-/// SHA-256 over the concatenated per-frame pose hashes
-/// for frames 0..=120. Recorded in C1-TRIAL-RECORD.md.
-const SEQUENCE_DIGEST: &str = "a1fc3459ab9c712a7877903c8116fb06dbd9b489f39e8b5e8b8759caff624453";
-
 /// The v2 gate's main-variant sequence digest
 /// (VERDICT-PACK-V2.md pin): the baseline this lane
 /// must reproduce on the unextended rig.
@@ -243,10 +238,6 @@ fn clip(name: &str, channels: Vec<Value>) -> Clip {
     let frozen = freeze_document(&doc, "blend-believability v2", "tier2-1e-6").expect("clip freezes");
     println!("clip {} frozen sha256 {}", name, sha256_hex(to_canonical_json(&frozen).as_bytes()));
     parse_clip(to_canonical_json(&frozen).as_bytes()).expect("clip parses")
-}
-
-fn clips() -> Vec<Clip> {
-    clips_mode(0)
 }
 
 fn clips_wrist(wrist: bool) -> Vec<Clip> {
@@ -495,10 +486,6 @@ fn graph_doc() -> Value {
     })
 }
 
-fn evaluator(doc: &Value) -> BlendEvaluator {
-    evaluator_rc(doc, rig(), clips())
-}
-
 fn evaluator_rc(doc: &Value, rig: Rig, clip_set: Vec<Clip>) -> BlendEvaluator {
     let frozen = freeze_graph(doc).expect("graph freezes");
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
@@ -665,8 +652,7 @@ fn wrist_channel_refused_on_unextended_rig() {
     let frozen = freeze_graph(&doc).expect("graph freezes");
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
     let err = BlendEvaluator::new(rig(), clips_wrist(true), graph)
-        .err()
-        .expect("wrist channel on unextended rig must refuse");
+        .expect_err("wrist channel on unextended rig must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
     assert!(
         err.message().contains("a_wrist"),
@@ -693,8 +679,7 @@ fn bogus_wrist_name_refused_on_extended_rig() {
     );
     clip_set.push(bogus);
     let err = BlendEvaluator::new(rig_extended(), clip_set, graph)
-        .err()
-        .expect("bogus node name must refuse");
+        .expect_err("bogus node name must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
 }
 
@@ -869,8 +854,7 @@ fn finger_channel_refused_on_wrist_rig() {
     let frozen = freeze_graph(&doc).expect("graph freezes");
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
     let err = BlendEvaluator::new(rig_extended(), clips_fing(), graph)
-        .err()
-        .expect("finger channel on wrist rig must refuse");
+        .expect_err("finger channel on wrist rig must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
     assert!(
         err.message().contains("a_thumb1"),
@@ -897,8 +881,7 @@ fn bogus_finger_name_refused_on_fing_rig() {
     );
     clip_set.push(bogus);
     let err = BlendEvaluator::new(rig_fing(), clip_set, graph)
-        .err()
-        .expect("bogus finger name must refuse");
+        .expect_err("bogus finger name must refuse");
     assert_eq!(err.code(), "LMN-BLD-UNKNOWN-TARGET");
     assert!(
         err.message().contains("a_middle9"),
@@ -968,7 +951,7 @@ fn dump_poses_v4() {
         return;
     };
     let mut file = std::fs::File::create(&out_path).expect("create dump file");
-    let mut dump = |file: &mut std::fs::File, name: &str, ev: &BlendEvaluator| {
+    let dump = |file: &mut std::fs::File, name: &str, ev: &BlendEvaluator| {
         let mut hashes = Vec::new();
         for frame in 0..=120i64 {
             let pose = ev.evaluate(frame);
