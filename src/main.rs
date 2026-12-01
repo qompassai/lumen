@@ -5,6 +5,15 @@
 //! Tool logic lives in the `lumen` library crate; this binary is transport
 //! and argument wiring only.
 //!
+//! CLI/MCP parity (dual-usability rewrite #5, 2026-12-01): the canon,
+//! ingest, and generation MCP tools also have CLI faces (`canon`,
+//! `ingest`, `gen`), and `bevy_discover` has `discover`. Each pair runs
+//! through one shared face function in this file, so the two surfaces
+//! cannot drift. The ten `engine_*` session tools are deliberately
+//! MCP-only — a session id names state inside one server process and
+//! a CLI invocation is a fresh process per command (single-face
+//! ruling, LUMEN-PARITY-RECORD.md).
+//!
 //! As of 0.2.0 (WS2 of the MCP standardization program, decision
 //! D-113) the MCP framing runs on rmcp 3.8.0 and speaks the modern
 //! protocol era only (2026-07-28): sessions open with
@@ -28,7 +37,7 @@
 #![forbid(unsafe_code)]
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
@@ -154,6 +163,28 @@ enum Command {
         #[arg(long, default_value_t = false)]
         force: bool,
     },
+    /// Canon machinery (CLI faces of the canon_* tools).
+    Canon {
+        #[command(subcommand)]
+        action: CanonAction,
+    },
+    /// Ingest / retarget (CLI face of lumen_ingest_clip).
+    Ingest {
+        #[command(subcommand)]
+        action: IngestAction,
+    },
+    /// Generation lane (CLI faces of the lumen_* generation tools).
+    Gen {
+        #[command(subcommand)]
+        action: GenAction,
+    },
+    /// Probe a Bevy Remote Protocol endpoint (CLI face of bevy_discover).
+    Discover {
+        /// BRP endpoint URL. Defaults to http://127.0.0.1:15702.
+        /// Non-loopback hosts are rejected unless LUMEN_ALLOW_REMOTE_BRP=1.
+        #[arg(long)]
+        endpoint: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -162,6 +193,227 @@ enum PolicyAction {
     Check,
     /// Exit 0 iff every policy scenario decides as expected.
     Replay,
+}
+
+/// CLI face of the four `canon_*` tools: field-for-field the MCP
+/// request structs, so both surfaces take the same parameters.
+#[derive(Subcommand)]
+enum CanonAction {
+    /// Resolve a canon handle + record pin to a record summary.
+    Resolve {
+        /// Canon handle: canon://<lane>/<character>@<version>.
+        #[arg(long)]
+        handle: String,
+        /// SHA-256 pin of the record bytes.
+        #[arg(long)]
+        record_sha256: String,
+        /// Caller lane: qompass or ntranch.
+        #[arg(long)]
+        caller_lane: String,
+    },
+    /// Gate an artifact's measurements against a canon record.
+    Gate {
+        /// Canon handle: canon://<lane>/<character>@<version>.
+        #[arg(long)]
+        handle: String,
+        /// SHA-256 pin of the record bytes.
+        #[arg(long)]
+        record_sha256: String,
+        /// Caller lane: qompass or ntranch.
+        #[arg(long)]
+        caller_lane: String,
+        /// Anchor hash the artifact declares lineage from; absent = refused.
+        #[arg(long)]
+        anchor_sha256: Option<String>,
+        /// Measured metrics as a JSON object, or @path to a JSON file.
+        #[arg(long)]
+        measurements: String,
+    },
+    /// Anchored generation broker: validate a job, gate its outputs,
+    /// persist a provenance receipt. There is no unanchored mode.
+    Generate {
+        /// Canon handle: canon://<lane>/<character>@<version>.
+        #[arg(long)]
+        handle: String,
+        /// SHA-256 pin of the record bytes.
+        #[arg(long)]
+        record_sha256: String,
+        /// Caller lane: qompass or ntranch.
+        #[arg(long)]
+        caller_lane: String,
+        /// Anchor role in the record; empty = unanchored = refused.
+        #[arg(long)]
+        anchor_role: String,
+        /// Generation backend name recorded on the receipt.
+        #[arg(long)]
+        backend: String,
+        /// Chain parameter: seed.
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Chain parameter: denoise.
+        #[arg(long)]
+        denoise: Option<f64>,
+        /// Chain parameter: steps.
+        #[arg(long)]
+        steps: Option<u32>,
+        /// Chain parameter: cfg.
+        #[arg(long)]
+        cfg: Option<f64>,
+        /// Chain parameter: prompt hash.
+        #[arg(long)]
+        prompt_hash: Option<String>,
+        /// Job inputs as a JSON array of {kind, handle, sha256},
+        /// or @path to a JSON file holding the array.
+        #[arg(long)]
+        inputs: String,
+        /// Job outputs as a JSON array of {handle, sha256,
+        /// measurements}, or @path; omitted = no outputs to gate.
+        #[arg(long)]
+        outputs: Option<String>,
+    },
+    /// Convert a project PNG under a canon record (gated before write).
+    Convert {
+        /// Canon handle: canon://<lane>/<character>@<version>.
+        #[arg(long)]
+        handle: String,
+        /// SHA-256 pin of the record bytes.
+        #[arg(long)]
+        record_sha256: String,
+        /// Caller lane: qompass or ntranch.
+        #[arg(long)]
+        caller_lane: String,
+        /// Anchor hash the input declares lineage from; absent = refused.
+        #[arg(long)]
+        anchor_sha256: Option<String>,
+        /// Project-relative PNG input.
+        #[arg(long)]
+        input_path: String,
+        /// Project-relative PNG output (written only on gate PASS).
+        #[arg(long)]
+        output_path: String,
+        /// Measured metrics as a JSON object, or @path to a JSON file.
+        #[arg(long)]
+        measurements: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum IngestAction {
+    /// Retarget one source motion onto a target rig and freeze it as
+    /// a torogao-motion-clip/2 document. The four documents are read
+    /// as raw text files: they are hash-pinned byte contracts, exactly
+    /// as the MCP tool receives them.
+    Clip {
+        /// Source skeleton profile document (JSON file).
+        #[arg(long)]
+        profile: PathBuf,
+        /// Mapping document (lumen-ingest-mapping/1) (JSON file).
+        #[arg(long)]
+        mapping: PathBuf,
+        /// Target rig document (lumen-rig/1) (JSON file).
+        #[arg(long)]
+        rig: PathBuf,
+        /// Source motion document (JSON file).
+        #[arg(long)]
+        motion: PathBuf,
+        /// The frozen clip's name.
+        #[arg(long)]
+        clip_name: String,
+        /// Clip frame-rate numerator.
+        #[arg(long)]
+        rate_num: u64,
+        /// Clip frame-rate denominator.
+        #[arg(long)]
+        rate_den: u64,
+    },
+}
+
+/// CLI face of the four generation tools: field-for-field the
+/// `lumen::generation::service` request structs.
+#[derive(Subcommand)]
+enum GenAction {
+    /// Report the lane's profile, config status, backend, engine
+    /// state, admitted models, and last job result. Never starts
+    /// the engine.
+    Status,
+    /// List registered models with modality and availability.
+    Models {
+        /// Lane filter: image, video, or music.
+        #[arg(long)]
+        lane: Option<String>,
+    },
+    /// Generate one image from a text prompt.
+    Txt2Img {
+        /// Registered image model id; omitted = configured default.
+        #[arg(long)]
+        model: Option<String>,
+        /// Text prompt.
+        #[arg(long)]
+        prompt: String,
+        /// Negative prompt.
+        #[arg(long)]
+        negative_prompt: Option<String>,
+        /// Output width (positive multiple of 8 within ceilings).
+        #[arg(long)]
+        width: Option<u32>,
+        /// Output height (positive multiple of 8 within ceilings).
+        #[arg(long)]
+        height: Option<u32>,
+        /// Seed.
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Sampling steps.
+        #[arg(long)]
+        steps: Option<u32>,
+        /// CFG scale.
+        #[arg(long)]
+        cfg: Option<f64>,
+        /// Sampler name.
+        #[arg(long)]
+        sampler_name: Option<String>,
+        /// Scheduler.
+        #[arg(long)]
+        scheduler: Option<String>,
+    },
+    /// Generate one image from a PNG source at a requested denoise.
+    Img2Img {
+        /// Registered image model id; omitted = configured default.
+        #[arg(long)]
+        model: Option<String>,
+        /// Text prompt.
+        #[arg(long)]
+        prompt: String,
+        /// Negative prompt.
+        #[arg(long)]
+        negative_prompt: Option<String>,
+        /// Absolute path of a PNG under an allowed source root.
+        #[arg(long)]
+        source_path: String,
+        /// Denoise, finite in [0.05, 1.0].
+        #[arg(long)]
+        denoise: Option<f64>,
+        /// Output width (positive multiple of 8 within ceilings).
+        #[arg(long)]
+        width: Option<u32>,
+        /// Output height (positive multiple of 8 within ceilings).
+        #[arg(long)]
+        height: Option<u32>,
+        /// Seed.
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Sampling steps.
+        #[arg(long)]
+        steps: Option<u32>,
+        /// CFG scale.
+        #[arg(long)]
+        cfg: Option<f64>,
+        /// Sampler name.
+        #[arg(long)]
+        sampler_name: Option<String>,
+        /// Scheduler.
+        #[arg(long)]
+        scheduler: Option<String>,
+    },
 }
 
 /// The generation lane's runtime state: live under a loaded atelier
@@ -499,17 +751,6 @@ fn err_json(e: impl std::fmt::Display) -> String {
 }
 
 impl Lumen {
-    /// The live generation lane, or the per-call `config_missing`
-    /// refusal every generation tool serves while unconfigured.
-    fn generation_lane(&self) -> Result<&GenerationLane, String> {
-        match &self.generation {
-            GenerationState::Ready(lane) => Ok(lane),
-            GenerationState::Unconfigured { expected_path } => {
-                Err(generation::unconfigured_refusal(expected_path))
-            }
-        }
-    }
-
     /// Runs `f` against one engine session under the registry
     /// lock. Unknown ids are the typed `LMN-SESSION-UNKNOWN`
     /// refusal. The lock is never held across an `.await`:
@@ -541,6 +782,229 @@ impl Lumen {
         std::fs::read(&resolved)
             .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))
     }
+}
+
+/// The live generation lane behind a state, or the per-call
+/// `config_missing` refusal every generation face serves while
+/// unconfigured. One implementation for the MCP handler state and
+/// the CLI's setup-built state.
+fn generation_lane_of(state: &GenerationState) -> Result<&GenerationLane, String> {
+    match state {
+        GenerationState::Ready(lane) => Ok(lane),
+        GenerationState::Unconfigured { expected_path } => {
+            Err(generation::unconfigured_refusal(expected_path))
+        }
+    }
+}
+
+/// Builds the generation state exactly as server startup does
+/// (`generation::setup`): a present-but-invalid config is an error,
+/// only an absent default config leaves the lane unconfigured.
+fn generation_state_from_setup() -> Result<GenerationState, Box<dyn std::error::Error>> {
+    match generation::setup()? {
+        GenerationSetup::Ready(lane) => Ok(GenerationState::Ready(Arc::new(lane))),
+        GenerationSetup::Unconfigured { expected_path } => {
+            Ok(GenerationState::Unconfigured { expected_path })
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared tool faces (dual-usability rewrite #5, 2026-12-01): each face
+// is the single implementation behind one MCP tool and its CLI
+// subcommand — same library calls, same rendered result. A face
+// returns Ok(rendered) on success and Err(rendered) on refusal,
+// where `rendered` is the exact string the MCP tool returns (the
+// MCP method unwraps both arms identically); the CLI prints the
+// same string and maps Err to exit code 1. Argument-syntax failures
+// on the CLI (unreadable file, malformed JSON text) are usage
+// errors (exit 2), never face results: the MCP surface receives
+// already-parsed values, so no MCP refusal exists for them.
+// ---------------------------------------------------------------------------
+
+fn canon_resolve_face(root: &Path, req: CanonResolveRequest) -> Result<String, String> {
+    match lumen::canon::canon_resolve(
+        root,
+        &lumen::canon::ResolveRequest {
+            handle: req.handle,
+            record_sha256: req.record_sha256,
+            caller_lane: req.caller_lane,
+        },
+    ) {
+        Ok(summary) => Ok(ok_json(&summary)),
+        Err(e) => Err(canon_err(e)),
+    }
+}
+
+fn canon_gate_face(root: &Path, req: CanonGateRequest) -> Result<String, String> {
+    let measurements: canon_record::Measurements = match serde_json::from_value(req.measurements) {
+        Ok(m) => m,
+        Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
+    };
+    match lumen::canon::canon_gate(
+        root,
+        &lumen::canon::GateRequest {
+            handle: req.handle,
+            record_sha256: req.record_sha256,
+            caller_lane: req.caller_lane,
+            anchor_sha256: req.anchor_sha256,
+            measurements,
+        },
+    ) {
+        Ok(verdict) => Ok(ok_json(&verdict)),
+        Err(e) => Err(canon_err(e)),
+    }
+}
+
+fn canon_generate_face(root: &Path, req: CanonGenerateRequest) -> Result<String, String> {
+    let mut inputs = Vec::new();
+    for input in req.inputs {
+        let kind: lumen::canon::InputKind =
+            match serde_json::from_value(serde_json::Value::String(input.kind.clone())) {
+                Ok(k) => k,
+                Err(_) => return Err(err_json(format!("bad input kind: {}", input.kind))),
+            };
+        inputs.push(lumen::canon::JobInput {
+            kind,
+            handle: input.handle,
+            sha256: input.sha256,
+        });
+    }
+    let mut outputs = Vec::new();
+    for output in req.outputs.unwrap_or_default() {
+        let measurements: canon_record::Measurements =
+            match serde_json::from_value(output.measurements) {
+                Ok(m) => m,
+                Err(e) => return Err(err_json(format!("bad output measurements: {e}"))),
+            };
+        outputs.push(lumen::canon::JobOutput {
+            handle: output.handle,
+            sha256: output.sha256,
+            measurements,
+        });
+    }
+    let request = lumen::canon::GenerateRequest {
+        handle: req.handle,
+        record_sha256: req.record_sha256,
+        caller_lane: req.caller_lane,
+        anchor_role: req.anchor_role,
+        backend: req.backend,
+        params: canon_record::ChainParams {
+            seed: req.params.seed,
+            denoise: req.params.denoise,
+            steps: req.params.steps,
+            cfg: req.params.cfg,
+            prompt_hash: req.params.prompt_hash,
+        },
+        inputs,
+        outputs,
+    };
+    match lumen::canon::canon_generate(root, &request) {
+        Ok(receipt) => Ok(ok_json(&receipt)),
+        Err(e) => Err(canon_err(e)),
+    }
+}
+
+fn canon_convert_face(root: &Path, req: CanonConvertRequest) -> Result<String, String> {
+    let measurements: canon_record::Measurements = match serde_json::from_value(req.measurements) {
+        Ok(m) => m,
+        Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
+    };
+    match lumen::canon::canon_convert(
+        root,
+        &lumen::canon::ConvertRequest {
+            handle: req.handle,
+            record_sha256: req.record_sha256,
+            caller_lane: req.caller_lane,
+            anchor_sha256: req.anchor_sha256,
+            input_path: req.input_path,
+            output_path: req.output_path,
+            measurements,
+        },
+    ) {
+        Ok(report) => Ok(ok_json(&report)),
+        Err(e) => Err(canon_err(e)),
+    }
+}
+
+fn ingest_clip_face(req: &IngestClipReq) -> Result<String, String> {
+    match ingest_clip(req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+async fn gen_status_face(state: &GenerationState) -> Result<String, String> {
+    let lane = generation_lane_of(state)?;
+    Ok(generation::to_json(&lane.core().status().await))
+}
+
+fn gen_models_face(state: &GenerationState, request: &ModelsRequest) -> Result<String, String> {
+    let lane = generation_lane_of(state)?;
+    lane.core()
+        .models(request)
+        .map(|value| generation::to_json(&value))
+        .map_err(|error| lane.refusal(&error))
+}
+
+async fn gen_txt2img_face(
+    state: &GenerationState,
+    request: Txt2ImgRequest,
+) -> Result<String, String> {
+    let lane = generation_lane_of(state)?;
+    lane.core()
+        .txt2img(request)
+        .await
+        .map(|value| generation::to_json(&value))
+        .map_err(|error| lane.refusal(&error))
+}
+
+async fn gen_img2img_face(
+    state: &GenerationState,
+    request: Img2ImgRequest,
+) -> Result<String, String> {
+    let lane = generation_lane_of(state)?;
+    lane.core()
+        .img2img(request)
+        .await
+        .map(|value| generation::to_json(&value))
+        .map_err(|error| lane.refusal(&error))
+}
+
+/// Parses a JSON-valued CLI argument: inline JSON text, or
+/// `@path` to read the JSON text from a file. Failures are CLI
+/// usage errors, reported by the caller with exit code 2.
+fn parse_json_arg(raw: &str) -> Result<serde_json::Value, String> {
+    let text = match raw.strip_prefix('@') {
+        Some(path) => std::fs::read_to_string(path).map_err(|e| format!("read {path}: {e}"))?,
+        None => raw.to_string(),
+    };
+    serde_json::from_str(&text).map_err(|e| format!("bad JSON argument: {e}"))
+}
+
+/// Prints a shared face's rendered result verbatim — the exact
+/// string the MCP tool returns — and maps it to a CLI exit code:
+/// 0 on Ok, 1 on refusal.
+fn print_face(result: Result<String, String>) -> i32 {
+    match result {
+        Ok(text) => {
+            println!("{text}");
+            0
+        }
+        Err(text) => {
+            println!("{text}");
+            1
+        }
+    }
+}
+
+/// Reports a CLI usage error (argument syntax, unreadable input
+/// file): stderr, exit code 2 — clap's usage-error code. Distinct
+/// from a face refusal (exit 1) so scripts can tell "you called
+/// this wrong" from "the operation refused".
+fn usage_error(message: &str) -> i32 {
+    eprintln!("lumen: error: {message}");
+    2
 }
 
 #[tool_router]
@@ -581,10 +1045,7 @@ impl Lumen {
         description = "Retarget one source motion onto a target rig through the lumen-ingest core and freeze it as a torogao-motion-clip/2 document. Takes the profile, mapping, rig and source-motion documents as raw JSON text (they are hash-pinned byte contracts), the clip name and the frame rate. Returns the frozen clip's canonical JSON text, the SHA-256 of its canonical bytes, its freeze hash, and the ingest record (pins, named losses, per-channel deviations). Unmapped joints and profile mismatches are refused by name."
     )]
     fn lumen_ingest_clip(&self, Parameters(req): Parameters<IngestClipReq>) -> String {
-        match ingest_clip(&req) {
-            Ok(v) => ok_json(&v),
-            Err(e) => err_json(e),
-        }
+        ingest_clip_face(&req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -608,8 +1069,7 @@ impl Lumen {
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn lumen_status(&self) -> Result<String, String> {
-        let lane = self.generation_lane()?;
-        Ok(generation::to_json(&lane.core().status().await))
+        gen_status_face(&self.generation).await
     }
 
     #[tool(
@@ -620,11 +1080,7 @@ impl Lumen {
         &self,
         Parameters(request): Parameters<ModelsRequest>,
     ) -> Result<String, String> {
-        let lane = self.generation_lane()?;
-        lane.core()
-            .models(&request)
-            .map(|value| generation::to_json(&value))
-            .map_err(|error| lane.refusal(&error))
+        gen_models_face(&self.generation, &request)
     }
 
     #[tool(
@@ -635,12 +1091,7 @@ impl Lumen {
         &self,
         Parameters(request): Parameters<Txt2ImgRequest>,
     ) -> Result<String, String> {
-        let lane = self.generation_lane()?;
-        lane.core()
-            .txt2img(request)
-            .await
-            .map(|value| generation::to_json(&value))
-            .map_err(|error| lane.refusal(&error))
+        gen_txt2img_face(&self.generation, request).await
     }
 
     #[tool(
@@ -651,12 +1102,7 @@ impl Lumen {
         &self,
         Parameters(request): Parameters<Img2ImgRequest>,
     ) -> Result<String, String> {
-        let lane = self.generation_lane()?;
-        lane.core()
-            .img2img(request)
-            .await
-            .map(|value| generation::to_json(&value))
-            .map_err(|error| lane.refusal(&error))
+        gen_img2img_face(&self.generation, request).await
     }
 
     // Style ops are exposed on BOTH surfaces by decision (Matt, 2026-10-18):
@@ -734,17 +1180,7 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        match lumen::canon::canon_resolve(
-            &root,
-            &lumen::canon::ResolveRequest {
-                handle: req.handle,
-                record_sha256: req.record_sha256,
-                caller_lane: req.caller_lane,
-            },
-        ) {
-            Ok(summary) => ok_json(&summary),
-            Err(e) => canon_err(e),
-        }
+        canon_resolve_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -756,24 +1192,7 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        let measurements: canon_record::Measurements =
-            match serde_json::from_value(req.measurements) {
-                Ok(m) => m,
-                Err(e) => return err_json(format!("bad measurements: {e}")),
-            };
-        match lumen::canon::canon_gate(
-            &root,
-            &lumen::canon::GateRequest {
-                handle: req.handle,
-                record_sha256: req.record_sha256,
-                caller_lane: req.caller_lane,
-                anchor_sha256: req.anchor_sha256,
-                measurements,
-            },
-        ) {
-            Ok(verdict) => ok_json(&verdict),
-            Err(e) => canon_err(e),
-        }
+        canon_gate_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -785,52 +1204,7 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        let mut inputs = Vec::new();
-        for input in req.inputs {
-            let kind: lumen::canon::InputKind =
-                match serde_json::from_value(serde_json::Value::String(input.kind.clone())) {
-                    Ok(k) => k,
-                    Err(_) => return err_json(format!("bad input kind: {}", input.kind)),
-                };
-            inputs.push(lumen::canon::JobInput {
-                kind,
-                handle: input.handle,
-                sha256: input.sha256,
-            });
-        }
-        let mut outputs = Vec::new();
-        for output in req.outputs.unwrap_or_default() {
-            let measurements: canon_record::Measurements =
-                match serde_json::from_value(output.measurements) {
-                    Ok(m) => m,
-                    Err(e) => return err_json(format!("bad output measurements: {e}")),
-                };
-            outputs.push(lumen::canon::JobOutput {
-                handle: output.handle,
-                sha256: output.sha256,
-                measurements,
-            });
-        }
-        let request = lumen::canon::GenerateRequest {
-            handle: req.handle,
-            record_sha256: req.record_sha256,
-            caller_lane: req.caller_lane,
-            anchor_role: req.anchor_role,
-            backend: req.backend,
-            params: canon_record::ChainParams {
-                seed: req.params.seed,
-                denoise: req.params.denoise,
-                steps: req.params.steps,
-                cfg: req.params.cfg,
-                prompt_hash: req.params.prompt_hash,
-            },
-            inputs,
-            outputs,
-        };
-        match lumen::canon::canon_generate(&root, &request) {
-            Ok(receipt) => ok_json(&receipt),
-            Err(e) => canon_err(e),
-        }
+        canon_generate_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -842,26 +1216,7 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        let measurements: canon_record::Measurements =
-            match serde_json::from_value(req.measurements) {
-                Ok(m) => m,
-                Err(e) => return err_json(format!("bad measurements: {e}")),
-            };
-        match lumen::canon::canon_convert(
-            &root,
-            &lumen::canon::ConvertRequest {
-                handle: req.handle,
-                record_sha256: req.record_sha256,
-                caller_lane: req.caller_lane,
-                anchor_sha256: req.anchor_sha256,
-                input_path: req.input_path,
-                output_path: req.output_path,
-                measurements,
-            },
-        ) {
-            Ok(report) => ok_json(&report),
-            Err(e) => canon_err(e),
-        }
+        canon_convert_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     // Generated-media backup (src/hf_upload.rs): the estate rule
@@ -896,6 +1251,15 @@ impl Lumen {
     // Engine core (U1-U3, lumen-engine): thin wrappers over
     // lumen_engine::eval::EngineSession. Alphabetical within
     // this block.
+    //
+    // Deliberately MCP-only (single-face ruling, dual-usability
+    // rewrite #5, 2026-12-01): a session id names state inside
+    // this server process, and a CLI invocation is a fresh
+    // process per command, so no CLI face can honour the
+    // open -> step -> capture conversation. Parity for the
+    // domain lives in the shared core itself (lumen-engine),
+    // which code callers drive directly. See
+    // LUMEN-PARITY-RECORD.md.
     #[tool(
         description = "Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact. The snapshot is exactly the canonical pose serialization whose hash engine_step, engine_seek and engine_pose report (one serialization, one hash).",
         annotations(read_only_hint = true, open_world_hint = false)
@@ -1398,8 +1762,256 @@ fn policy_replay() -> i32 {
     i32::from(failed != 0)
 }
 
+/// CLI runner for the `canon` face group: builds the same
+/// request structs the MCP tools receive and runs the shared
+/// canon faces against the project root.
+fn run_cli_canon(action: CanonAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        CanonAction::Resolve {
+            handle,
+            record_sha256,
+            caller_lane,
+        } => print_face(canon_resolve_face(
+            &root,
+            CanonResolveRequest {
+                handle,
+                record_sha256,
+                caller_lane,
+            },
+        )),
+        CanonAction::Gate {
+            handle,
+            record_sha256,
+            caller_lane,
+            anchor_sha256,
+            measurements,
+        } => {
+            let measurements = match parse_json_arg(&measurements) {
+                Ok(value) => value,
+                Err(e) => return usage_error(&e),
+            };
+            print_face(canon_gate_face(
+                &root,
+                CanonGateRequest {
+                    handle,
+                    record_sha256,
+                    caller_lane,
+                    anchor_sha256,
+                    measurements,
+                },
+            ))
+        }
+        CanonAction::Generate {
+            handle,
+            record_sha256,
+            caller_lane,
+            anchor_role,
+            backend,
+            seed,
+            denoise,
+            steps,
+            cfg,
+            prompt_hash,
+            inputs,
+            outputs,
+        } => {
+            let inputs = match parse_json_arg(&inputs).and_then(|v| {
+                serde_json::from_value(v).map_err(|e| format!("bad inputs argument: {e}"))
+            }) {
+                Ok(inputs) => inputs,
+                Err(e) => return usage_error(&e),
+            };
+            let outputs = match outputs {
+                Some(raw) => match parse_json_arg(&raw).and_then(|v| {
+                    serde_json::from_value(v).map_err(|e| format!("bad outputs argument: {e}"))
+                }) {
+                    Ok(outputs) => Some(outputs),
+                    Err(e) => return usage_error(&e),
+                },
+                None => None,
+            };
+            print_face(canon_generate_face(
+                &root,
+                CanonGenerateRequest {
+                    handle,
+                    record_sha256,
+                    caller_lane,
+                    anchor_role,
+                    backend,
+                    params: CanonParamsRequest {
+                        seed,
+                        denoise,
+                        steps,
+                        cfg,
+                        prompt_hash,
+                    },
+                    inputs,
+                    outputs,
+                },
+            ))
+        }
+        CanonAction::Convert {
+            handle,
+            record_sha256,
+            caller_lane,
+            anchor_sha256,
+            input_path,
+            output_path,
+            measurements,
+        } => {
+            let measurements = match parse_json_arg(&measurements) {
+                Ok(value) => value,
+                Err(e) => return usage_error(&e),
+            };
+            print_face(canon_convert_face(
+                &root,
+                CanonConvertRequest {
+                    handle,
+                    record_sha256,
+                    caller_lane,
+                    anchor_sha256,
+                    input_path,
+                    output_path,
+                    measurements,
+                },
+            ))
+        }
+    }
+}
+
+/// CLI runner for the `ingest` face group: reads the four byte
+/// contracts from files and runs the shared ingest face.
+fn run_cli_ingest(action: IngestAction) -> i32 {
+    match action {
+        IngestAction::Clip {
+            profile,
+            mapping,
+            rig,
+            motion,
+            clip_name,
+            rate_num,
+            rate_den,
+        } => {
+            let read = |path: &PathBuf| std::fs::read_to_string(path);
+            let req = IngestClipReq {
+                profile: match read(&profile) {
+                    Ok(text) => text,
+                    Err(e) => {
+                        return usage_error(&format!("read {}: {e}", profile.display()));
+                    }
+                },
+                mapping: match read(&mapping) {
+                    Ok(text) => text,
+                    Err(e) => {
+                        return usage_error(&format!("read {}: {e}", mapping.display()));
+                    }
+                },
+                rig: match read(&rig) {
+                    Ok(text) => text,
+                    Err(e) => {
+                        return usage_error(&format!("read {}: {e}", rig.display()));
+                    }
+                },
+                motion: match read(&motion) {
+                    Ok(text) => text,
+                    Err(e) => {
+                        return usage_error(&format!("read {}: {e}", motion.display()));
+                    }
+                },
+                clip_name,
+                rate_num,
+                rate_den,
+            };
+            print_face(ingest_clip_face(&req))
+        }
+    }
+}
+
+/// CLI runner for the `gen` face group: builds the generation
+/// state through the same setup as server startup, then runs the
+/// shared generation faces.
+async fn run_cli_gen(action: GenAction) -> i32 {
+    let state = match generation_state_from_setup() {
+        Ok(state) => state,
+        Err(e) => {
+            eprintln!("lumen: error: {e}");
+            return 1;
+        }
+    };
+    match action {
+        GenAction::Status => print_face(gen_status_face(&state).await),
+        GenAction::Models { lane } => print_face(gen_models_face(&state, &ModelsRequest { lane })),
+        GenAction::Txt2Img {
+            model,
+            prompt,
+            negative_prompt,
+            width,
+            height,
+            seed,
+            steps,
+            cfg,
+            sampler_name,
+            scheduler,
+        } => print_face(
+            gen_txt2img_face(
+                &state,
+                Txt2ImgRequest {
+                    model,
+                    prompt,
+                    negative_prompt,
+                    width,
+                    height,
+                    seed,
+                    steps,
+                    cfg,
+                    sampler_name,
+                    scheduler,
+                },
+            )
+            .await,
+        ),
+        GenAction::Img2Img {
+            model,
+            prompt,
+            negative_prompt,
+            source_path,
+            denoise,
+            width,
+            height,
+            seed,
+            steps,
+            cfg,
+            sampler_name,
+            scheduler,
+        } => print_face(
+            gen_img2img_face(
+                &state,
+                Img2ImgRequest {
+                    model,
+                    prompt,
+                    negative_prompt,
+                    source_path,
+                    denoise,
+                    width,
+                    height,
+                    seed,
+                    steps,
+                    cfg,
+                    sampler_name,
+                    scheduler,
+                },
+            )
+            .await,
+        ),
+    }
+}
+
 /// Run a CLI subcommand; returns the process exit code.
-fn run_cli(command: Command) -> i32 {
+async fn run_cli(command: Command) -> i32 {
     if let Command::Policy { action } = command {
         let code = match action {
             PolicyAction::Check => policy_check(),
@@ -1407,8 +2019,35 @@ fn run_cli(command: Command) -> i32 {
         };
         std::process::exit(code);
     }
+    // The parity faces (rewrite #5) render their own results and
+    // exit codes; the pipeline commands below share one
+    // Result<(), LumenError> tail.
+    if matches!(
+        command,
+        Command::Canon { .. }
+            | Command::Ingest { .. }
+            | Command::Gen { .. }
+            | Command::Discover { .. }
+    ) {
+        return match command {
+            Command::Canon { action } => run_cli_canon(action),
+            Command::Ingest { action } => run_cli_ingest(action),
+            Command::Gen { action } => run_cli_gen(action).await,
+            Command::Discover { endpoint } => {
+                print_face(match bevy_discover(endpoint.as_deref()).await {
+                    Ok(discovery) => Ok(ok_json(&discovery)),
+                    Err(e) => Err(err_json(e)),
+                })
+            }
+            _ => unreachable!("guarded by matches! above"),
+        };
+    }
     let result: Result<(), lumen::LumenError> = match command {
         Command::Policy { .. } => unreachable!("handled above"),
+        Command::Canon { .. }
+        | Command::Ingest { .. }
+        | Command::Gen { .. }
+        | Command::Discover { .. } => unreachable!("handled above"),
         Command::Split {
             input,
             frames,
@@ -1471,7 +2110,7 @@ fn run_cli(command: Command) -> i32 {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     if let Some(command) = cli.command {
-        std::process::exit(run_cli(command));
+        std::process::exit(run_cli(command).await);
     }
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -1493,19 +2132,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The generation lane fails closed the same way: a named or
     // present atelier config that does not validate refuses startup.
     // Only an absent default config leaves the lane unconfigured.
-    let generation = match generation::setup()? {
-        GenerationSetup::Ready(lane) => {
+    let generation = generation_state_from_setup()?;
+    match &generation {
+        GenerationState::Ready(lane) => {
             tracing::info!(profile = lane.profile(), "generation lane configured");
-            GenerationState::Ready(Arc::new(lane))
         }
-        GenerationSetup::Unconfigured { expected_path } => {
+        GenerationState::Unconfigured { expected_path } => {
             tracing::warn!(
                 path = %expected_path.display(),
                 "no atelier config; generation tools will refuse with config_missing"
             );
-            GenerationState::Unconfigured { expected_path }
         }
-    };
+    }
     let handler = Lumen::new(Arc::new(Enforcer::new(policy)), generation);
     serve_modern(handler).await
 }
