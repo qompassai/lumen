@@ -3052,6 +3052,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-composite"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-engine"
 version = "1.0.0"
 dependencies = [

@@ -1,0 +1,22 @@
+[package]
+name = "lumen-composite"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The shared-core composite graph (OpenToonz adaptation Item 5): a frozen, deterministic node graph that finishes layered frames — curated blend/grade/glow/blur/bokeh/warp/matte/keymix/grain ops evaluated in linear colour space. Self-contained: no engine dependencies, so lumen and torogao each bundle and consume it independently."
+
+[lib]
+name = "lumen_composite"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the estate-wide
+# rule for any manifest declaring serde_json (freeze hashes over
+# reparsed documents must not be parser-luck).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
