@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "lumen-mcp"
-version = "2.2.0"
+version = "0.2.0"
 readme = "README.md"
 edition = "2024"
 license = "Apache-2.0"
@@ -39,9 +39,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "mul
 base64 = "0.22"
 # Canon machinery (B2, D-292/D-312): canon-record/1 format, handle
 # protocol, proportion + register band gate (crates/lumen-canon).
-canon-record = { package = "lumen-canon", version = "1.0.0", path = "crates/lumen-canon" }
-lumen-engine = { version = "1.0.0", path = "crates/lumen-engine" }
-lumen-ingest = { version = "1.0.0", path = "crates/lumen-ingest" }
+canon-record = { package = "lumen-canon", version = "0.1.1", path = "crates/lumen-canon" }
+lumen-engine = { version = "0.1.0", path = "crates/lumen-engine" }
+lumen-ingest = { version = "0.1.0", path = "crates/lumen-ingest" }
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"

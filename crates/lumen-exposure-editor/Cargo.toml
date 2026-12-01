@@ -15,7 +15,7 @@ name = "lumen-exposure-editor"
 path = "src/bin/lumen-exposure-editor.rs"
 
 [dependencies]
-lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+lumen-engine = { version = "0.1.0", path = "../lumen-engine" }
 lumen-exposure = { version = "0.1.0", path = "../lumen-exposure" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

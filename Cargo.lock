@@ -3044,7 +3044,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-canon"
-version = "1.0.1"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-engine"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "lumen-exposure",
  "serde_json",
@@ -3129,7 +3129,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-ingest"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "lumen-engine",
  "serde_json",
@@ -3146,14 +3146,14 @@ dependencies = [
 
 [[package]]
 name = "lumen-lvn"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "lumen-mcp"
-version = "2.2.0"
+version = "0.2.0"
 dependencies = [
  "asefile",
  "base64 0.22.1",
@@ -3186,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-plastic"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3195,7 +3195,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-plastic-editor"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "lumen-plastic",
  "serde",
@@ -3206,7 +3206,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-render"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "image 0.25.10",
  "lumen-engine",
@@ -3218,7 +3218,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-shell"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "image 0.25.10",
  "lumen-engine",

@@ -1,6 +1,6 @@
 [package]
 name = "lumen-plastic-editor"
-version = "1.0.0"
+version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -15,7 +15,7 @@ name = "lumen-plastic-editor"
 path = "src/bin/lumen-plastic-editor.rs"
 
 [dependencies]
-lumen-plastic = { version = "1.0.0", path = "../lumen-plastic" }
+lumen-plastic = { version = "0.1.0", path = "../lumen-plastic" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
