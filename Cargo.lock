@@ -3161,6 +3161,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-style"
+version = "0.1.0"
+dependencies = [
+ "image 0.25.10",
+ "lumen-vector",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-vector"
 version = "0.1.0"
 dependencies = [

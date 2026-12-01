@@ -1,0 +1,32 @@
+[package]
+name = "lumen-style"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-style: shared style tables for 2D production — named styles (colour / texture reference) held in studio-palette and per-scene scopes, referenced by ID from 2D elements instead of baked colour values, with animatable styles evaluated as data. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_style"
+path = "src/lib.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds
+# (serde_json's default parser lands 1 ulp off on a share of
+# 18-digit strings, so canonical re-serialization would not be
+# a fixpoint). See lumen-engine's manifest note, 2026-11-30.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+# The vector level is the landed 2D element whose palette this
+# crate governs across assets. The dependency runs one way:
+# lumen-vector does not depend on lumen-style.
+lumen-vector = { version = "0.1.0", path = "../lumen-vector" }
+
+[dev-dependencies]
+# PNG output for the trial example only; the library itself
+# stays dependency-lean (serde_json + sha2 + lumen-vector).
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.rust]
+unsafe_code = "forbid"
