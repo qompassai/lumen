@@ -27,6 +27,15 @@
 //!   `torogao-motion-clip`).
 //! - M5: the post-physics pass slot exists in the lifecycle as an
 //!   explicit no-op hook; no physics content is carried.
+//! - M7 (`multiplane`): the `lumen-multiplane/1` 2D
+//!   multiplane stack — named pegbars (registration anchor
+//!   sets), an animatable camera with physical settings,
+//!   and layers with parallax factors and keyframed
+//!   pegbar-style transforms, frozen under the same
+//!   canonical-form law and resolved as a pure function of
+//!   (document, frame) (specification of record: the
+//!   OpenToonz adaptation inventory section 2.6, Owner
+//!   ruling 2026-12-01).
 //! - M6 (`blend`): the `lumen-blend-graph/1` blend-composition
 //!   format — layers with masks, per-layer state graphs,
 //!   pose-source graphs, and the rule/weight/index parameter
@@ -47,4 +56,5 @@ pub mod canonical;
 pub mod clip;
 pub mod eval;
 pub mod face;
+pub mod multiplane;
 pub mod rig;
