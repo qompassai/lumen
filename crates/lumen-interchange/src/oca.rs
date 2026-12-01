@@ -75,6 +75,14 @@
 //! overlapping or leaving the scene range, an empty
 //! layer, a frame outside the range, and media whose
 //! declared size disagrees with its bytes.
+//!
+//! The census behind those refusals is also the
+//! crate's document validation: [`validate_scene`]
+//! runs it on its own, so a scene's defects surface
+//! at authoring time rather than export time. The
+//! export still censuses for itself — validation is
+//! the early surface, never a substitute check the
+//! export trusts.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -763,6 +771,24 @@ fn census_media_kinds(scene: &OcaScene) -> InterchangeResult<()> {
             ),
         ))
     }
+}
+
+/// Validates a scene document without exporting it:
+/// the scene census — names unique, media kinds pure
+/// per layer, frames ordered, non-overlapping, inside
+/// the range, sizes sane — run on its own, so a
+/// document's defects surface at authoring time
+/// rather than at export time (Owner ruling
+/// 2026-12-01, Item 14B walk #3 follow-on: duplicate
+/// layer names belong in upstream document
+/// validation). The CLI's `validate-oca` command is
+/// this check over a manifest document. The export
+/// runs the same census itself, so a document that
+/// passes here cannot fail there on a census rule,
+/// and a document edited between the two is
+/// re-checked there.
+pub fn validate_scene(scene: &OcaScene) -> InterchangeResult<()> {
+    census_scene(scene)
 }
 
 /// The scene census: names unique, frames ordered,

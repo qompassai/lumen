@@ -64,9 +64,18 @@
 //!     document hash before surfacing it, a tampered
 //!     meta refuses, and a bundle without one reads
 //!     with no meta surfaced.
+//! 17. **Upstream validation (OCA).** The scene census
+//!     is a public authoring-time check: a valid scene
+//!     passes it, a scene with duplicated layer names
+//!     refuses there — the same code and enumeration
+//!     the export gives, with no export attempted —
+//!     and a manifest naming a layer twice refuses
+//!     while the document is being read.
 
+use lumen_interchange::InterchangeResult;
 use lumen_interchange::oca::{
     OcaBlend, OcaFrame, OcaLayer, OcaMedia, OcaScene, export_oca, read_oca_meta,
+    scene_from_manifest, validate_scene,
 };
 use lumen_interchange::report::LossDisposition;
 use lumen_interchange::timesheet::timesheet_from_clip_document;
@@ -657,4 +666,76 @@ fn oca_overlaps_and_duplicate_names_are_refused() {
     duplicated.layers[1].name = "paint".to_string();
     let error = export_oca(&duplicated).expect_err("duplicate refused");
     assert_eq!(error.code, "INT-OCA-DUP-LAYER");
+}
+
+#[test]
+fn oca_validate_scene_accepts_the_fixture_scene() {
+    // The positive set: the walk's fixture scene passes
+    // the authoring-time check as it stands.
+    validate_scene(&fixture_scene()).expect("the fixture scene validates");
+}
+
+#[test]
+fn oca_validate_scene_refuses_duplicate_names_without_export() {
+    // The planted invalid document: two distinct
+    // duplicated layer names (paint, ink, paint, ink).
+    // The refusal must surface at validation time —
+    // the same code, naming both collision groups,
+    // that the export gives — with no export attempted.
+    let mut scene = fixture_scene();
+    let paint = scene.layers[0].clone();
+    let ink = scene.layers[1].clone();
+    scene.layers.push(paint);
+    scene.layers.push(ink);
+    let error = validate_scene(&scene).expect_err("duplicated names refuse at validation");
+    assert_eq!(error.code, "INT-OCA-DUP-LAYER");
+    assert!(
+        error.message.contains("\"paint\" on layers 0, 2"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("\"ink\" on layers 1, 3"),
+        "{}",
+        error.message
+    );
+    // The export's refusal is unchanged by the new
+    // surface: same code, same message, byte for byte.
+    let export_error = export_oca(&scene).expect_err("duplicated names still refuse at export");
+    assert_eq!(export_error.code, error.code);
+    assert_eq!(export_error.message, error.message);
+}
+
+#[test]
+fn oca_manifest_with_duplicate_names_refuses_at_read() {
+    // The authoring surface in document form: a
+    // manifest naming the same layer twice refuses
+    // while the document is being built — before any
+    // export exists to refuse it.
+    let layer = serde_json::json!({
+        "name": "paint",
+        "opacity": 255,
+        "blend": "Normal",
+        "visible": true,
+        "frames": [{"kind": "png", "media": "frame.png", "start": 0, "duration": 24}]
+    });
+    let document = serde_json::json!({
+        "format": "lumen-interchange-oca/1",
+        "name": "shot",
+        "width": 64,
+        "height": 64,
+        "rate": {"num": 24, "den": 1},
+        "range_start": 0,
+        "range_end": 23,
+        "layers": [layer.clone(), layer]
+    });
+    let mut read_media = |_: &str| -> InterchangeResult<Vec<u8>> { Ok(tiny_png(64, 64)) };
+    let error = scene_from_manifest(&document, &mut read_media)
+        .expect_err("a duplicated manifest layer refuses at read");
+    assert_eq!(error.code, "INT-OCA-DUP-LAYER");
+    assert!(
+        error.message.contains("\"paint\" on layers 0, 1"),
+        "{}",
+        error.message
+    );
 }

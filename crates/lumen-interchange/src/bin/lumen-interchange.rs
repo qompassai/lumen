@@ -20,6 +20,12 @@
 //!   the manifest's directory) into `<out-root>/<name>.oca`,
 //!   writes `<name>.oca.loss.json` beside the folder, and
 //!   prints the loss report as text.
+//! - `lumen-interchange validate-oca <manifest.json>`
+//!   — validates the scene a manifest names, at
+//!   authoring time: the document is built and censused
+//!   (duplicate layer names included) and nothing is
+//!   exported or written. A valid document prints its
+//!   scene summary; a refusal names the defect.
 //!
 //! Both commands are deterministic: a fixed input writes
 //! byte-identical files.
@@ -27,7 +33,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use lumen_interchange::oca::{export_oca, scene_from_manifest};
+use lumen_interchange::oca::{OcaScene, export_oca, scene_from_manifest, validate_scene};
 use lumen_interchange::report::LossReport;
 use lumen_interchange::timesheet::timesheet_from_clip_document;
 use lumen_interchange::xdts::{XdtsOptions, export_xdts_bundle};
@@ -49,10 +55,12 @@ fn run(args: &[String]) -> InterchangeResult<()> {
     match args.first().map(String::as_str) {
         Some("xdts") => run_xdts(&args[1..]),
         Some("oca") => run_oca(&args[1..]),
+        Some("validate-oca") => run_validate_oca(&args[1..]),
         _ => Err(InterchangeError::new(
             "INT-CLI-USAGE",
             "usage: lumen-interchange xdts <clip.json> <out.xdts> [--cut N] [--scene N] [--allow-symbol-rename]\n\
-             usage: lumen-interchange oca <manifest.json> <out-root>",
+             usage: lumen-interchange oca <manifest.json> <out-root>\n\
+             usage: lumen-interchange validate-oca <manifest.json>",
         )),
     }
 }
@@ -121,17 +129,13 @@ fn run_xdts(args: &[String]) -> InterchangeResult<()> {
     Ok(())
 }
 
-fn run_oca(args: &[String]) -> InterchangeResult<()> {
-    let (manifest_path, out_root) = match args {
-        [manifest, root] => (PathBuf::from(manifest), PathBuf::from(root)),
-        _ => {
-            return Err(InterchangeError::new(
-                "INT-CLI-USAGE",
-                "oca needs exactly <manifest.json> <out-root>",
-            ));
-        }
-    };
-    let text = read_text(&manifest_path)?;
+/// Builds the scene a manifest names: the document
+/// read, parsed, and resolved against the manifest's
+/// own directory. Shared by the export and validation
+/// commands, so both surfaces see the same document
+/// the same way.
+fn scene_from_manifest_path(manifest_path: &Path) -> InterchangeResult<OcaScene> {
+    let text = read_text(manifest_path)?;
     let document: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
         InterchangeError::new(
             "INT-CLI-INPUT",
@@ -148,7 +152,20 @@ fn run_oca(args: &[String]) -> InterchangeResult<()> {
             InterchangeError::new("INT-CLI-INPUT", format!("reading {}: {e}", full.display()))
         })
     };
-    let scene = scene_from_manifest(&document, &mut read_media)?;
+    scene_from_manifest(&document, &mut read_media)
+}
+
+fn run_oca(args: &[String]) -> InterchangeResult<()> {
+    let (manifest_path, out_root) = match args {
+        [manifest, root] => (PathBuf::from(manifest), PathBuf::from(root)),
+        _ => {
+            return Err(InterchangeError::new(
+                "INT-CLI-USAGE",
+                "oca needs exactly <manifest.json> <out-root>",
+            ));
+        }
+    };
+    let scene = scene_from_manifest_path(&manifest_path)?;
     let export = export_oca(&scene)?;
     export.write_to(&out_root)?;
     let loss_path = out_root.join(format!("{}.loss.json", export.folder_name));
@@ -156,6 +173,33 @@ fn run_oca(args: &[String]) -> InterchangeResult<()> {
     print!("{report}", report = export.report.to_text());
     println!("wrote {}", out_root.join(&export.folder_name).display());
     println!("wrote {}", loss_path.display());
+    Ok(())
+}
+
+/// The authoring-time surface: build the manifest's
+/// scene and validate the document — nothing is
+/// exported, nothing is written. A refusal here is
+/// the same refusal the export would give, surfaced
+/// where the document is authored instead.
+fn run_validate_oca(args: &[String]) -> InterchangeResult<()> {
+    let manifest_path = match args {
+        [manifest] => PathBuf::from(manifest),
+        _ => {
+            return Err(InterchangeError::new(
+                "INT-CLI-USAGE",
+                "validate-oca needs exactly <manifest.json>",
+            ));
+        }
+    };
+    let scene = scene_from_manifest_path(&manifest_path)?;
+    validate_scene(&scene)?;
+    println!(
+        "valid: {:?} — {} layer(s), frames {}..={}",
+        scene.name,
+        scene.layers.len(),
+        scene.range_start,
+        scene.range_end
+    );
     Ok(())
 }
 

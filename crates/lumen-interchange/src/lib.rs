@@ -22,7 +22,11 @@
 //!   their blending, opacity, and per-frame exposure — written
 //!   as an `.oca` folder: one JSON document plus one media
 //!   file per exposed frame (SVG for vector levels, PNG for
-//!   paint layers).
+//!   paint layers). The scene census is also a public
+//!   validation entry point ([`oca::validate_scene`], and
+//!   the CLI's `validate-oca` command), so a scene document
+//!   can be checked where it is authored, before any export
+//!   is attempted.
 //!
 //! Export only. No importer is built here: the estate formats
 //! remain the source of truth, and an export is a projection
