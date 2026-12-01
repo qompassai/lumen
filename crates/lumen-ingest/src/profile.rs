@@ -414,10 +414,17 @@ const VALVE_BIPED_JSON: &str = include_str!("../profiles/valve-biped.json");
 const CMU_BVH_JSON: &str = include_str!("../profiles/cmu-bvh.json");
 const MMD_STANDARD_JSON: &str = include_str!("../profiles/mmd-standard.json");
 const MIXAMO_JSON: &str = include_str!("../profiles/mixamo.json");
+const MOCAP_CANONICAL_JSON: &str = include_str!("../profiles/mocap-canonical.json");
 
 /// The names of the registered profiles, in registry order.
-pub fn registered_profile_names() -> [&'static str; 4] {
-    ["valve-biped", "cmu-bvh", "mmd-standard", "mixamo"]
+pub fn registered_profile_names() -> [&'static str; 5] {
+    [
+        "valve-biped",
+        "cmu-bvh",
+        "mmd-standard",
+        "mixamo",
+        "mocap-canonical",
+    ]
 }
 
 /// Loads a registered profile by name.
@@ -427,6 +434,7 @@ pub fn registered_profile(name: &str) -> IngestResult<Profile> {
         "cmu-bvh" => CMU_BVH_JSON,
         "mmd-standard" => MMD_STANDARD_JSON,
         "mixamo" => MIXAMO_JSON,
+        "mocap-canonical" => MOCAP_CANONICAL_JSON,
         other => {
             return Err(crate::IngestError::new(
                 "LMN-ING-PROFILE-UNKNOWN",

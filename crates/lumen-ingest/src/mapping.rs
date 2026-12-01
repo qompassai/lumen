@@ -467,6 +467,7 @@ const VALVE_MAPPING_JSON: &str = include_str!("../mappings/valve-biped.json");
 const CMU_MAPPING_JSON: &str = include_str!("../mappings/cmu-bvh.json");
 const MMD_MAPPING_JSON: &str = include_str!("../mappings/mmd-standard.json");
 const MIXAMO_MAPPING_JSON: &str = include_str!("../mappings/mixamo.json");
+const MOCAP_MAPPING_JSON: &str = include_str!("../mappings/mocap-canonical.json");
 
 /// The reference rig document (a `lumen-rig/1` value): the
 /// canonical humanoid the Phase 0 mappings target and the
@@ -497,6 +498,7 @@ pub fn registered_mapping(profile_name: &str) -> IngestResult<Mapping> {
         "cmu-bvh" => CMU_MAPPING_JSON,
         "mmd-standard" => MMD_MAPPING_JSON,
         "mixamo" => MIXAMO_MAPPING_JSON,
+        "mocap-canonical" => MOCAP_MAPPING_JSON,
         other => {
             return Err(IngestError::new(
                 "LMN-ING-PROFILE-UNKNOWN",

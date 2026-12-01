@@ -1,0 +1,870 @@
+{
+ "format": "lumen-ingest-profile/1",
+ "name": "mocap-canonical",
+ "version": 1,
+ "ecosystem": "Estate video-mocap pipeline (tools/mocap) source skeleton: the canonical-162 core chain (Mixamo-named) it drives on Prima's canonical rig",
+ "frame": {
+  "x": "left",
+  "y": "up",
+  "z": "forward",
+  "handedness": "right"
+ },
+ "unit_meters": 1.0,
+ "sources": [
+  "tools/mocap retarget/canonical162.json (hierarchy + IBM-derived world rest pose; hierarchy_sha256 a570e608f574d0968be507ec18ea77403b2d16aa366489cff962d5024d33754e)",
+  "tools/mocap mocap/retarget.py DRIVEN (20 driven joints) and mocap/emit.py (finger-flexion rotation channels; mocapface.* face parameter channels)",
+  "tools/mocap config/default.json (30 fps rate of record)"
+ ],
+ "notes": "Local rest offsets/rotations derived from canonical162 world rest (inverse bind matrices) by the Phase B generator: local = parent_world^-1 * world. Driven core joints are required-class; finger chains and ToeBase are optional-class. Face channels are parameter/morph-class auxiliaries: the 15 mocapface.* ARKit blendshape names are declared in morphs and carried by the adapter as morph channels; finger-flexion channels are joint rotation channels naming the finger joints below.",
+ "joints": [
+  {
+   "name": "mixamorig:Hips",
+   "parent": null,
+   "class": "required",
+   "rest_offset": [
+    0.0,
+    0.998679996,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:Spine",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    0.0,
+    0.069319963,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:Spine1",
+   "parent": "mixamorig:Spine",
+   "class": "optional",
+   "rest_offset": [
+    0.0,
+    0.082000017,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:Spine2",
+   "parent": "mixamorig:Spine1",
+   "class": "required",
+   "rest_offset": [
+    0.0,
+    0.090000033,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:Neck",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    0.0,
+    0.166499972,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:Head",
+   "parent": "mixamorig:Neck",
+   "class": "required",
+   "rest_offset": [
+    0.0,
+    0.066500068,
+    0.0
+   ],
+   "rest_rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "mixamorig:LeftShoulder",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    0.059999958,
+    0.136700034,
+    -3e-09
+   ],
+   "rest_rotation": [
+    0.723186122,
+    0.447423723,
+    0.447423659,
+    -0.276813862
+   ]
+  },
+  {
+   "name": "mixamorig:LeftArm",
+   "parent": "mixamorig:LeftShoulder",
+   "class": "required",
+   "rest_offset": [
+    4.2e-08,
+    0.047494143,
+    1.33e-07
+   ],
+   "rest_rotation": [
+    -0.087156286,
+    -0.107873852,
+    0.066944888,
+    0.988071554
+   ]
+  },
+  {
+   "name": "mixamorig:LeftForeArm",
+   "parent": "mixamorig:LeftArm",
+   "class": "required",
+   "rest_offset": [
+    -7.2e-08,
+    0.228000023,
+    -1.15e-07
+   ],
+   "rest_rotation": [
+    -0.021516313,
+    -0.02531535,
+    0.014401859,
+    0.999344169
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHand",
+   "parent": "mixamorig:LeftForeArm",
+   "class": "required",
+   "rest_offset": [
+    1.2e-08,
+    0.220999904,
+    9.9e-08
+   ],
+   "rest_rotation": [
+    -0.123800654,
+    -0.233592604,
+    0.215793838,
+    0.93996857
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    0.019888868,
+    0.047484565,
+    -0.005698316
+   ],
+   "rest_rotation": [
+    -0.052604588,
+    0.317843905,
+    -0.370626596,
+    0.871116488
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb2",
+   "parent": "mixamorig:LeftHandThumb1",
+   "class": "optional",
+   "rest_offset": [
+    2.8e-08,
+    0.0276076,
+    3e-09
+   ],
+   "rest_rotation": [
+    -0.006578068,
+    0.020189417,
+    -0.027622367,
+    0.999392876
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandThumb3",
+   "parent": "mixamorig:LeftHandThumb2",
+   "class": "optional",
+   "rest_offset": [
+    3e-08,
+    0.021112133,
+    -4.5e-08
+   ],
+   "rest_rotation": [
+    -0.004588934,
+    0.031099599,
+    -0.035160215,
+    0.998887139
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    0.01142053,
+    0.069157447,
+    0.000632304
+   ],
+   "rest_rotation": [
+    -0.059292736,
+    -0.030675486,
+    0.013347618,
+    0.997679922
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex2",
+   "parent": "mixamorig:LeftHandIndex1",
+   "class": "optional",
+   "rest_offset": [
+    9.4e-08,
+    0.034104148,
+    2.1e-08
+   ],
+   "rest_rotation": [
+    -0.033429649,
+    0.00043649,
+    -0.009828195,
+    0.999392653
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandIndex3",
+   "parent": "mixamorig:LeftHandIndex2",
+   "class": "optional",
+   "rest_offset": [
+    -1.06e-07,
+    0.022741276,
+    -3.1e-08
+   ],
+   "rest_rotation": [
+    -0.041497079,
+    0.00094971,
+    -0.012572267,
+    0.999059072
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    -0.002681718,
+    0.070029164,
+    -0.004322141
+   ],
+   "rest_rotation": [
+    -0.064434846,
+    -0.070188146,
+    0.055352893,
+    0.993910374
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle2",
+   "parent": "mixamorig:LeftHandMiddle1",
+   "class": "optional",
+   "rest_offset": [
+    -3.2e-08,
+    0.037355128,
+    4e-09
+   ],
+   "rest_rotation": [
+    -0.034153093,
+    5.3609e-05,
+    -0.006779521,
+    0.999393617
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle3",
+   "parent": "mixamorig:LeftHandMiddle2",
+   "class": "optional",
+   "rest_offset": [
+    -5.9e-08,
+    0.025165792,
+    -1e-09
+   ],
+   "rest_rotation": [
+    -0.042829538,
+    0.000161262,
+    -0.008586858,
+    0.99904548
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    -0.016011356,
+    0.065289811,
+    -0.008735967
+   ],
+   "rest_rotation": [
+    -0.070764843,
+    -0.109519103,
+    0.096742979,
+    0.986731321
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing2",
+   "parent": "mixamorig:LeftHandRing1",
+   "class": "optional",
+   "rest_offset": [
+    2.5e-08,
+    0.034920021,
+    -1.1e-08
+   ],
+   "rest_rotation": [
+    -0.034681315,
+    -1.8655e-05,
+    -0.003972908,
+    0.999390525
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandRing3",
+   "parent": "mixamorig:LeftHandRing2",
+   "class": "optional",
+   "rest_offset": [
+    -7.3e-08,
+    0.023544414,
+    -2.7e-08
+   ],
+   "rest_rotation": [
+    -0.043337753,
+    -0.000814897,
+    -0.004257782,
+    0.999051073
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky1",
+   "parent": "mixamorig:LeftHand",
+   "class": "optional",
+   "rest_offset": [
+    -0.028140447,
+    0.057479519,
+    -0.01258305
+   ],
+   "rest_rotation": [
+    -0.069091985,
+    -0.156230083,
+    0.149100835,
+    0.973954516
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky2",
+   "parent": "mixamorig:LeftHandPinky1",
+   "class": "optional",
+   "rest_offset": [
+    3.1e-08,
+    0.026795924,
+    2e-09
+   ],
+   "rest_rotation": [
+    -0.034461755,
+    -0.000655806,
+    7.6532e-05,
+    0.999405799
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHandPinky3",
+   "parent": "mixamorig:LeftHandPinky2",
+   "class": "optional",
+   "rest_offset": [
+    0.0,
+    0.017048245,
+    -2.7e-08
+   ],
+   "rest_rotation": [
+    -0.04319152,
+    -0.000956737,
+    0.000216883,
+    0.999066329
+   ]
+  },
+  {
+   "name": "mixamorig:RightShoulder",
+   "parent": "mixamorig:Spine2",
+   "class": "required",
+   "rest_offset": [
+    -0.059999958,
+    0.136700034,
+    -3e-09
+   ],
+   "rest_rotation": [
+    0.723186122,
+    -0.447423723,
+    -0.447423659,
+    -0.276813862
+   ]
+  },
+  {
+   "name": "mixamorig:RightArm",
+   "parent": "mixamorig:RightShoulder",
+   "class": "required",
+   "rest_offset": [
+    2.2e-08,
+    0.047494149,
+    1.9e-08
+   ],
+   "rest_rotation": [
+    -0.087156309,
+    0.107873916,
+    -0.066944919,
+    0.988071543
+   ]
+  },
+  {
+   "name": "mixamorig:RightForeArm",
+   "parent": "mixamorig:RightArm",
+   "class": "required",
+   "rest_offset": [
+    -2.1e-08,
+    0.227999965,
+    -3.1e-08
+   ],
+   "rest_rotation": [
+    -0.021516267,
+    0.025315242,
+    -0.014401791,
+    0.999344174
+   ]
+  },
+  {
+   "name": "mixamorig:RightHand",
+   "parent": "mixamorig:RightForeArm",
+   "class": "required",
+   "rest_offset": [
+    -2.4e-08,
+    0.22100005,
+    2.4e-08
+   ],
+   "rest_rotation": [
+    -0.123800701,
+    0.233592669,
+    -0.215793914,
+    0.93996853
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -0.01988894,
+    0.04748446,
+    -0.005698307
+   ],
+   "rest_rotation": [
+    -0.052604575,
+    -0.317843955,
+    0.370626715,
+    0.87111642
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb2",
+   "parent": "mixamorig:RightHandThumb1",
+   "class": "optional",
+   "rest_offset": [
+    5.5e-08,
+    0.027607528,
+    4.2e-08
+   ],
+   "rest_rotation": [
+    -0.006578105,
+    -0.020189369,
+    0.027622304,
+    0.999392879
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandThumb3",
+   "parent": "mixamorig:RightHandThumb2",
+   "class": "optional",
+   "rest_offset": [
+    -1.5e-08,
+    0.021112122,
+    -3.3e-08
+   ],
+   "rest_rotation": [
+    -0.004588909,
+    -0.031099648,
+    0.035160181,
+    0.998887138
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    -0.011420521,
+    0.069157327,
+    0.000632383
+   ],
+   "rest_rotation": [
+    -0.05929272,
+    0.030675467,
+    -0.013347652,
+    0.997679923
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex2",
+   "parent": "mixamorig:RightHandIndex1",
+   "class": "optional",
+   "rest_offset": [
+    -8.5e-08,
+    0.034104082,
+    2.7e-08
+   ],
+   "rest_rotation": [
+    -0.033429652,
+    -0.000436511,
+    0.00982828,
+    0.999392652
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandIndex3",
+   "parent": "mixamorig:RightHandIndex2",
+   "class": "optional",
+   "rest_offset": [
+    8.2e-08,
+    0.022741408,
+    -2.6e-08
+   ],
+   "rest_rotation": [
+    -0.041497072,
+    -0.000949661,
+    0.012572221,
+    0.999059073
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    0.002681693,
+    0.070029054,
+    -0.004322072
+   ],
+   "rest_rotation": [
+    -0.064434831,
+    0.070188115,
+    -0.055352898,
+    0.993910377
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle2",
+   "parent": "mixamorig:RightHandMiddle1",
+   "class": "optional",
+   "rest_offset": [
+    1.38e-07,
+    0.037355045,
+    1.6e-08
+   ],
+   "rest_rotation": [
+    -0.034153098,
+    -5.3573e-05,
+    0.006779519,
+    0.999393617
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandMiddle3",
+   "parent": "mixamorig:RightHandMiddle2",
+   "class": "optional",
+   "rest_offset": [
+    -3.3e-08,
+    0.025165811,
+    -2e-09
+   ],
+   "rest_rotation": [
+    -0.042829541,
+    -0.000161271,
+    0.00858687,
+    0.999045479
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    0.016011375,
+    0.065289628,
+    -0.008735885
+   ],
+   "rest_rotation": [
+    -0.070764794,
+    0.109519087,
+    -0.096742987,
+    0.986731325
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing2",
+   "parent": "mixamorig:RightHandRing1",
+   "class": "optional",
+   "rest_offset": [
+    3.3e-08,
+    0.034920014,
+    -3e-09
+   ],
+   "rest_rotation": [
+    -0.034681364,
+    1.8661e-05,
+    0.003972924,
+    0.999390524
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandRing3",
+   "parent": "mixamorig:RightHandRing2",
+   "class": "optional",
+   "rest_offset": [
+    -3.8e-08,
+    0.023544486,
+    4e-09
+   ],
+   "rest_rotation": [
+    -0.043337744,
+    0.000814904,
+    0.004257779,
+    0.999051073
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky1",
+   "parent": "mixamorig:RightHand",
+   "class": "optional",
+   "rest_offset": [
+    0.028140427,
+    0.057479413,
+    -0.012582972
+   ],
+   "rest_rotation": [
+    -0.069091951,
+    0.156230078,
+    -0.149100827,
+    0.973954521
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky2",
+   "parent": "mixamorig:RightHandPinky1",
+   "class": "optional",
+   "rest_offset": [
+    -4e-09,
+    0.026795864,
+    1.4e-08
+   ],
+   "rest_rotation": [
+    -0.034461771,
+    0.000655807,
+    -7.6559e-05,
+    0.999405799
+   ]
+  },
+  {
+   "name": "mixamorig:RightHandPinky3",
+   "parent": "mixamorig:RightHandPinky2",
+   "class": "optional",
+   "rest_offset": [
+    3e-08,
+    0.017048359,
+    1.7e-08
+   ],
+   "rest_rotation": [
+    -0.043191531,
+    0.000956737,
+    -0.000216883,
+    0.999066329
+   ]
+  },
+  {
+   "name": "mixamorig:LeftUpLeg",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    0.086499996,
+    -0.044179916,
+    0.0
+   ],
+   "rest_rotation": [
+    0.999860095,
+    0.011827331,
+    0.011827275,
+    -0.000139905
+   ]
+  },
+  {
+   "name": "mixamorig:LeftLeg",
+   "parent": "mixamorig:LeftUpLeg",
+   "class": "required",
+   "rest_offset": [
+    -2e-09,
+    0.401612422,
+    0.0
+   ],
+   "rest_rotation": [
+    0.004493902,
+    -0.00718129,
+    0.007289683,
+    0.999937545
+   ]
+  },
+  {
+   "name": "mixamorig:LeftFoot",
+   "parent": "mixamorig:LeftLeg",
+   "class": "required",
+   "rest_offset": [
+    -9e-09,
+    0.433536929,
+    -0.0
+   ],
+   "rest_rotation": [
+    -0.308403414,
+    -0.005770734,
+    0.002978768,
+    0.951233494
+   ]
+  },
+  {
+   "name": "mixamorig:LeftToeBase",
+   "parent": "mixamorig:LeftFoot",
+   "class": "optional",
+   "rest_offset": [
+    7e-09,
+    0.087077744,
+    -5e-09
+   ],
+   "rest_rotation": [
+    -0.326885384,
+    1e-09,
+    -0.0,
+    0.94506399
+   ]
+  },
+  {
+   "name": "mixamorig:RightUpLeg",
+   "parent": "mixamorig:Hips",
+   "class": "required",
+   "rest_offset": [
+    -0.086499996,
+    -0.044179916,
+    0.0
+   ],
+   "rest_rotation": [
+    0.999860095,
+    -0.011827331,
+    -0.011827275,
+    -0.000139905
+   ]
+  },
+  {
+   "name": "mixamorig:RightLeg",
+   "parent": "mixamorig:RightUpLeg",
+   "class": "required",
+   "rest_offset": [
+    2e-09,
+    0.401612422,
+    0.0
+   ],
+   "rest_rotation": [
+    0.004493902,
+    0.00718129,
+    -0.007289683,
+    0.999937545
+   ]
+  },
+  {
+   "name": "mixamorig:RightFoot",
+   "parent": "mixamorig:RightLeg",
+   "class": "required",
+   "rest_offset": [
+    9e-09,
+    0.433536929,
+    -0.0
+   ],
+   "rest_rotation": [
+    -0.308403414,
+    0.005770734,
+    -0.002978768,
+    0.951233494
+   ]
+  },
+  {
+   "name": "mixamorig:RightToeBase",
+   "parent": "mixamorig:RightFoot",
+   "class": "optional",
+   "rest_offset": [
+    -7e-09,
+    0.087077744,
+    -5e-09
+   ],
+   "rest_rotation": [
+    -0.326885384,
+    -1e-09,
+    0.0,
+    0.94506399
+   ]
+  }
+ ],
+ "morphs": [
+  "mocapface.eyeBlinkLeft",
+  "mocapface.eyeBlinkRight",
+  "mocapface.eyeWideLeft",
+  "mocapface.eyeWideRight",
+  "mocapface.eyeSquintLeft",
+  "mocapface.eyeSquintRight",
+  "mocapface.jawOpen",
+  "mocapface.mouthSmileLeft",
+  "mocapface.mouthSmileRight",
+  "mocapface.mouthFunnel",
+  "mocapface.mouthPucker",
+  "mocapface.browInnerUp",
+  "mocapface.browDownLeft",
+  "mocapface.browDownRight",
+  "mocapface.cheekPuff"
+ ]
+}
