@@ -26,7 +26,8 @@ const V2_MAIN_DIGEST: &str = "26cb2426c667173bb81305f71d9d1936db9e24c0d333fe37a4
 /// The v3 gate's sequence digests on the wrist-extended
 /// (22-node) rig (hand-segment RECORD S4): the baseline
 /// this lane must reproduce before any finger node exists.
-const V3_WRIST_MAIN_DIGEST: &str = "8db46001ed7d833b8d18df11271e37cd34efa6fea2e91e1f8039a920d7f2be43";
+const V3_WRIST_MAIN_DIGEST: &str =
+    "8db46001ed7d833b8d18df11271e37cd34efa6fea2e91e1f8039a920d7f2be43";
 const V3_NOWRIST_DIGEST: &str = "fcf11d500be92814e7c416b99bded3f3da11edf4675faf8697e5c9ef4e107f90";
 
 const FINGER_NODES: &[(&str, &str, [f64; 3])] = &[
@@ -63,23 +64,142 @@ const FINGER_NODES: &[(&str, &str, [f64; 3])] = &[
 ];
 
 const FINGER_POINT: &[(&str, [f64; 4])] = &[
-    ("a_thumb1", [0.0379750741926555, 0.2925279668636289, -0.28003651331511975, 0.9135467543016171]),
-    ("a_thumb2", [0.00931018418800561, 0.26178127007259816, -0.2445635040100098, 0.9335798199555999]),
-    ("a_thumb3", [-0.012803665096133676, 0.14035157586020824, -0.12862980347743708, 0.9816278886653202]),
-    ("a_index1", [0.03218813820216754, 0.009639130885506608, -0.009433232512549766, 0.9993908642294143]),
-    ("a_index2", [0.04798427122143584, 0.015431586671725853, -0.014086561087372444, 0.998630088796237]),
-    ("a_index3", [0.03174379268844085, 0.011125187321311887, -0.00930256442775787, 0.9993912381175132]),
-    ("a_middle1", [0.6046308317702282, 0.12531550078807338, -0.12149915638500987, 0.7771462635250576]),
-    ("a_middle2", [0.7231011933026185, 0.16033010218042065, -0.1449321234342387, 0.6560589410746611]),
-    ("a_middle3", [0.44823467473699075, 0.10755449221762203, -0.08899940033887128, 0.8829468666195216]),
-    ("a_ring1", [0.6599451280438967, 0.07980475460709291, -0.07642236281750085, 0.7431456388204232]),
-    ("a_ring2", [0.7765486332090504, 0.09989338680906944, -0.08919304408371043, 0.6156619312907035]),
-    ("a_ring3", [0.507092920517518, 0.06977399848745872, -0.05702865324126496, 0.8571667991726675]),
-    ("a_pinky1", [0.6291552969062102, 0.010384624661772122, -0.009983824140826719, 0.7771457163769976]),
-    ("a_pinky2", [0.7545197615785302, 0.0125938757912294, -0.011298875448883111, 0.6560589082953278]),
-    ("a_pinky3", [0.48471303514977654, 0.007477133415538275, -0.006148063383995825, 0.8746198276453736]),
+    (
+        "a_thumb1",
+        [
+            0.0379750741926555,
+            0.2925279668636289,
+            -0.28003651331511975,
+            0.9135467543016171,
+        ],
+    ),
+    (
+        "a_thumb2",
+        [
+            0.00931018418800561,
+            0.26178127007259816,
+            -0.2445635040100098,
+            0.9335798199555999,
+        ],
+    ),
+    (
+        "a_thumb3",
+        [
+            -0.012803665096133676,
+            0.14035157586020824,
+            -0.12862980347743708,
+            0.9816278886653202,
+        ],
+    ),
+    (
+        "a_index1",
+        [
+            0.03218813820216754,
+            0.009639130885506608,
+            -0.009433232512549766,
+            0.9993908642294143,
+        ],
+    ),
+    (
+        "a_index2",
+        [
+            0.04798427122143584,
+            0.015431586671725853,
+            -0.014086561087372444,
+            0.998630088796237,
+        ],
+    ),
+    (
+        "a_index3",
+        [
+            0.03174379268844085,
+            0.011125187321311887,
+            -0.00930256442775787,
+            0.9993912381175132,
+        ],
+    ),
+    (
+        "a_middle1",
+        [
+            0.6046308317702282,
+            0.12531550078807338,
+            -0.12149915638500987,
+            0.7771462635250576,
+        ],
+    ),
+    (
+        "a_middle2",
+        [
+            0.7231011933026185,
+            0.16033010218042065,
+            -0.1449321234342387,
+            0.6560589410746611,
+        ],
+    ),
+    (
+        "a_middle3",
+        [
+            0.44823467473699075,
+            0.10755449221762203,
+            -0.08899940033887128,
+            0.8829468666195216,
+        ],
+    ),
+    (
+        "a_ring1",
+        [
+            0.6599451280438967,
+            0.07980475460709291,
+            -0.07642236281750085,
+            0.7431456388204232,
+        ],
+    ),
+    (
+        "a_ring2",
+        [
+            0.7765486332090504,
+            0.09989338680906944,
+            -0.08919304408371043,
+            0.6156619312907035,
+        ],
+    ),
+    (
+        "a_ring3",
+        [
+            0.507092920517518,
+            0.06977399848745872,
+            -0.05702865324126496,
+            0.8571667991726675,
+        ],
+    ),
+    (
+        "a_pinky1",
+        [
+            0.6291552969062102,
+            0.010384624661772122,
+            -0.009983824140826719,
+            0.7771457163769976,
+        ],
+    ),
+    (
+        "a_pinky2",
+        [
+            0.7545197615785302,
+            0.0125938757912294,
+            -0.011298875448883111,
+            0.6560589082953278,
+        ],
+    ),
+    (
+        "a_pinky3",
+        [
+            0.48471303514977654,
+            0.007477133415538275,
+            -0.006148063383995825,
+            0.8746198276453736,
+        ],
+    ),
 ];
-
 
 fn quat(axis: char, degrees: f64) -> [f64; 4] {
     let half = (degrees / 2.0).to_radians();
@@ -147,18 +267,12 @@ fn rig_body_f(extended: bool, fingers: bool) -> Rig {
             .iter()
             .position(|n| n["id"] == "a_hand")
             .expect("a_hand present");
-        nodes.insert(
-            pos_a + 1,
-            node("a_wrist", Some("a_hand"), [0.3, 0.0, 0.0]),
-        );
+        nodes.insert(pos_a + 1, node("a_wrist", Some("a_hand"), [0.3, 0.0, 0.0]));
         let pos_b = nodes
             .iter()
             .position(|n| n["id"] == "b_hand")
             .expect("b_hand present");
-        nodes.insert(
-            pos_b + 1,
-            node("b_wrist", Some("b_hand"), [-0.3, 0.0, 0.0]),
-        );
+        nodes.insert(pos_b + 1, node("b_wrist", Some("b_hand"), [-0.3, 0.0, 0.0]));
     }
     if fingers {
         let nodes = doc["nodes"].as_array_mut().expect("nodes array");
@@ -235,8 +349,13 @@ fn clip(name: &str, channels: Vec<Value>) -> Clip {
         "channels": channels,
         "op_log": [{"seq": 0, "actor": "agent", "session": "blend-believability-v2", "op": "author-v2-rest-pose"}]
     });
-    let frozen = freeze_document(&doc, "blend-believability v2", "tier2-1e-6").expect("clip freezes");
-    println!("clip {} frozen sha256 {}", name, sha256_hex(to_canonical_json(&frozen).as_bytes()));
+    let frozen =
+        freeze_document(&doc, "blend-believability v2", "tier2-1e-6").expect("clip freezes");
+    println!(
+        "clip {} frozen sha256 {}",
+        name,
+        sha256_hex(to_canonical_json(&frozen).as_bytes())
+    );
     parse_clip(to_canonical_json(&frozen).as_bytes()).expect("clip parses")
 }
 
@@ -324,15 +443,87 @@ fn clips_mode(mode: u8) -> Vec<Clip> {
                 "a_arm",
                 &[
                     (0, [-0.02617694789317765, 0.0, 0.0, 0.9996573249864164]),
-                    (20, [0.1805563077168877, 0.030917139603360146, 0.9093366121147908, 0.3735645541134567]),
-                    (30, [0.18108039132415502, 0.0401104476799744, 0.9224538548537676, 0.3386442521736152]),
-                    (40, [0.17867979169177395, 0.024321456355823116, 0.8947870627038627, 0.40845821232962093]),
-                    (50, [0.18108039132415502, 0.0401104476799744, 0.9224538548537676, 0.3386442521736152]),
-                    (60, [0.18197436128962477, 0.017090650973402365, 0.8949543734016724, 0.4070011191775258]),
-                    (70, [0.1840286882704725, 0.03205909177404838, 0.9227687559634249, 0.3370511527139248]),
-                    (80, [0.182237414222193, 0.016512136959820484, 0.894965234047946, 0.40688340349064905]),
-                    (90, [0.1840286882704725, 0.03205909177404838, 0.9227687559634249, 0.3370511527139248]),
-                    (100, [0.18204523347472842, 0.02728902964939473, 0.9094527214289116, 0.37284123875380626]),
+                    (
+                        20,
+                        [
+                            0.1805563077168877,
+                            0.030917139603360146,
+                            0.9093366121147908,
+                            0.3735645541134567,
+                        ],
+                    ),
+                    (
+                        30,
+                        [
+                            0.18108039132415502,
+                            0.0401104476799744,
+                            0.9224538548537676,
+                            0.3386442521736152,
+                        ],
+                    ),
+                    (
+                        40,
+                        [
+                            0.17867979169177395,
+                            0.024321456355823116,
+                            0.8947870627038627,
+                            0.40845821232962093,
+                        ],
+                    ),
+                    (
+                        50,
+                        [
+                            0.18108039132415502,
+                            0.0401104476799744,
+                            0.9224538548537676,
+                            0.3386442521736152,
+                        ],
+                    ),
+                    (
+                        60,
+                        [
+                            0.18197436128962477,
+                            0.017090650973402365,
+                            0.8949543734016724,
+                            0.4070011191775258,
+                        ],
+                    ),
+                    (
+                        70,
+                        [
+                            0.1840286882704725,
+                            0.03205909177404838,
+                            0.9227687559634249,
+                            0.3370511527139248,
+                        ],
+                    ),
+                    (
+                        80,
+                        [
+                            0.182237414222193,
+                            0.016512136959820484,
+                            0.894965234047946,
+                            0.40688340349064905,
+                        ],
+                    ),
+                    (
+                        90,
+                        [
+                            0.1840286882704725,
+                            0.03205909177404838,
+                            0.9227687559634249,
+                            0.3370511527139248,
+                        ],
+                    ),
+                    (
+                        100,
+                        [
+                            0.18204523347472842,
+                            0.02728902964939473,
+                            0.9094527214289116,
+                            0.37284123875380626,
+                        ],
+                    ),
                     (120, [-0.03489949879296546, 0.0, 0.0, 0.9993908269460952]),
                 ],
             ),
@@ -340,15 +531,87 @@ fn clips_mode(mode: u8) -> Vec<Clip> {
                 "a_hand",
                 &[
                     (0, [0.0, 0.0, 0.0, 1.0]),
-                    (20, [0.532275242387493, -0.5685657245463333, 0.08031986199601358, 0.6220649507739365]),
-                    (30, [0.5749041734081054, -0.5357787545283297, 0.09747880148099708, 0.6106752007866729]),
-                    (40, [0.48788109143949854, -0.5994671220877854, 0.06289455238957915, 0.631391705228463]),
-                    (50, [0.5749041734081054, -0.5357787545283297, 0.09747880148099708, 0.6106752007866729]),
-                    (60, [0.48788109143949854, -0.5994671220877854, 0.06289455238957915, 0.631391705228463]),
-                    (70, [0.5749041734081054, -0.5357787545283297, 0.09747880148099708, 0.6106752007866729]),
-                    (80, [0.48788109143949854, -0.5994671220877854, 0.06289455238957915, 0.631391705228463]),
-                    (90, [0.5749041734081054, -0.5357787545283297, 0.09747880148099708, 0.6106752007866729]),
-                    (100, [0.532275242387493, -0.5685657245463333, 0.08031986199601358, 0.6220649507739365]),
+                    (
+                        20,
+                        [
+                            0.532275242387493,
+                            -0.5685657245463333,
+                            0.08031986199601358,
+                            0.6220649507739365,
+                        ],
+                    ),
+                    (
+                        30,
+                        [
+                            0.5749041734081054,
+                            -0.5357787545283297,
+                            0.09747880148099708,
+                            0.6106752007866729,
+                        ],
+                    ),
+                    (
+                        40,
+                        [
+                            0.48788109143949854,
+                            -0.5994671220877854,
+                            0.06289455238957915,
+                            0.631391705228463,
+                        ],
+                    ),
+                    (
+                        50,
+                        [
+                            0.5749041734081054,
+                            -0.5357787545283297,
+                            0.09747880148099708,
+                            0.6106752007866729,
+                        ],
+                    ),
+                    (
+                        60,
+                        [
+                            0.48788109143949854,
+                            -0.5994671220877854,
+                            0.06289455238957915,
+                            0.631391705228463,
+                        ],
+                    ),
+                    (
+                        70,
+                        [
+                            0.5749041734081054,
+                            -0.5357787545283297,
+                            0.09747880148099708,
+                            0.6106752007866729,
+                        ],
+                    ),
+                    (
+                        80,
+                        [
+                            0.48788109143949854,
+                            -0.5994671220877854,
+                            0.06289455238957915,
+                            0.631391705228463,
+                        ],
+                    ),
+                    (
+                        90,
+                        [
+                            0.5749041734081054,
+                            -0.5357787545283297,
+                            0.09747880148099708,
+                            0.6106752007866729,
+                        ],
+                    ),
+                    (
+                        100,
+                        [
+                            0.532275242387493,
+                            -0.5685657245463333,
+                            0.08031986199601358,
+                            0.6220649507739365,
+                        ],
+                    ),
                     (120, [0.0, 0.0, 0.0, 1.0]),
                 ],
             ),
@@ -360,35 +623,72 @@ fn clips_mode(mode: u8) -> Vec<Clip> {
         ],
     );
     let mut point_channels = vec![
-            rot_channel(
-                "a_arm",
-                &[
-                    (0, [-0.02617694789317765, 0.0, 0.0, 0.9996573249864164]),
-                    (20, [0.094110751351254, 0.0241828332392604, 0.659565607986078, 0.7453398995214062]),
-                    (100, [0.09708358959067144, 0.02155125628872432, 0.6596568380710537, 0.7449585062073374]),
-                    (120, [-0.03489949879296546, 0.0, 0.0, 0.9993908269460952]),
-                ],
-            ),
-            rot_channel(
-                "a_hand",
-                &[
-                    (0, [0.0, 0.0, 0.0, 1.0]),
-                    (20, [-0.013917614058654347, 0.012628640670290722, -0.2719631942240906, 0.9621241283956893]),
-                    (100, [-0.013917614058654347, 0.012628640670290722, -0.2719631942240906, 0.9621241283956893]),
-                    (120, [0.0, 0.0, 0.0, 1.0]),
-                ],
-            ),
-            rot_channel(
-                "a_head",
-                &[(0, y(0.0)), (20, y(-25.0)), (100, y(-25.0)), (120, y(0.0))],
-            ),
-            morph_channel("a_smile", &[(0, 0.3), (120, 0.3)]),
-        ];
+        rot_channel(
+            "a_arm",
+            &[
+                (0, [-0.02617694789317765, 0.0, 0.0, 0.9996573249864164]),
+                (
+                    20,
+                    [
+                        0.094110751351254,
+                        0.0241828332392604,
+                        0.659565607986078,
+                        0.7453398995214062,
+                    ],
+                ),
+                (
+                    100,
+                    [
+                        0.09708358959067144,
+                        0.02155125628872432,
+                        0.6596568380710537,
+                        0.7449585062073374,
+                    ],
+                ),
+                (120, [-0.03489949879296546, 0.0, 0.0, 0.9993908269460952]),
+            ],
+        ),
+        rot_channel(
+            "a_hand",
+            &[
+                (0, [0.0, 0.0, 0.0, 1.0]),
+                (
+                    20,
+                    [
+                        -0.013917614058654347,
+                        0.012628640670290722,
+                        -0.2719631942240906,
+                        0.9621241283956893,
+                    ],
+                ),
+                (
+                    100,
+                    [
+                        -0.013917614058654347,
+                        0.012628640670290722,
+                        -0.2719631942240906,
+                        0.9621241283956893,
+                    ],
+                ),
+                (120, [0.0, 0.0, 0.0, 1.0]),
+            ],
+        ),
+        rot_channel(
+            "a_head",
+            &[(0, y(0.0)), (20, y(-25.0)), (100, y(-25.0)), (120, y(0.0))],
+        ),
+        morph_channel("a_smile", &[(0, 0.3), (120, 0.3)]),
+    ];
     if mode > 0 {
         let w = if mode == 1 {
             [0.0, 0.0, 0.0, 1.0]
         } else {
-            [-0.22677355768579693, 0.7293327288891087, -0.0346473874851867, 0.6445518463600456]
+            [
+                -0.22677355768579693,
+                0.7293327288891087,
+                -0.0346473874851867,
+                0.6445518463600456,
+            ]
         };
         point_channels.push(rot_channel(
             "a_wrist",
@@ -491,7 +791,6 @@ fn evaluator_rc(doc: &Value, rig: Rig, clip_set: Vec<Clip>) -> BlendEvaluator {
     let graph = parse_graph(to_canonical_json(&frozen).as_bytes()).expect("graph parses");
     BlendEvaluator::new(rig, clip_set, graph).expect("evaluator builds")
 }
-
 
 fn variant_docs() -> Vec<(&'static str, Value)> {
     let mut variants: Vec<(&str, Value)> = vec![("main", graph_doc())];
@@ -706,7 +1005,11 @@ fn wrist_point_moves_wrist_only() {
     for frame in 0..=120i64 {
         let pb = base.evaluate(frame);
         let pe = ev.evaluate(frame);
-        assert_eq!(pe.hash(), ev2.evaluate(frame).hash(), "twin-run frame {frame}");
+        assert_eq!(
+            pe.hash(),
+            ev2.evaluate(frame).hash(),
+            "twin-run frame {frame}"
+        );
         for nb in &pb.nodes {
             let ne = pe.nodes.iter().find(|n| n.id == nb.id).unwrap();
             assert_eq!(
@@ -728,15 +1031,13 @@ fn wrist_point_moves_wrist_only() {
             plateau_rel.push(angle(w, h));
         }
     }
-    let mean_rel =
-        plateau_rel.iter().sum::<f32>() / plateau_rel.len() as f32;
+    let mean_rel = plateau_rel.iter().sum::<f32>() / plateau_rel.len() as f32;
     println!("wrist-vs-forearm world angle at point plateau: {mean_rel:.2} deg");
     assert!(
         mean_rel > 45.0,
         "the wrist channel rotates the hand segment at the plateau: {mean_rel}"
     );
 }
-
 
 /// CONTROL F0 (baseline, v3 digests): on the wrist-extended
 /// rig with no finger nodes anywhere, the v3 gate's own
@@ -746,13 +1047,24 @@ fn wrist_point_moves_wrist_only() {
 fn baseline_v3_digests_reproduce() {
     let doc = graph_doc();
     let ev = evaluator_rc(&doc, rig_extended(), clips_wrist(true));
-    assert_eq!(digest_of(&ev), V3_WRIST_MAIN_DIGEST, "v3 wrist main digest reproduces");
+    assert_eq!(
+        digest_of(&ev),
+        V3_WRIST_MAIN_DIGEST,
+        "v3 wrist main digest reproduces"
+    );
     let ev2 = evaluator_rc(&doc, rig_extended(), clips_wrist(false));
-    assert_eq!(digest_of(&ev2), V3_NOWRIST_DIGEST, "v3 nowrist digest reproduces");
+    assert_eq!(
+        digest_of(&ev2),
+        V3_NOWRIST_DIGEST,
+        "v3 nowrist digest reproduces"
+    );
 }
 
 fn node_of<'a>(pose: &'a Pose, id: &str) -> &'a PoseNode {
-    pose.nodes.iter().find(|n| n.id == id).expect("node present")
+    pose.nodes
+        .iter()
+        .find(|n| n.id == id)
+        .expect("node present")
 }
 
 /// A finger node at rest rides its parent rigidly: world
@@ -769,8 +1081,16 @@ fn assert_rides_rigid(pe: &Pose, child: &str, parent: &str, off: [f64; 3], frame
     let q = [p.rotation[0], p.rotation[1], p.rotation[2], p.rotation[3]];
     let rot = |v: [f32; 3]| -> [f32; 3] {
         let [x, y, z, w] = q;
-        let uv = [y * v[2] - z * v[1], z * v[0] - x * v[2], x * v[1] - y * v[0]];
-        let uuv = [y * uv[2] - z * uv[1], z * uv[0] - x * uv[2], x * uv[1] - y * uv[0]];
+        let uv = [
+            y * v[2] - z * v[1],
+            z * v[0] - x * v[2],
+            x * v[1] - y * v[0],
+        ];
+        let uuv = [
+            y * uv[2] - z * uv[1],
+            z * uv[0] - x * uv[2],
+            x * uv[1] - y * uv[0],
+        ];
         [
             v[0] + 2.0 * (w * uv[0] + uuv[0]),
             v[1] + 2.0 * (w * uv[1] + uuv[1]),
@@ -918,17 +1238,25 @@ fn index_point_moves_fingers_only() {
     for frame in 0..=120i64 {
         let pb = base.evaluate(frame);
         let pe = ev.evaluate(frame);
-        assert_eq!(pe.hash(), ev2.evaluate(frame).hash(), "twin-run frame {frame}");
+        assert_eq!(
+            pe.hash(),
+            ev2.evaluate(frame).hash(),
+            "twin-run frame {frame}"
+        );
         assert_preexisting_identical(&pb, &pe, frame, "authored finger channels");
         if (82..=94).contains(&frame) {
-            mid_rel.push(rel_angle(node_of(&pe, "a_middle1"), node_of(&pe, "a_middle3")));
-            idx_rel.push(rel_angle(node_of(&pe, "a_index1"), node_of(&pe, "a_index3")));
+            mid_rel.push(rel_angle(
+                node_of(&pe, "a_middle1"),
+                node_of(&pe, "a_middle3"),
+            ));
+            idx_rel.push(rel_angle(
+                node_of(&pe, "a_index1"),
+                node_of(&pe, "a_index3"),
+            ));
             let pw = wrist_on_fing.evaluate(frame);
             let a = node_of(&pw, "a_middle3").translation;
             let b = node_of(&pe, "a_middle3").translation;
-            mid_tip_move.push(
-                (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt(),
-            );
+            mid_tip_move.push((0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt());
         }
     }
     let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
@@ -938,9 +1266,21 @@ fn index_point_moves_fingers_only() {
         mean(&idx_rel),
         mean(&mid_tip_move)
     );
-    assert!(mean(&mid_rel) > 100.0, "middle chain measurably curled: {}", mean(&mid_rel));
-    assert!(mean(&idx_rel) < 25.0, "index chain stays near-extended: {}", mean(&idx_rel));
-    assert!(mean(&mid_tip_move) > 0.05, "middle fingertip origin travels: {}", mean(&mid_tip_move));
+    assert!(
+        mean(&mid_rel) > 100.0,
+        "middle chain measurably curled: {}",
+        mean(&mid_rel)
+    );
+    assert!(
+        mean(&idx_rel) < 25.0,
+        "index chain stays near-extended: {}",
+        mean(&idx_rel)
+    );
+    assert!(
+        mean(&mid_tip_move) > 0.05,
+        "middle fingertip origin travels: {}",
+        mean(&mid_tip_move)
+    );
 }
 
 #[test]
@@ -967,11 +1307,7 @@ fn dump_poses_v4() {
                     })
                 })
                 .collect();
-            let morphs: Vec<Value> = pose
-                .morphs
-                .iter()
-                .map(|(id, v)| json!([id, v]))
-                .collect();
+            let morphs: Vec<Value> = pose.morphs.iter().map(|(id, v)| json!([id, v])).collect();
             let rec = json!({
                 "variant": name, "frame": frame, "hash": pose.hash(),
                 "nodes": nodes, "morphs": morphs
@@ -997,4 +1333,3 @@ fn dump_poses_v4() {
     let ev = evaluator_rc(&doc, rig_fing(), clips_wrist(false));
     dump(&mut file, "nowrist", &ev);
 }
-
