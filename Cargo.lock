@@ -3119,6 +3119,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-interchange"
+version = "0.1.0"
+dependencies = [
+ "image 0.25.10",
+ "lumen-vector",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-lvn"
 version = "1.0.0"
 dependencies = [

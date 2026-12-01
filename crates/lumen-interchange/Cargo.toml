@@ -1,0 +1,26 @@
+[package]
+name = "lumen-interchange"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-interchange: XDTS and OCA export from the shared core's timing and level data — a projection of estate artefacts into the Toonz/TVPaint timesheet format (XDTS) and the Open Cel Animation format (OCA), with a machine-readable loss report for everything the target format cannot express. Export only; the estate formats remain the source of truth. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_interchange"
+path = "src/lib.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds.
+# See lumen-engine's manifest note, 2026-11-30.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+lumen-vector = { path = "../lumen-vector" }
+
+[dev-dependencies]
+# PNG encoding for the trial example's paint frame only; the
+# library itself stays dependency-lean (serde_json + lumen-vector).
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.rust]
+unsafe_code = "forbid"
