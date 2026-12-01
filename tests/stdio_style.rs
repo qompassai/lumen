@@ -150,6 +150,7 @@ fn stdio_tools_list_includes_style_ops() {
             "engine_step",
             "hf_dataset_upload",
             "lumen_img2img",
+            "lumen_ingest_clip",
             "lumen_models",
             "lumen_status",
             "lumen_txt2img",

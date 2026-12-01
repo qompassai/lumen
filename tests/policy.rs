@@ -19,6 +19,7 @@ use serde_json::{Map, Value, json};
 
 const REGISTERED: &[&str] = &[
     "lumen_img2img",
+    "lumen_ingest_clip",
     "lumen_models",
     "lumen_status",
     "lumen_txt2img",
@@ -367,7 +368,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 26"));
+    assert!(out.contains("registered tools: 27"));
 }
 
 #[test]

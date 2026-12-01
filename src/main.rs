@@ -39,6 +39,7 @@ use lumen::generation::{
 };
 use lumen::guard;
 use lumen::hf_upload::{self, HfDatasetUploadRequest, HfUploadContext};
+use lumen::ingest::{IngestClipReq, ingest_clip};
 use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
@@ -572,6 +573,16 @@ impl Lumen {
     fn validate_atlas(&self, Parameters(req): Parameters<ValidateAtlasRequest>) -> String {
         match project_root().and_then(|root| validate_atlas(&root, &req.path)) {
             Ok(info) => ok_json(&info),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Retarget one source motion onto a target rig through the lumen-ingest core and freeze it as a torogao-motion-clip/2 document. Takes the profile, mapping, rig and source-motion documents as raw JSON text (they are hash-pinned byte contracts), the clip name and the frame rate. Returns the frozen clip's canonical JSON text, the SHA-256 of its canonical bytes, its freeze hash, and the ingest record (pins, named losses, per-channel deviations). Unmapped joints and profile mismatches are refused by name."
+    )]
+    fn lumen_ingest_clip(&self, Parameters(req): Parameters<IngestClipReq>) -> String {
+        match ingest_clip(&req) {
+            Ok(v) => ok_json(&v),
             Err(e) => err_json(e),
         }
     }

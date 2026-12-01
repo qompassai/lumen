@@ -1,5 +1,5 @@
 //! Engine stdio gates (U1-U3): the modern-era server serves
-//! the ten `engine_*` tools (26 registered tools total),
+//! the ten `engine_*` tools (27 registered tools total),
 //! drives a full session over stdio, and refuses a missing
 //! rig with a typed refusal instead of a panic.
 
@@ -142,7 +142,7 @@ const ENGINE_TOOLS: [&str; 10] = [
 ];
 
 #[test]
-fn tools_list_serves_25_tools_with_the_10_engine_names() {
+fn tools_list_serves_27_tools_with_the_10_engine_names() {
     let project = temp_dir("list");
     let mut server = RawServer::spawn(&project);
     let frames = server.exchange(&[tools_list(1)], 1);
@@ -150,7 +150,7 @@ fn tools_list_serves_25_tools_with_the_10_engine_names() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 26, "tools/list serves 26 tools: {tools:?}");
+    assert_eq!(tools.len(), 27, "tools/list serves 27 tools: {tools:?}");
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("tool name"))

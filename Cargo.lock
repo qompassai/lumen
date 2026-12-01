@@ -3086,6 +3086,7 @@ dependencies = [
  "indicatif",
  "lumen-canon",
  "lumen-engine",
+ "lumen-ingest",
  "mlua",
  "notify",
  "ort",

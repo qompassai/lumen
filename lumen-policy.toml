@@ -400,6 +400,12 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Ingest (src/ingest.rs). Caller-supplied documents in, frozen clip
+# out; no project files are read.
+[tools.lumen_ingest_clip]
+reads = ["low"]
+sink = "trusted"
+
 # Inspection (src/inspect.rs).
 [tools.inspect_sprite]
 reads = ["low"]

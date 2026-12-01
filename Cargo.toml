@@ -41,6 +41,7 @@ base64 = "0.22"
 # protocol, proportion + register band gate (crates/lumen-canon).
 canon-record = { package = "lumen-canon", version = "1.0.0", path = "crates/lumen-canon" }
 lumen-engine = { version = "1.0.0", path = "crates/lumen-engine" }
+lumen-ingest = { version = "1.0.0", path = "crates/lumen-ingest" }
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"

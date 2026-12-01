@@ -23,6 +23,7 @@ pub mod export;
 pub mod generation;
 pub mod guard;
 pub mod hf_upload;
+pub mod ingest;
 pub mod inspect;
 pub mod oracle;
 pub mod pack;
