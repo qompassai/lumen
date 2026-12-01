@@ -3044,7 +3044,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-canon"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3076,7 +3076,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-mcp"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "asefile",
  "base64 0.22.1",
