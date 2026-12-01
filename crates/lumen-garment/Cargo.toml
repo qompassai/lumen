@@ -1,0 +1,27 @@
+[package]
+name = "lumen-garment"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-garment: parametric garment and hair templates for characters — pattern data expressed relative to body parameters (garment-template/1, hair-template/1), a pure deterministic binding (template x body -> resolved measurements), and catalogue tooling (list / get / validate / freeze-census / resolve). A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_garment"
+path = "src/lib.rs"
+
+[[bin]]
+name = "garment-cat"
+path = "src/bin/garment-cat.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds
+# (serde_json's default parser lands 1 ulp off on a share of
+# 18-digit strings, so canonical re-serialization would not be
+# a fixpoint). See lumen-style's manifest note.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

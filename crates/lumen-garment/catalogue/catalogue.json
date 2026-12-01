@@ -1,0 +1,18 @@
+{
+ "entries": [
+  {
+   "id": "bob-generic",
+   "kind": "hair-template/1",
+   "path": "templates/bob-generic.json",
+   "sha256": "e5a8cd6e6eb4e845dfbc66fbaecd66789454257bbff5938688b16a1b848e4f14"
+  },
+  {
+   "id": "classic-brief",
+   "kind": "garment-template/1",
+   "path": "templates/classic-brief.json",
+   "sha256": "c7b1d39797e30624f4fa8b94a7775c62825fed7f5563975695dfc1739de501f6"
+  }
+ ],
+ "format": "template-catalogue/1",
+ "version": 1
+}
