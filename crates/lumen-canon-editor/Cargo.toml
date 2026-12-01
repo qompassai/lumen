@@ -1,0 +1,31 @@
+[package]
+name = "lumen-canon-editor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The Slint hand editor for canon-record/1 documents (lumen-canon). All mutations flow through named, data-carrying commands on an inspectable stack, per the estate editor command-stack standard; the editor writes the same records lumen-canon validates and gates, and its save path refuses any record the validator refuses — hand authoring and code authoring are at parity (dual-usability doctrine, census rewrite item 4)."
+
+[lib]
+name = "lumen_canon_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-canon-editor"
+path = "src/bin/lumen-canon-editor.rs"
+
+[dependencies]
+canon-record = { package = "lumen-canon", version = "0.1.1", path = "../lumen-canon" }
+lumen-editor-core = { version = "0.1.0", path = "../lumen-editor-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No crate-level unsafe forbid: the editor binary embeds
+# Slint-generated code whose items carry #[allow(unsafe_code)],
+# which a crate-level forbid overrules (E0453) — the same
+# posture as lumen-shell. The hand-written library forbids
+# unsafe in-source.

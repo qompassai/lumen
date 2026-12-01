@@ -1,0 +1,98 @@
+import { Button, LineEdit, ListView, VerticalBox, HorizontalBox, TextEdit } from "std-widgets.slint";
+
+// The rig model editor surface. Every control here issues a
+// named command through the Rust side's command stack; no
+// widget holds a write path to the document (editor
+// command-stack standard). The element JSON box edits every
+// field of the selected element exactly — the element IS
+// its parameter set, as data. Motion: the surface is
+// static — no animated transitions are declared, so there
+// is nothing to gate under the UI-motion standards.
+export component EditorWindow inherits Window {
+    title: "lumen-rig editor";
+    width: 1180px;
+    height: 760px;
+
+    in-out property <[string]> element-rows: [];
+    in-out property <[string]> stack-rows: [];
+    in-out property <string> status: "";
+    in-out property <string> element-json: "{}";
+    in-out property <string> model-id: "";
+    in-out property <string> generator: "";
+    in-out property <string> list-kind: "parameters";
+    in-out property <int> selected-element: -1;
+
+    callback kind-selected(string);
+    callback element-selected(int);
+    callback apply-element-json();
+    callback add-element-json();
+    callback remove-selected();
+    callback apply-model-id();
+    callback apply-generator();
+    callback undo();
+    callback redo();
+    callback freeze();
+    callback save();
+    callback save-wip();
+
+    HorizontalBox {
+        VerticalBox {
+            width: 340px;
+            Text { text: "Collection"; font-weight: 700; }
+            HorizontalBox {
+                Button { text: "parameters"; clicked => { root.kind-selected("parameters"); } }
+                Button { text: "parts"; clicked => { root.kind-selected("parts"); } }
+                Button { text: "textures"; clicked => { root.kind-selected("textures"); } }
+            }
+            HorizontalBox {
+                Button { text: "deformers"; clicked => { root.kind-selected("deformers"); } }
+                Button { text: "meshes"; clicked => { root.kind-selected("meshes"); } }
+                Button { text: "physics"; clicked => { root.kind-selected("physics"); } }
+            }
+            Text { text: root.list-kind; font-weight: 700; }
+            ListView {
+                for row[idx] in root.element-rows: Rectangle {
+                    height: 24px;
+                    background: idx == root.selected-element ? #335577 : transparent;
+                    TouchArea { clicked => { root.element-selected(idx); } }
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: "Model"; font-weight: 700; }
+            HorizontalBox {
+                Text { text: "id"; vertical-alignment: center; }
+                LineEdit { text <=> root.model-id; }
+                Button { text: "set"; clicked => { root.apply-model-id(); } }
+            }
+            HorizontalBox {
+                Text { text: "generator"; vertical-alignment: center; }
+                LineEdit { text <=> root.generator; }
+                Button { text: "set"; clicked => { root.apply-generator(); } }
+            }
+        }
+        VerticalBox {
+            Text { text: "Element (full JSON — every field editable)"; font-weight: 700; }
+            TextEdit { text <=> root.element-json; height: 300px; }
+            HorizontalBox {
+                Button { text: "apply to selected"; clicked => { root.apply-element-json(); } }
+                Button { text: "add as new"; clicked => { root.add-element-json(); } }
+                Button { text: "remove selected"; clicked => { root.remove-selected(); } }
+            }
+            HorizontalBox {
+                Button { text: "undo"; clicked => { root.undo(); } }
+                Button { text: "redo"; clicked => { root.redo(); } }
+                Button { text: "freeze (validate)"; clicked => { root.freeze(); } }
+                Button { text: "save canonical"; clicked => { root.save(); } }
+                Button { text: "save WIP"; clicked => { root.save-wip(); } }
+            }
+            Text { text: "Command stack"; font-weight: 700; }
+            ListView {
+                for row in root.stack-rows: Rectangle {
+                    height: 20px;
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: root.status; wrap: word-wrap; }
+        }
+    }
+}

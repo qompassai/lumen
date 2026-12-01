@@ -1,0 +1,39 @@
+[package]
+name = "lumen-rig-editor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The Slint hand editor for lumen rig models (lumen-rig-core, format v1). All mutations flow through named, data-carrying commands on an inspectable stack, per the estate editor command-stack standard; the editor writes the same canonical documents lumen-rig-core parses and evaluates — hand authoring and code authoring are at parity (dual-usability doctrine, census rewrite item 4)."
+
+# Standalone workspace, never a member of the root workspace:
+# lumen-rig-core is its own workspace root, and a root member
+# depending on it makes cargo refuse the whole root workspace
+# ("multiple workspace roots") -- the same posture as
+# lumen-gl-oracle and lumen-factory. This crate's gates run
+# from its own manifest.
+[workspace]
+
+[lib]
+name = "lumen_rig_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-rig-editor"
+path = "src/bin/lumen-rig-editor.rs"
+
+[dependencies]
+lumen-editor-core = { version = "0.1.0", path = "../lumen-editor-core" }
+lumen-rig-core = { version = "0.3.0", path = "../lumen-rig-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No crate-level unsafe forbid: the editor binary embeds
+# Slint-generated code whose items carry #[allow(unsafe_code)],
+# which a crate-level forbid overrules (E0453) — the same
+# posture as lumen-shell. The hand-written library forbids
+# unsafe in-source.

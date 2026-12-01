@@ -1,0 +1,122 @@
+import { Button, LineEdit, ListView, VerticalBox, HorizontalBox, TextEdit } from "std-widgets.slint";
+
+// The canon record editor surface. Every control here
+// issues a named command through the Rust side's command
+// stack; no widget holds a write path to the document
+// (editor command-stack standard). The element JSON box
+// edits every field of the selected element exactly. The
+// keeper chain is append-only: the surface offers append
+// and no remove/replace for it, matching the record's own
+// discipline. Motion: the surface is static — no animated
+// transitions are declared, so there is nothing to gate
+// under the UI-motion standards.
+export component EditorWindow inherits Window {
+    title: "lumen-canon editor";
+    width: 1180px;
+    height: 760px;
+
+    in-out property <[string]> element-rows: [];
+    in-out property <[string]> stack-rows: [];
+    in-out property <string> status: "";
+    in-out property <string> element-json: "{}";
+    in-out property <string> measurements-json: "{}";
+    in-out property <string> record-id: "";
+    in-out property <string> record-version: "1";
+    in-out property <string> list-kind: "invariants";
+    in-out property <int> selected-element: -1;
+
+    callback kind-selected(string);
+    callback element-selected(int);
+    callback apply-element-json();
+    callback add-element-json();
+    callback remove-selected();
+    callback append-chain-json();
+    callback apply-record-id();
+    callback apply-record-version();
+    callback apply-lane(string);
+    callback apply-label(string);
+    callback undo();
+    callback redo();
+    callback validate();
+    callback gate();
+    callback save();
+
+    HorizontalBox {
+        VerticalBox {
+            width: 340px;
+            Text { text: "Collection"; font-weight: 700; }
+            HorizontalBox {
+                Button { text: "invariants"; clicked => { root.kind-selected("invariants"); } }
+                Button { text: "anchors"; clicked => { root.kind-selected("anchors"); } }
+                Button { text: "prop. bands"; clicked => { root.kind-selected("proportion-bands"); } }
+            }
+            HorizontalBox {
+                Button { text: "reg. bands"; clicked => { root.kind-selected("register-bands"); } }
+                Button { text: "palette"; clicked => { root.kind-selected("palette"); } }
+                Button { text: "markers"; clicked => { root.kind-selected("markers"); } }
+            }
+            HorizontalBox {
+                Button { text: "authority refs"; clicked => { root.kind-selected("authority-refs"); } }
+                Button { text: "keeper chain"; clicked => { root.kind-selected("keeper-chain"); } }
+            }
+            Text { text: root.list-kind; font-weight: 700; }
+            ListView {
+                for row[idx] in root.element-rows: Rectangle {
+                    height: 24px;
+                    background: idx == root.selected-element ? #335577 : transparent;
+                    TouchArea { clicked => { root.element-selected(idx); } }
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: "Record"; font-weight: 700; }
+            HorizontalBox {
+                Text { text: "id"; vertical-alignment: center; }
+                LineEdit { text <=> root.record-id; }
+                Button { text: "set"; clicked => { root.apply-record-id(); } }
+            }
+            HorizontalBox {
+                Text { text: "version"; vertical-alignment: center; }
+                LineEdit { text <=> root.record-version; }
+                Button { text: "set"; clicked => { root.apply-record-version(); } }
+            }
+            HorizontalBox {
+                Text { text: "lane"; vertical-alignment: center; }
+                Button { text: "qompass"; clicked => { root.apply-lane("qompass"); } }
+                Button { text: "ntranch"; clicked => { root.apply-lane("ntranch"); } }
+            }
+            HorizontalBox {
+                Text { text: "label"; vertical-alignment: center; }
+                Button { text: "sfw"; clicked => { root.apply-label("sfw"); } }
+                Button { text: "nsfw"; clicked => { root.apply-label("nsfw"); } }
+                Button { text: "clear"; clicked => { root.apply-label(""); } }
+            }
+        }
+        VerticalBox {
+            Text { text: "Element (full JSON — every field editable)"; font-weight: 700; }
+            TextEdit { text <=> root.element-json; height: 260px; }
+            HorizontalBox {
+                Button { text: "apply to selected"; clicked => { root.apply-element-json(); } }
+                Button { text: "add as new"; clicked => { root.add-element-json(); } }
+                Button { text: "remove selected"; clicked => { root.remove-selected(); } }
+                Button { text: "append chain entry"; clicked => { root.append-chain-json(); } }
+            }
+            Text { text: "Measurements (JSON, for the band gate)"; font-weight: 700; }
+            TextEdit { text <=> root.measurements-json; height: 60px; }
+            HorizontalBox {
+                Button { text: "undo"; clicked => { root.undo(); } }
+                Button { text: "redo"; clicked => { root.redo(); } }
+                Button { text: "validate"; clicked => { root.validate(); } }
+                Button { text: "run gate"; clicked => { root.gate(); } }
+                Button { text: "save"; clicked => { root.save(); } }
+            }
+            Text { text: "Command stack"; font-weight: 700; }
+            ListView {
+                for row in root.stack-rows: Rectangle {
+                    height: 20px;
+                    Text { text: row; x: 4px; }
+                }
+            }
+            Text { text: root.status; wrap: word-wrap; }
+        }
+    }
+}

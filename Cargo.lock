@@ -3052,6 +3052,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-canon-editor"
+version = "0.1.0"
+dependencies = [
+ "lumen-canon",
+ "lumen-editor-core",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "lumen-composite"
 version = "0.1.0"
 dependencies = [
