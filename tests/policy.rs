@@ -42,7 +42,9 @@ const REGISTERED: &[&str] = &[
     "engine_pose",
     "engine_seek",
     "engine_session_close",
+    "engine_session_freeze",
     "engine_session_open",
+    "engine_session_replay",
     "engine_session_status",
     "engine_step",
 ];
@@ -368,7 +370,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 27"));
+    assert!(out.contains("registered tools: 29"));
 }
 
 #[test]

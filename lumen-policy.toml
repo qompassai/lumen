@@ -162,7 +162,15 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+[tools.engine_session_freeze]
+reads = ["low"]
+sink = "trusted"
+
 [tools.engine_session_open]
+reads = ["low"]
+sink = "trusted"
+
+[tools.engine_session_replay]
 reads = ["low"]
 sink = "trusted"
 

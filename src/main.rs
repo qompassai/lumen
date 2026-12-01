@@ -433,7 +433,40 @@ pub enum GenerationState {
 #[derive(Debug)]
 pub struct EngineSessions {
     next_id: u64,
-    sessions: std::collections::BTreeMap<u64, EngineSession>,
+    sessions: std::collections::BTreeMap<u64, RecordedSession>,
+}
+
+/// One live engine session plus the `engine-session/1` log the
+/// session-record surface accumulates against it (rewrite #11):
+/// every engine call the tools serve is pushed to the log as it
+/// is served, so the session can be frozen into an inspectable,
+/// replayable record at any point (`engine_session_freeze`).
+#[derive(Debug)]
+pub struct RecordedSession {
+    session: EngineSession,
+    log: lumen::engine_record::SessionLog,
+}
+
+impl RecordedSession {
+    /// The evaluated-state evidence every logged call's outcome
+    /// carries: the frame and canonical pose hash after the call.
+    fn state_outcome(&self) -> serde_json::Value {
+        let pose = self.session.pose();
+        serde_json::json!({"frame": pose.frame, "pose_hash": pose.hash()})
+    }
+
+    /// Pushes one served call to the session log, surfacing the
+    /// log's typed refusal in the tools' error shape.
+    fn log_call(
+        &mut self,
+        tool: &str,
+        args: serde_json::Value,
+        outcome: serde_json::Value,
+    ) -> Result<(), String> {
+        self.log
+            .push(tool, args, outcome)
+            .map_err(|e| engine_err(e.code(), e.message().to_string()))
+    }
 }
 
 /// Maximum live engine sessions per server process.
@@ -566,6 +599,21 @@ pub struct EngineSessionIdRequest {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineSessionFreezeRequest {
+    /// Engine session id from engine_session_open.
+    pub session_id: u64,
+    /// Project-relative path the record is written to (a `.json`
+    /// document; an existing record at the path is replaced).
+    pub path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct EngineRecordReplayRequest {
+    /// Project-relative path to an engine-session/1 record.
+    pub path: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct EngineClipLoadRequest {
     /// Engine session id from engine_session_open.
     pub session_id: u64,
@@ -667,6 +715,55 @@ fn resolve_engine_asset_path(root: &std::path::Path, user_path: &str) -> Result<
     Ok(resolved)
 }
 
+/// Resolves a project-relative path for WRITING a session
+/// record, fail closed: the parent directory must exist and
+/// canonicalize inside the project root, and the file name must
+/// carry a `.json` extension. The record file itself need not
+/// exist yet (freezing replaces an existing record at the path).
+fn resolve_record_write_path(root: &std::path::Path, user_path: &str) -> Result<PathBuf, String> {
+    if user_path.is_empty() {
+        return Err(engine_err("LMN-PATH", "empty path"));
+    }
+    let root = root
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH", format!("project root not accessible: {e}")))?;
+    let candidate = root.join(user_path);
+    let parent = candidate
+        .parent()
+        .ok_or_else(|| engine_err("LMN-PATH", format!("{user_path} has no parent directory")))?;
+    let resolved_parent = parent
+        .canonicalize()
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{user_path}: {e}")))?;
+    if !resolved_parent.starts_with(&root) {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} escapes the project root"),
+        ));
+    }
+    let file_name = candidate
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| engine_err("LMN-PATH", format!("{user_path} has no file name")))?;
+    if std::path::Path::new(file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        != Some("json")
+    {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} is not a .json document"),
+        ));
+    }
+    let resolved = resolved_parent.join(file_name);
+    if resolved.is_dir() {
+        return Err(engine_err(
+            "LMN-PATH",
+            format!("{user_path} is a directory"),
+        ));
+    }
+    Ok(resolved)
+}
+
 /// The delivery ledger's project-relative path (U2):
 /// append-only, one JSON object per delivered asset.
 const DELIVERY_LEDGER_PATH: &str = "engine/deliveries.jsonl";
@@ -758,7 +855,7 @@ impl Lumen {
     fn with_engine_session<R>(
         &self,
         session_id: u64,
-        f: impl FnOnce(&mut EngineSession) -> Result<R, String>,
+        f: impl FnOnce(&mut RecordedSession) -> Result<R, String>,
     ) -> Result<R, String> {
         let mut registry = self
             .engine_sessions
@@ -1265,15 +1362,21 @@ impl Lumen {
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn engine_capture(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
-        let capture = self.with_engine_session(req.session_id, |session| {
-            let pose = session.pose();
-            Ok(serde_json::json!({
+        let capture = self.with_engine_session(req.session_id, |recorded| {
+            let pose = recorded.session.pose();
+            let snapshot = serde_json::json!({
                 "session_id": req.session_id,
                 "frame": pose.frame,
                 "sha256": pose.hash(),
                 "pose_hash": pose.hash(),
                 "canonical": pose.canonical(),
-            }))
+            });
+            recorded.log_call(
+                "engine_capture",
+                serde_json::json!({"session_id": req.session_id}),
+                recorded.state_outcome(),
+            )?;
+            Ok(snapshot)
         });
         match capture {
             Ok(capture) => ok_json(&capture),
@@ -1290,10 +1393,39 @@ impl Lumen {
             Ok(bytes) => bytes,
             Err(e) => return e,
         };
-        let loaded = self.with_engine_session(req.session_id, |session| {
-            let clip = session
+        let loaded = self.with_engine_session(req.session_id, |recorded| {
+            let clip = recorded
+                .session
                 .load_clip(&bytes)
                 .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            let document: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| {
+                engine_err(
+                    "LMN-RECORD-DOCUMENT",
+                    format!("loaded clip is not a JSON document: {e}"),
+                )
+            })?;
+            let sha256 = lumen::engine_record::document_sha256(&document);
+            let computed_sha256 = clip.computed_sha256.clone();
+            recorded
+                .log
+                .add_clip_document(
+                    &req.path,
+                    document,
+                    clip.freeze_sha256.clone(),
+                    computed_sha256.clone(),
+                )
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            let mut outcome = recorded.state_outcome();
+            outcome["freeze_sha256"] = serde_json::json!(computed_sha256);
+            recorded.log_call(
+                "engine_clip_load",
+                serde_json::json!({
+                    "session_id": req.session_id,
+                    "path": req.path,
+                    "sha256": sha256,
+                }),
+                outcome,
+            )?;
             Ok(serde_json::json!({
                 "session_id": req.session_id,
                 "name": clip.name,
@@ -1349,6 +1481,20 @@ impl Lumen {
             }
         };
         let asset_sha256 = canon_record::sha256_hex(&bytes);
+        // The arguments the session record will carry for this
+        // call, captured before `measurements` moves into the
+        // gate. The call is logged only after the delivery
+        // binds: a refused delivery leaves no log entry, exactly
+        // as it leaves no binding and no ledger line.
+        let deliver_args = serde_json::json!({
+            "session_id": req.session_id,
+            "source_path": req.source_path,
+            "handle": req.handle,
+            "record_sha256": req.record_sha256,
+            "caller_lane": req.caller_lane,
+            "anchor_sha256": req.anchor_sha256,
+            "measurements": req.measurements,
+        });
         let measurements: canon_record::Measurements =
             match serde_json::from_value(req.measurements) {
                 Ok(m) => m,
@@ -1397,8 +1543,8 @@ impl Lumen {
             Ok(registry) => registry,
             Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
         };
-        let session = match registry.sessions.get_mut(&req.session_id) {
-            Some(session) => session,
+        let recorded = match registry.sessions.get_mut(&req.session_id) {
+            Some(recorded) => recorded,
             None => {
                 return engine_err(
                     "LMN-SESSION-UNKNOWN",
@@ -1407,7 +1553,7 @@ impl Lumen {
             }
         };
         let (rig_name, node) = {
-            let rig = session.rig();
+            let rig = recorded.session.rig();
             let node = rig
                 .sprites
                 .iter()
@@ -1431,16 +1577,18 @@ impl Lumen {
             Ok(seq) => seq,
             Err(e) => return e,
         };
-        session.bind_delivery(lumen_engine::eval::DeliveredAsset {
-            handle: req.handle.clone(),
-            node: node.clone(),
-            source_path: req.source_path.clone(),
-            asset_sha256: asset_sha256.clone(),
-            record_sha256: req.record_sha256.clone(),
-            keeper_chain_sha256: keeper_chain_sha256.clone(),
-            caller_lane: req.caller_lane.clone(),
-        });
-        ok_json(&serde_json::json!({
+        recorded
+            .session
+            .bind_delivery(lumen_engine::eval::DeliveredAsset {
+                handle: req.handle.clone(),
+                node: node.clone(),
+                source_path: req.source_path.clone(),
+                asset_sha256: asset_sha256.clone(),
+                record_sha256: req.record_sha256.clone(),
+                keeper_chain_sha256: keeper_chain_sha256.clone(),
+                caller_lane: req.caller_lane.clone(),
+            });
+        let result = serde_json::json!({
             "session_id": req.session_id,
             "handle": req.handle,
             "node": node,
@@ -1453,7 +1601,11 @@ impl Lumen {
             "gate": "pass",
             "ledger_path": DELIVERY_LEDGER_PATH,
             "ledger_seq": seq,
-        }))
+        });
+        if let Err(e) = recorded.log_call("engine_deliver_asset", deliver_args, result.clone()) {
+            return e;
+        }
+        ok_json(&result)
     }
 
     #[tool(
@@ -1461,15 +1613,21 @@ impl Lumen {
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn engine_face_state(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
-        let state = self.with_engine_session(req.session_id, |session| {
-            let pose = session.pose();
-            Ok(serde_json::json!({
+        let state = self.with_engine_session(req.session_id, |recorded| {
+            let pose = recorded.session.pose();
+            let state = serde_json::json!({
                 "session_id": req.session_id,
                 "frame": pose.frame,
                 "channels": pose.face.iter().map(|(id, v)| serde_json::json!({
                     "id": id, "value": v,
                 })).collect::<Vec<_>>(),
-            }))
+            });
+            recorded.log_call(
+                "engine_face_state",
+                serde_json::json!({"session_id": req.session_id}),
+                recorded.state_outcome(),
+            )?;
+            Ok(state)
         });
         match state {
             Ok(state) => ok_json(&state),
@@ -1482,8 +1640,15 @@ impl Lumen {
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn engine_pose(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
-        let pose =
-            self.with_engine_session(req.session_id, |session| Ok(pose_json(session.pose())));
+        let pose = self.with_engine_session(req.session_id, |recorded| {
+            let pose = pose_json(recorded.session.pose());
+            recorded.log_call(
+                "engine_pose",
+                serde_json::json!({"session_id": req.session_id}),
+                recorded.state_outcome(),
+            )?;
+            Ok(pose)
+        });
         match pose {
             Ok(pose) => ok_json(&pose),
             Err(e) => e,
@@ -1495,14 +1660,21 @@ impl Lumen {
         annotations(read_only_hint = false, open_world_hint = false)
     )]
     fn engine_seek(&self, Parameters(req): Parameters<EngineSeekRequest>) -> String {
-        let result = self.with_engine_session(req.session_id, |session| {
-            let pose = session
+        let result = self.with_engine_session(req.session_id, |recorded| {
+            let pose = recorded
+                .session
                 .seek(req.frame)
                 .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            let (frame, pose_hash) = (pose.frame, pose.hash());
+            recorded.log_call(
+                "engine_seek",
+                serde_json::json!({"session_id": req.session_id, "frame": req.frame}),
+                serde_json::json!({"frame": frame, "pose_hash": pose_hash}),
+            )?;
             Ok(serde_json::json!({
                 "session_id": req.session_id,
-                "frame": pose.frame,
-                "pose_hash": pose.hash(),
+                "frame": frame,
+                "pose_hash": pose_hash,
             }))
         });
         match result {
@@ -1520,15 +1692,86 @@ impl Lumen {
             Ok(registry) => registry,
             Err(_) => return engine_err("LMN-SESSION", "session registry lock poisoned"),
         };
-        match registry.sessions.remove(&req.session_id) {
-            Some(_) => ok_json(&serde_json::json!({
-                "session_id": req.session_id, "closed": true,
-            })),
-            None => engine_err(
-                "LMN-SESSION-UNKNOWN",
-                format!("no engine session {}", req.session_id),
-            ),
+        let recorded = match registry.sessions.get_mut(&req.session_id) {
+            Some(recorded) => recorded,
+            None => {
+                return engine_err(
+                    "LMN-SESSION-UNKNOWN",
+                    format!("no engine session {}", req.session_id),
+                );
+            }
+        };
+        // The close is the log's last entry, pushed before the
+        // session drops. A record is frozen while the session
+        // lives, so a frozen record never carries its session's
+        // close; the entry exists so the in-memory log is a
+        // complete account of the session's calls.
+        let mut outcome = recorded.state_outcome();
+        outcome["closed"] = serde_json::json!(true);
+        if let Err(e) = recorded.log_call(
+            "engine_session_close",
+            serde_json::json!({"session_id": req.session_id}),
+            outcome,
+        ) {
+            return e;
         }
+        registry.sessions.remove(&req.session_id);
+        ok_json(&serde_json::json!({
+            "session_id": req.session_id, "closed": true,
+        }))
+    }
+
+    #[tool(
+        description = "Freeze an engine session into an engine-session/1 record at a project-relative .json path: every logged call with its arguments and evaluated-state outcome, the embedded rig and clip documents, and the final evaluated state, sealed by a record SHA-256. The record is the replay artefact for engine_session_replay. Freezing neither closes nor alters the session, and a session may be frozen more than once (an existing record at the path is replaced).",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn engine_session_freeze(
+        &self,
+        Parameters(req): Parameters<EngineSessionFreezeRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        let resolved = match resolve_record_write_path(&root, &req.path) {
+            Ok(path) => path,
+            Err(e) => return e,
+        };
+        let frozen = self.with_engine_session(req.session_id, |recorded| {
+            let pose = recorded.session.pose();
+            recorded
+                .log
+                .freeze(lumen::engine_record::FinalState {
+                    frame: pose.frame,
+                    pose_hash: pose.hash(),
+                    canonical: pose.canonical(),
+                })
+                .map_err(|e| engine_err(e.code(), e.message().to_string()))
+        });
+        let record = match frozen {
+            Ok(record) => record,
+            Err(e) => return e,
+        };
+        let mut text = match serde_json::to_string_pretty(&record) {
+            Ok(text) => text,
+            Err(e) => {
+                return engine_err("LMN-RECORD-FORMAT", format!("record not serializable: {e}"));
+            }
+        };
+        text.push('\n');
+        if let Err(e) = std::fs::write(&resolved, text) {
+            return engine_err("LMN-PATH", format!("{}: {e}", req.path));
+        }
+        ok_json(&serde_json::json!({
+            "session_id": req.session_id,
+            "path": req.path,
+            "format": record.format,
+            "record_sha256": record.record_sha256,
+            "calls": record.calls.len(),
+            "frame": record.final_state.frame,
+            "pose_hash": record.final_state.pose_hash,
+            "residue": record.residue,
+        }))
     }
 
     #[tool(
@@ -1564,9 +1807,30 @@ impl Lumen {
         }
         let session_id = registry.next_id;
         registry.next_id += 1;
+        let rig_name = rig.name.clone();
         let session = EngineSession::new(rig);
         let pose_hash = session.pose().hash();
-        registry.sessions.insert(session_id, session);
+        let document: serde_json::Value = match serde_json::from_slice(&bytes) {
+            Ok(document) => document,
+            Err(e) => {
+                return engine_err(
+                    "LMN-RECORD-DOCUMENT",
+                    format!("opened rig is not a JSON document: {e}"),
+                );
+            }
+        };
+        let mut log =
+            lumen::engine_record::SessionLog::new(session_id, &req.rig_path, &rig_name, document);
+        if let Err(e) = log.push(
+            "engine_session_open",
+            serde_json::json!({"rig_path": req.rig_path}),
+            serde_json::json!({"frame": 0, "pose_hash": pose_hash}),
+        ) {
+            return engine_err(e.code(), e.message().to_string());
+        }
+        registry
+            .sessions
+            .insert(session_id, RecordedSession { session, log });
         ok_json(&serde_json::json!({
             "session_id": session_id,
             "frame": 0,
@@ -1576,27 +1840,45 @@ impl Lumen {
     }
 
     #[tool(
+        description = "Replay an engine-session/1 record (project-relative) against the deterministic evaluator: re-applies the record's logged calls to a fresh session over its embedded rig and clip documents and verifies every recorded outcome and the final state. Canon-gated deliveries are provenance-logged in the record and named as residue, never replayed. Tampering (record hash), divergence, and unparseable records are typed refusals. Opens no live session.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn engine_session_replay(
+        &self,
+        Parameters(req): Parameters<EngineRecordReplayRequest>,
+    ) -> String {
+        let bytes = match self.read_engine_document(&req.path) {
+            Ok(bytes) => bytes,
+            Err(e) => return e,
+        };
+        match lumen::engine_record::replay(&bytes) {
+            Ok(report) => ok_json(&report),
+            Err(e) => engine_err(e.code(), e.message().to_string()),
+        }
+    }
+
+    #[tool(
         description = "Engine session status: rig summary, current frame, and the loaded clips with their freeze hashes.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     fn engine_session_status(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
-        let status = self.with_engine_session(req.session_id, |session| {
-            let rig = session.rig();
-            Ok(serde_json::json!({
+        let status = self.with_engine_session(req.session_id, |recorded| {
+            let rig = recorded.session.rig();
+            let status = serde_json::json!({
                 "session_id": req.session_id,
                 "rig_name": rig.name,
                 "nodes": rig.nodes.len(),
                 "parameters": rig.parameters.len(),
-                "frame": session.frame(),
-                "pose_hash": session.pose().hash(),
-                "clips": session.clips().iter().map(|c| serde_json::json!({
+                "frame": recorded.session.frame(),
+                "pose_hash": recorded.session.pose().hash(),
+                "clips": recorded.session.clips().iter().map(|c| serde_json::json!({
                     "name": c.name,
                     "freeze_sha256": c.computed_sha256,
                     "frozen": c.freeze_sha256.is_some(),
                     "channels": c.channels.len(),
                     "keys": c.channels.iter().map(|ch| ch.keys.len()).sum::<usize>(),
                 })).collect::<Vec<_>>(),
-                "deliveries": session.deliveries().iter().map(|d| serde_json::json!({
+                "deliveries": recorded.session.deliveries().iter().map(|d| serde_json::json!({
                     "handle": d.handle,
                     "node": d.node,
                     "source_path": d.source_path,
@@ -1605,7 +1887,16 @@ impl Lumen {
                     "keeper_chain_sha256": d.keeper_chain_sha256,
                     "caller_lane": d.caller_lane,
                 })).collect::<Vec<_>>(),
-            }))
+            });
+            let mut outcome = recorded.state_outcome();
+            outcome["clips"] = serde_json::json!(recorded.session.clips().len());
+            outcome["deliveries"] = serde_json::json!(recorded.session.deliveries().len());
+            recorded.log_call(
+                "engine_session_status",
+                serde_json::json!({"session_id": req.session_id}),
+                outcome,
+            )?;
+            Ok(status)
         });
         match status {
             Ok(status) => ok_json(&status),
@@ -1619,14 +1910,21 @@ impl Lumen {
     )]
     fn engine_step(&self, Parameters(req): Parameters<EngineStepRequest>) -> String {
         let frames = req.frames.unwrap_or(1);
-        let result = self.with_engine_session(req.session_id, |session| {
-            let pose = session
+        let result = self.with_engine_session(req.session_id, |recorded| {
+            let pose = recorded
+                .session
                 .step(frames)
                 .map_err(|e| engine_err(e.code(), e.message().to_string()))?;
+            let (frame, pose_hash) = (pose.frame, pose.hash());
+            recorded.log_call(
+                "engine_step",
+                serde_json::json!({"session_id": req.session_id, "frames": frames}),
+                serde_json::json!({"frame": frame, "pose_hash": pose_hash}),
+            )?;
             Ok(serde_json::json!({
                 "session_id": req.session_id,
-                "frame": pose.frame,
-                "pose_hash": pose.hash(),
+                "frame": frame,
+                "pose_hash": pose_hash,
             }))
         });
         match result {
