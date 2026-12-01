@@ -337,6 +337,16 @@ pub struct PoseSprite {
     pub cell: u32,
 }
 
+/// One exposure column's evaluated selection: the asset the
+/// column's exposure track exposes at this frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PoseExposure {
+    /// Exposure column name.
+    pub column: String,
+    /// The exposed asset id.
+    pub asset: String,
+}
+
 /// A frame's full evaluated pose.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pose {
@@ -350,6 +360,10 @@ pub struct Pose {
     pub morphs: Vec<(String, f32)>,
     /// Sprite cell selections, in rig file order.
     pub sprites: Vec<PoseSprite>,
+    /// Exposure selections, in clip load order then track
+    /// file order. Empty when no loaded clip carries an
+    /// exposure section.
+    pub exposure: Vec<PoseExposure>,
     /// Resolved face channel values (M4), in first-appearance
     /// order across the loaded clips' face groups. Empty when
     /// no loaded clip carries a face block.
@@ -406,7 +420,7 @@ impl Pose {
             .iter()
             .map(|(id, v)| serde_json::json!({"id": id, "value": num(*v)}))
             .collect();
-        let doc = serde_json::json!({
+        let mut doc = serde_json::json!({
             "face": face_values,
             "frame": self.frame,
             "morphs": morphs,
@@ -414,6 +428,20 @@ impl Pose {
             "parameters": parameters,
             "sprites": sprites,
         });
+        // The exposure array rides only when a loaded clip
+        // carries exposure tracks, so poses of clips without
+        // the section keep the canonical form (and the pinned
+        // hashes) they have always had.
+        if !self.exposure.is_empty() {
+            let exposure: Vec<Value> = self
+                .exposure
+                .iter()
+                .map(|e| serde_json::json!({"asset": e.asset, "column": e.column}))
+                .collect();
+            doc.as_object_mut()
+                .expect("the pose document is an object")
+                .insert("exposure".to_string(), Value::Array(exposure));
+        }
         to_canonical_json(&doc)
     }
 
@@ -437,6 +465,7 @@ struct Working {
     params: Vec<[f32; 2]>,
     morphs: Vec<f32>,
     face: Vec<(String, f32)>,
+    exposure: Vec<(String, String)>,
 }
 
 /// A rig under evaluation with its loaded clips. Evaluation
@@ -584,6 +613,7 @@ impl Evaluator {
             params: self.rig.parameters.iter().map(|p| p.default).collect(),
             morphs: vec![0.0; self.rig.morphs.len()],
             face: Vec::new(),
+            exposure: Vec::new(),
         }
     }
 
@@ -604,6 +634,25 @@ impl Evaluator {
                     continue;
                 }
                 self.apply_channel(working, channel, &value);
+            }
+            // Exposure tracks resolve discretely at the same
+            // clip frame: the covering cell's asset is the
+            // column's selection for this frame. A later clip
+            // naming the same column replaces the earlier
+            // selection, as channels do.
+            for track in &clip.exposure {
+                if let Some(asset) = lumen_exposure::resolve(track, clip_frame) {
+                    match working
+                        .exposure
+                        .iter_mut()
+                        .find(|(column, _)| column == &track.column)
+                    {
+                        Some(slot) => slot.1 = asset.to_string(),
+                        None => working
+                            .exposure
+                            .push((track.column.clone(), asset.to_string())),
+                    }
+                }
             }
         }
         // The composition clamp, and the composed values land
@@ -771,12 +820,21 @@ impl Evaluator {
                 }
             })
             .collect();
+        let exposure = working
+            .exposure
+            .iter()
+            .map(|(column, asset)| PoseExposure {
+                column: column.clone(),
+                asset: asset.clone(),
+            })
+            .collect();
         Pose {
             frame,
             nodes,
             parameters,
             morphs,
             sprites,
+            exposure,
             face: working.face.clone(),
             applied_parameters: applied,
         }
@@ -1129,6 +1187,14 @@ impl From<ClipError> for EvalError {
             "TG-CLIP-OPLOG-TOO-LONG" => "TG-CLIP-OPLOG-TOO-LONG",
             "TG-CLIP-OPLOG-SEQ" => "TG-CLIP-OPLOG-SEQ",
             "TG-CLIP-OPLOG-ACTOR" => "TG-CLIP-OPLOG-ACTOR",
+            "TG-CLIP-EXPOSURE-DUP-COLUMN" => "TG-CLIP-EXPOSURE-DUP-COLUMN",
+            "TG-CLIP-EXPOSURE-EMPTY" => "TG-CLIP-EXPOSURE-EMPTY",
+            "TG-CLIP-EXPOSURE-GAP" => "TG-CLIP-EXPOSURE-GAP",
+            "TG-CLIP-EXPOSURE-ORDER" => "TG-CLIP-EXPOSURE-ORDER",
+            "TG-CLIP-EXPOSURE-OVERLAP" => "TG-CLIP-EXPOSURE-OVERLAP",
+            "TG-CLIP-EXPOSURE-RANGE" => "TG-CLIP-EXPOSURE-RANGE",
+            "TG-CLIP-EXPOSURE-SHAPE" => "TG-CLIP-EXPOSURE-SHAPE",
+            "TG-CLIP-EXPOSURE-TOO-MANY" => "TG-CLIP-EXPOSURE-TOO-MANY",
             "TG-CLIP-FREEZE-FIELD" => "TG-CLIP-FREEZE-FIELD",
             "TG-CLIP-FREEZE-MISMATCH" => "TG-CLIP-FREEZE-MISMATCH",
             "TG-CLIP-ALREADY-FROZEN" => "TG-CLIP-ALREADY-FROZEN",

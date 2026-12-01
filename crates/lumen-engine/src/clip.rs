@@ -27,6 +27,16 @@
 //! and the clip range span is capped at 36 000 frames. The
 //! magnitude cap (1e6) and the quaternion unit tolerance come
 //! from the `limits.rs` table the registry points at.
+//!
+//! Exposure section (OpenToonz adaptation Item 1, Owner
+//! ruling 2026-12-01): a document may carry an `exposure`
+//! section — discrete exposure tracks (asset id + hold span
+//! per cell) alongside the continuous channels, modelled by
+//! the self-contained `lumen-exposure` crate. The section is
+//! optional; its census (every track tiles the clip range
+//! exactly — a gap or an overlap is a typed refusal) runs as
+//! part of validation, so the freeze is gated on it. Documents
+//! without the section are untouched by it.
 
 use std::fmt;
 
@@ -145,6 +155,11 @@ pub struct ClipReport {
     pub channels: usize,
     /// Total key count across channels.
     pub keys: usize,
+    /// Exposure track count (0 when the document carries no
+    /// exposure section).
+    pub exposure_tracks: usize,
+    /// Total exposure cell count across tracks.
+    pub exposure_cells: usize,
     /// Shader module names, in document order.
     pub shader_modules: Vec<String>,
     /// The freeze hash recorded by the document, when frozen.
@@ -207,6 +222,9 @@ pub struct Clip {
     pub loop_range: Option<(i64, i64)>,
     /// Channels in file order.
     pub channels: Vec<Channel>,
+    /// Exposure tracks in file order (empty when the document
+    /// carries no exposure section).
+    pub exposure: Vec<lumen_exposure::ExposureTrack>,
     /// The freeze hash, when the document is frozen.
     pub freeze_sha256: Option<String>,
     /// SHA-256 of the canonical form (freeze block removed).
@@ -251,6 +269,8 @@ pub fn parse_clip(bytes: &[u8]) -> ClipResult<Clip> {
     })?;
     let report = validate_document(&doc)?;
     let channels = typed_channels(&doc)?;
+    let exposure = lumen_exposure::tracks_from_document(&doc, report.range_start, report.range_end)
+        .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
     Ok(Clip {
         name: report.name,
         rig: report.rig,
@@ -260,6 +280,7 @@ pub fn parse_clip(bytes: &[u8]) -> ClipResult<Clip> {
         range_end: report.range_end,
         loop_range: report.loop_range,
         channels,
+        exposure,
         freeze_sha256: report.freeze_sha256,
         computed_sha256: report.computed_sha256,
         canonical: canonical_bytes(&doc),
@@ -362,6 +383,12 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         )?;
     }
     let shader_modules = validate_shaders(root, &parameters)?;
+    // The exposure census: every track tiles the clip range
+    // exactly. This runs inside validation, so it gates the
+    // freeze (freeze_document validates) as well as the parse.
+    let exposure = lumen_exposure::tracks_from_document(doc, range_start, range_end)
+        .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
+    let exposure_cells = exposure.iter().map(|track| track.cells.len()).sum();
     validate_op_log(root)?;
     let freeze_sha256 = validate_freeze(root, doc, frozen)?;
     Ok(ClipReport {
@@ -374,6 +401,8 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         loop_range,
         channels: channels.len(),
         keys: total_keys,
+        exposure_tracks: exposure.len(),
+        exposure_cells,
         shader_modules,
         freeze_sha256,
         computed_sha256: freeze_hash(doc),

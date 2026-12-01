@@ -1,0 +1,140 @@
+// The exposure-sheet surface: columns of cells over the
+// clip's frame range. The surface renders state and issues
+// commands through callbacks — it holds no write path of its
+// own (editor command-stack standard). It animates nothing:
+// command execution is the event, and the grid simply shows
+// the resulting state.
+
+import { Button, LineEdit, ListView } from "std-widgets.slint";
+
+export struct CellView {
+    asset: string,
+    mark: string,
+    span: string,
+    x: length,
+    width: length,
+    selected: bool,
+}
+
+export struct TrackView {
+    column: string,
+    cells: [CellView],
+}
+
+export component ExposureEditor inherits Window {
+    title: "Exposure Sheet";
+    preferred-width: 1080px;
+    preferred-height: 720px;
+
+    in property <string> clip-label: "";
+    in property <[TrackView]> tracks;
+    in property <[string]> stack-names;
+    in property <string> status: "";
+    in-out property <string> asset-input: "";
+    in-out property <string> mark-input: "";
+
+    callback select-cell(int, int);
+    callback apply-assign();
+    callback hold-minus();
+    callback hold-plus();
+    callback apply-mark();
+    callback undo();
+    callback redo();
+    callback save();
+    callback freeze();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.clip-label;
+                font-size: 16px;
+                vertical-alignment: center;
+            }
+            Button { text: "Undo"; clicked => { root.undo(); } }
+            Button { text: "Redo"; clicked => { root.redo(); } }
+            Button { text: "Save"; clicked => { root.save(); } }
+            Button { text: "Freeze"; clicked => { root.freeze(); } }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            border-width: 1px;
+            border-color: #888;
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                for track[ti] in root.tracks: HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: track.column;
+                        width: 110px;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        height: 34px;
+                        background: #22242a;
+                        for cell[ci] in track.cells: Rectangle {
+                            x: cell.x;
+                            width: cell.width;
+                            height: 34px;
+                            background: cell.selected ? #4a6fa5 : #33363f;
+                            border-width: 1px;
+                            border-color: #111;
+                            Text {
+                                text: cell.asset + "  " + cell.span;
+                                color: #eee;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                clicked => {
+                                    root.select-cell(ti, ci);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Asset:"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.asset-input;
+                width: 180px;
+            }
+            Button { text: "Assign cell"; clicked => { root.apply-assign(); } }
+            Text { text: "Mark:"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.mark-input;
+                width: 120px;
+            }
+            Button { text: "Set mark"; clicked => { root.apply-mark(); } }
+            Button { text: "Hold −"; clicked => { root.hold-minus(); } }
+            Button { text: "Hold +"; clicked => { root.hold-plus(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Command stack:"; vertical-alignment: center; }
+            Text {
+                text: root.status;
+                color: #c33;
+                vertical-alignment: center;
+            }
+        }
+        ListView {
+            height: 110px;
+            for name in root.stack-names: Text {
+                text: name;
+                font-size: 12px;
+            }
+        }
+    }
+}

@@ -17,6 +17,11 @@ path = "src/lib.rs"
 # the clip census gate, 2026-11-30).
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
+# The exposure-sheet track model (OpenToonz Item 1): a
+# self-contained shared-core crate this engine bundles; the
+# census and resolution live there, the clip validator and
+# evaluator consume them here.
+lumen-exposure = { version = "0.1.0", path = "../lumen-exposure" }
 
 [lints.rust]
 unsafe_code = "forbid"

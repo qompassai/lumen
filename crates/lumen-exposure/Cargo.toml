@@ -1,0 +1,21 @@
+[package]
+name = "lumen-exposure"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The exposure-sheet track model: discrete cell assignments (asset id + hold span) for motion-clip documents — census, per-frame resolution, and the document section reader/writer. A self-contained shared-core crate: lumen and torogao each bundle and consume it on their own; neither engine is a dependency of the other, and this crate depends on neither."
+
+[lib]
+name = "lumen_exposure"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip for parity with the clip cores that host the
+# documents this crate's sections ride in: the parser must be
+# correctly rounded so a document reads identically everywhere.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"

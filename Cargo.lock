@@ -3075,8 +3075,29 @@ dependencies = [
 name = "lumen-engine"
 version = "1.0.0"
 dependencies = [
+ "lumen-exposure",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "lumen-exposure"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lumen-exposure-editor"
+version = "0.1.0"
+dependencies = [
+ "lumen-engine",
+ "lumen-exposure",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

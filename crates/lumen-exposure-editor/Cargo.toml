@@ -1,0 +1,32 @@
+[package]
+name = "lumen-exposure-editor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The exposure-sheet editor: a Slint surface over the lumen-exposure track model in a motion-clip document. Every mutation flows through named, data-carrying commands on an inspectable stack (estate editor command-stack standard, 2026-11-30); the editor reads and writes the same clip document format lumen-engine validates and freezes — no second format."
+
+[lib]
+name = "lumen_exposure_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-exposure-editor"
+path = "src/bin/lumen-exposure-editor.rs"
+
+[dependencies]
+lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+lumen-exposure = { version = "0.1.0", path = "../lumen-exposure" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# No workspace-style [lints] forbid here, for the reason
+# lumen-shell records: the binary embeds Slint-generated code
+# whose items carry #[allow(unsafe_code)], which a crate-level
+# forbid overrules (E0453). The library forbids unsafe
+# in-source instead; the binary's hand-written code contains
+# no unsafe blocks.

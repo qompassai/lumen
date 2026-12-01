@@ -44,6 +44,15 @@
 //!   record: the Fyrox adaptation review's C1 spec; the model
 //!   is Fyrox's documented ABSM, adapted clean-room — no
 //!   Fyrox code is carried).
+//! - M8 (`lumen-exposure`, consumed by M1/M2): the
+//!   exposure-sheet track model — discrete cell assignments
+//!   (asset id + hold span) carried as a clip document's
+//!   `exposure` section, censused at validation/freeze time
+//!   and resolved per frame by the evaluator (OpenToonz
+//!   adaptation Item 1, Owner ruling 2026-12-01). The model
+//!   lives in the self-contained `lumen-exposure` crate so
+//!   each engine bundles it on its own; neither engine is a
+//!   dependency of the other.
 //!
 //! Equivalence with the torogao implementation is proven by the
 //! cross-check harness (`tests/clip_golden.rs`, env-gated, plus

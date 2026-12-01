@@ -101,6 +101,7 @@ fn pose(rig: &Rig, matrices: &[[f32; 16]], cells: &[u32]) -> Pose {
                 cell: *cell,
             })
             .collect(),
+        exposure: Vec::new(),
         face: Vec::new(),
         applied_parameters: Vec::new(),
     }

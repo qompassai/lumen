@@ -2064,6 +2064,11 @@ impl BlendEvaluator {
             parameters,
             morphs: morph_values,
             sprites,
+            // Blend graphs compose continuous channels; an
+            // exposure selection is discrete and is resolved
+            // by the session evaluator, not blended — a
+            // graph-built pose carries none.
+            exposure: Vec::new(),
             face: Vec::new(),
             applied_parameters: applied,
         }
