@@ -1445,6 +1445,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-lvn"
+version = "1.0.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "lumen-mcp-server"
 version = "1.0.0"
 dependencies = [
