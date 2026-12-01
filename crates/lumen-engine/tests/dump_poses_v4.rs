@@ -963,7 +963,10 @@ fn index_point_moves_fingers_only() {
 #[test]
 fn dump_poses_v4() {
     use std::io::Write;
-    let out_path = std::env::var("POSE_DUMP_V4_PATH").expect("POSE_DUMP_V4_PATH set");
+    let Ok(out_path) = std::env::var("POSE_DUMP_V4_PATH") else {
+        eprintln!("POSE_DUMP_V4_PATH not set; skipping dump driver");
+        return;
+    };
     let mut file = std::fs::File::create(&out_path).expect("create dump file");
     let mut dump = |file: &mut std::fs::File, name: &str, ev: &BlendEvaluator| {
         let mut hashes = Vec::new();
