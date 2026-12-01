@@ -395,29 +395,71 @@ def reach_error(fk, rig, source_space):
             len(positions[source_chain[0]]),
             len(positions[source_chain[-1]]),
         )
-        for i in range(frames):
-            direction = v_sub(
-                positions[source_chain[-1]][i], positions[source_chain[0]][i]
-            )
-            length = v_len(direction)
-            if length < 1e-12:
-                continue
-            expected = v_add(
-                fk[root_target][i], v_scale(direction, target_len / length)
-            )
-            errors.append(v_dist(expected, fk[effector][i]))
+        # Measure cure (Owner ruling 2026-12-01, mocap RECORD
+        # "Floor investigation" / "Measure cure" sections): HAND
+        # effectors are measured in position form over congruent
+        # chains - target wrist minus target shoulder point,
+        # against lambda * (source wrist minus source clavicle
+        # point), lambda = congruent chain-length ratio. The old
+        # form charged |actual hand - a synthetic full-extension
+        # point| over chains offset by one segment (source
+        # clavicle->fingers vs target clavicle-node->wrist), which
+        # priced the source clip's bend statistics, not placement.
+        # Feet keep the original form unchanged.
+        cured = (
+            effector.endswith("Hand")
+            and len(source_chain) >= 3
+            and len(target_chain) >= 3
+            and target_chain[1] in fk
+            and source_chain[-2] in positions
+        )
+        if cured:
+            src_wrist = source_chain[-2]
+            tgt_shoulder = target_chain[1]
+            tgt_len = chain_length(rig, target_chain[1:])
+            src_len = 0.0
+            for j in range(len(source_chain) - 2):
+                src_len += v_len(
+                    v_sub(
+                        positions[source_chain[j + 1]][0],
+                        positions[source_chain[j]][0],
+                    )
+                )
+            lam = tgt_len / src_len if src_len > 1e-12 else 1.0
+            for i in range(frames):
+                tgt_vec = v_sub(fk[effector][i], fk[tgt_shoulder][i])
+                src_vec = v_sub(
+                    positions[src_wrist][i], positions[source_chain[0]][i]
+                )
+                errors.append(v_len(v_sub(tgt_vec, v_scale(src_vec, lam))))
+        else:
+            for i in range(frames):
+                direction = v_sub(
+                    positions[source_chain[-1]][i], positions[source_chain[0]][i]
+                )
+                length = v_len(direction)
+                if length < 1e-12:
+                    continue
+                expected = v_add(
+                    fk[root_target][i], v_scale(direction, target_len / length)
+                )
+                errors.append(v_dist(expected, fk[effector][i]))
         if not errors:
             report[effector] = {"status": "not_run", "reason": "no usable frames"}
         else:
-            report[effector] = {
+            entry = {
                 "status": "measured",
                 "mean_m": sum(errors) / len(errors),
                 "max_m": max(errors),
                 "frames": len(errors),
                 "target_chain_length_m": target_len,
             }
+            if cured:
+                entry["form"] = "position (measure cure 2026-12-01)"
+                entry["congruent_target_chain_length_m"] = tgt_len
+                entry["lambda"] = lam
+            report[effector] = entry
     return report
-
 
 # ------------------------------------------------------------------
 # Driver
