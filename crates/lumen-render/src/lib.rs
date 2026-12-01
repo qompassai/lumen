@@ -54,6 +54,7 @@
 
 use std::fmt;
 
+pub mod mastering;
 pub mod vector;
 
 use lumen_engine::eval::Pose;
@@ -366,6 +367,19 @@ impl Scene {
     /// Renders one evaluated pose into a frame, under the
     /// rasterization contract in the crate docs.
     pub fn render(&self, rig: &Rig, pose: &Pose) -> RenderResult<FrameBuffer> {
+        let buffer = self.render_premultiplied(rig, pose)?;
+        Ok(FrameBuffer {
+            width: self.stage.width,
+            height: self.stage.height,
+            rgba: quantize(&buffer),
+        })
+    }
+
+    /// The premultiplied f32 framebuffer behind [`Scene::render`]
+    /// (contract rules 1–5), before quantization (rule 6). The
+    /// mastering path (`mastering`) consumes this buffer so
+    /// float output never passes through RGBA8.
+    pub(crate) fn render_premultiplied(&self, rig: &Rig, pose: &Pose) -> RenderResult<Vec<f32>> {
         if pose.sprites.len() != rig.sprites.len() || pose.nodes.len() != rig.nodes.len() {
             return Err(RenderError::new(
                 "LMN-RND-004",
@@ -425,11 +439,7 @@ impl Scene {
                 &pose.nodes[binding.node].matrix,
             )?;
         }
-        Ok(FrameBuffer {
-            width: stage.width,
-            height: stage.height,
-            rgba: quantize(&buffer),
-        })
+        Ok(buffer)
     }
 }
 

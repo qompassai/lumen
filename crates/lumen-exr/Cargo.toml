@@ -1,0 +1,30 @@
+[package]
+name = "lumen-exr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-exr: the shared-core float mastering output — deterministic OpenEXR image sequences in scene-linear f32/half, with freeze identity in the header. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_exr"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-exr"
+path = "src/bin/lumen-exr.rs"
+
+[dependencies]
+# The `exr` crate is the maintained pure-Rust OpenEXR
+# implementation (no C++ FFI; the shared core stays Rust-pure
+# for torogao consumption). default-features is off so the
+# rayon parallel path stays out: the writer runs sequentially
+# (see the determinism contract in src/lib.rs).
+exr = { version = "1.74", default-features = false }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

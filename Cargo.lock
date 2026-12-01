@@ -3101,6 +3101,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-exr"
+version = "0.1.0"
+dependencies = [
+ "exr",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "lumen-garment"
 version = "0.1.0"
 dependencies = [
@@ -3181,8 +3190,10 @@ version = "1.0.0"
 dependencies = [
  "image 0.25.10",
  "lumen-engine",
+ "lumen-exr",
  "lumen-vector",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]

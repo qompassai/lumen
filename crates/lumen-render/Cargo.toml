@@ -13,8 +13,12 @@ path = "src/lib.rs"
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
 lumen-engine = { version = "1.0.0", path = "../lumen-engine" }
+lumen-exr = { version = "0.1.0", path = "../lumen-exr" }
 lumen-vector = { version = "0.1.0", path = "../lumen-vector" }
 sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints.rust]
 unsafe_code = "forbid"
