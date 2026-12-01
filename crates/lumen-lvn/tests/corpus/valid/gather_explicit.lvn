@@ -1,0 +1,20 @@
+@format lvn-script/1
+@title "Gather Sugar"
+
+@state
+    f.met: bool = false shared
+
+* start | "Start"
+    "Before the choice."
+    menu:
+        "Greet her.":
+            set f.met = true
+            "You greet her."
+            jump rejoined
+        "Walk past.":
+            "You walk past."
+            jump rejoined
+
+* rejoined
+    "After the choice, rejoined."
+    end

@@ -1,0 +1,13 @@
+@format lvn-script/1
+@title "Variation"
+@seed 42
+
+@state
+    f.n: int = 0 shared
+
+* ambience | "Ambience"
+    "Smell: {cycle: \"cedar\" | \"rain\" | \"dust\"}; sound: {shuffle: \"a bell\" | \"a voice\" | \"footsteps\"}."
+    set f.n = f.n + 1
+    if f.n < 4:
+        jump ambience
+    end

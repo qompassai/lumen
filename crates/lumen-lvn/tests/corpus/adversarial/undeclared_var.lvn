@@ -1,0 +1,9 @@
+@format lvn-script/1
+@title "Undeclared"
+
+@state
+    f.known: int = 0
+
+* start
+    set f.nope = 1
+    end

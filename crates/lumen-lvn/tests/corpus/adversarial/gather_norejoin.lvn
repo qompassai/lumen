@@ -1,0 +1,9 @@
+@format lvn-script/1
+@title "Gather Without Rejoin"
+
+* start
+    menu:
+        "Leap.":
+            jump start
+        "Drift.":
+            "You drift, and the block ends."
