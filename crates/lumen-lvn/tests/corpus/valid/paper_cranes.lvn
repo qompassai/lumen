@@ -1,0 +1,36 @@
+@format lvn-script/1
+@title "Paper Cranes"
+@seed 7
+
+@state
+    f.money: int = 600 shared
+    f.took_train: bool = false
+    sf.endings_seen: int = 0
+
+@actor rin
+    expressions: neutral, smile, worried
+    color: "#c96f4a"
+
+* platform | "The platform, morning"
+    scene platform_morning with dissolve(600)
+    play music morning_theme fade 1200
+    "The 7:10 was already boarding."
+    show rin neutral at center with movein(400)
+    rin "You're cutting it close.{w} Again."
+    rin smile "I saved you a seat, though."
+    menu:
+        "Take the early train." if f.money >= 400:
+            set f.money = f.money - 400
+            set f.took_train = true
+            jump train_ride
+        "Wait a little longer.":
+            jump platform_wait
+
+* platform_wait | "Platform, waiting"
+    rin worried "The next one is an hour."
+    end
+
+* train_ride | "The 7:10, northbound"
+    scene train_window with fade(800)
+    rin worried "You okay?{w=600} You look pale."
+    end

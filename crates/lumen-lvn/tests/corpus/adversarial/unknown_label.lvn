@@ -1,0 +1,5 @@
+@format lvn-script/1
+@title "Unknown"
+
+* start
+    jump nowhere

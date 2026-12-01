@@ -1,0 +1,9 @@
+@format lvn-script/1
+@title "Expression"
+
+@actor rin
+    expressions: neutral, smile
+
+* start
+    show rin angry at center
+    end

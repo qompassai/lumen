@@ -1,0 +1,12 @@
+[package]
+name = "lumen-lvn"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "LVN (lvn-script/1): lumen's deterministic visual-novel script format - reference compiler and evaluator"
+
+[dependencies]
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

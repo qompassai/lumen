@@ -1,0 +1,38 @@
+@format lvn-script/1
+@title "Staging"
+
+@state
+    f.visits: int = 0 shared
+    f.name: string = "Rin"
+    sf.clears: int = 0
+
+@actor rin
+    expressions: neutral, smile
+    color: "#c96f4a"
+
+@transitions
+    quickfade = fade(200)
+
+* hall | "The hall"
+    scene hall_bg with quickfade
+    show rin neutral at left
+    commit
+    rin "Hello, {f.name}. Visit {f.visits + 1}."
+    if f.visits > 0:
+        rin smile "Back again."
+    else:
+        rin "First time."
+    call bell
+    play sound bell_chime on 2
+    set sf.clears = sf.clears + 1
+    jump done
+
+* bell
+    play sound bell on 1
+    return
+
+* done | "Done"
+    hide rin with fade(300)
+    stop music fade 100
+    "Done."
+    end

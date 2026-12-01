@@ -1,0 +1,8 @@
+@format lvn-script/1
+@title "Duplicate"
+
+* start
+    end
+
+* start
+    end

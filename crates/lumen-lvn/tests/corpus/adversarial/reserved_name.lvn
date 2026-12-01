@@ -1,0 +1,8 @@
+@format lvn-script/1
+@title "Reserved"
+
+@state
+    f.__rng: int = 0
+
+* start
+    end

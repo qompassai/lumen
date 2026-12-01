@@ -1,0 +1,10 @@
+@format lvn-script/1
+@title "Nosave Region"
+
+* gate | "The gate"
+    nosave
+    jump vault
+
+* vault | "The vault"
+    "Inside."
+    end

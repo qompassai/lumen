@@ -1,0 +1,12 @@
+@format lvn-script/1
+@title "Nonshared Flow"
+
+@state
+    f.secret: int = 1
+
+* start
+    menu:
+        "Open it." if f.secret > 0:
+            end
+        "Leave.":
+            end
