@@ -3180,6 +3180,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-viseme"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lyon_algorithms"
 version = "1.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"

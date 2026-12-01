@@ -1,0 +1,25 @@
+[package]
+name = "lumen-viseme"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-viseme: the shared-core viseme contracts — deterministic bake of Rhubarb Lip Sync mouth-shape cues through the torogao-viseme-map/1 table onto Fac_ mouth morph channels at 60 Hz. Lifted from torogao-viseme (NTRanch) 2026-12-01 with contracts unchanged; a self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_viseme"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the
+# same freeze-hash discipline the rest of the workspace
+# holds (serde_json's default parser lands 1 ulp off on
+# a share of 18-digit strings). The conformance suite
+# proves the bake's output bytes are unchanged by it on
+# the shared fixture.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
