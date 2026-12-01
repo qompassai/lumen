@@ -5,7 +5,12 @@
 //! rendered result for the same operation — and refuse the same
 //! planted invalid input with the same refusal.
 //!
-//! Count: 8 tests — 4 validation, 4 adversarial. Each test drives
+//! Count: 22 tests — 13 validation, 9 adversarial (8 from rewrite
+//! #5; 14 added by build-out F7, 2026-12-01: engine replay,
+//! sprite_info, validate_atlas, hf_dataset_upload (dry/refusal
+//! paths only — no real Hugging Face contact), and the five
+//! previously uncovered dual-faced verbs convert, models,
+//! txt2img, img2img, discover). Each test drives
 //! the real binary twice: once as an MCP stdio server (modern
 //! era, the engine_stdio.rs harness pattern) and once as a CLI.
 //! Semantic equality is parsed-JSON equality; the generation
@@ -570,5 +575,474 @@ fn ingest_euler_motion_refused_identically() {
     assert!(
         mcp.contains("euler rotation keys not supported"),
         "refusal names the cause: {mcp}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Build-out F7 (2026-12-01, D2 items T2 + T3): parity for the new
+// CLI faces — `engine replay` (the stateless exception to the
+// engine single-face ruling), `sprite info`, `atlas validate`,
+// `hf upload` — plus the five dual-faced verbs rewrite #5 left
+// uncovered (convert, models, txt2img, img2img, discover).
+// hf_dataset_upload is exercised ONLY on its dry-run and refusal
+// paths: no call in this suite touches the real Hugging Face
+// service (the dry run reads no token and makes no network call;
+// the wrong-sha refusal aborts before token and network).
+// ---------------------------------------------------------------------------
+
+const FACE_RIG: &str = r#"{
+  "format": "lumen-rig/1",
+  "name": "parity-face-mannequin",
+  "nodes": [
+    {"id": "root", "parent": null, "translation": [0.0, 0.0, 0.0]},
+    {"id": "head", "parent": "root", "translation": [0.0, 1.0, 0.0]}
+  ],
+  "parameters": [{"id": "bob", "default": [0.0, 0.0]}],
+  "morphs": [],
+  "sprites": []
+}"#;
+
+/// Drives one MCP session: open the face rig, step 5 frames,
+/// freeze to `record.json` in the project. Returns the freeze
+/// report text.
+fn freeze_a_record(project: &Path) -> String {
+    std::fs::write(project.join("face-rig.json"), FACE_RIG).expect("write face rig");
+    let mut server = RawServer::spawn(project);
+    let opened = server.call_tool(
+        1,
+        "engine_session_open",
+        serde_json::json!({"rig_path": "face-rig.json"}),
+    );
+    let session_id = parse(&opened)["session_id"]
+        .as_u64()
+        .expect("session id in open report");
+    let stepped = server.call_tool(
+        2,
+        "engine_step",
+        serde_json::json!({"session_id": session_id, "frames": 5}),
+    );
+    assert_eq!(parse(&stepped)["frame"], 5, "step lands: {stepped}");
+    let frozen = server.call_tool(
+        3,
+        "engine_session_freeze",
+        serde_json::json!({"session_id": session_id, "path": "record.json"}),
+    );
+    server.shutdown();
+    assert_eq!(parse(&frozen)["format"], "engine-session/1");
+    frozen
+}
+
+fn write_rgba_png(path: &Path, w: u32, h: u32, fill: [u8; 4]) {
+    let img: image::ImageBuffer<image::Rgba<u8>, Vec<u8>> =
+        image::ImageBuffer::from_pixel(w, h, image::Rgba(fill));
+    img.save(path).expect("save png fixture");
+}
+
+// ---------------------------------------------------------------------------
+// Validation (F7)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn engine_replay_cli_round_trip() {
+    // Freeze through MCP, then replay the same record through
+    // both faces: the CLI face must render the identical report.
+    let project = temp_dir("engine-replay");
+    freeze_a_record(&project);
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "engine_session_replay",
+        serde_json::json!({"path": "record.json"}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["engine", "replay", "record.json"]);
+    assert_eq!(cli.code, 0, "CLI replay must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["matches_record"], true);
+    assert_eq!(parse(&mcp)["final_frame"], 5);
+}
+
+#[test]
+fn sprite_info_parity() {
+    let project = temp_dir("sprite-info");
+    write_rgba_png(&project.join("sprite.png"), 8, 8, [10, 20, 30, 255]);
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(1, "sprite_info", serde_json::json!({"path": "sprite.png"}));
+    server.shutdown();
+    let cli = run_cli(&project, &["sprite", "info", "--path", "sprite.png"]);
+    assert_eq!(cli.code, 0, "CLI sprite info must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["width"], 8);
+    assert_eq!(parse(&mcp)["height"], 8);
+}
+
+#[test]
+fn validate_atlas_parity() {
+    let project = temp_dir("atlas");
+    // A contract-shaped atlas: 384x1152 RGBA, one opaque pixel in
+    // cell 0 so exactly one cell carries content.
+    let mut img: image::ImageBuffer<image::Rgba<u8>, Vec<u8>> =
+        image::ImageBuffer::from_pixel(384, 1152, image::Rgba([0, 0, 0, 0]));
+    img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
+    img.save(project.join("atlas.png")).expect("save atlas");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "validate_atlas",
+        serde_json::json!({"path": "atlas.png"}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["atlas", "validate", "--path", "atlas.png"]);
+    assert_eq!(
+        cli.code, 0,
+        "CLI atlas validate must succeed: {}",
+        cli.stdout
+    );
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["valid"], true);
+    assert_eq!(parse(&mcp)["cells_with_content"], 1);
+}
+
+#[test]
+fn hf_upload_dry_run_parity() {
+    // Dry run only: no token read, no network, no real Hugging
+    // Face contact on either face.
+    let project = temp_dir("hf-dry");
+    let bytes = b"parity clip bytes";
+    std::fs::write(project.join("clip.mp4"), bytes).expect("write source");
+    let manifest = serde_json::json!({
+        "files": [{
+            "source": "clip.mp4",
+            "dest": "parity/clip.mp4",
+            "sha256": canon_record::sha256_hex(bytes),
+            "bytes": bytes.len(),
+        }]
+    });
+    std::fs::write(
+        project.join("manifest.json"),
+        serde_json::to_string(&manifest).expect("serialize manifest"),
+    )
+    .expect("write manifest");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "hf_dataset_upload",
+        serde_json::json!({
+            "dataset": "test/parity-dataset",
+            "manifest_path": "manifest.json",
+            "pass_entry": "hf/test",
+            "dry_run": true
+        }),
+    );
+    server.shutdown();
+    let cli = run_cli(
+        &project,
+        &[
+            "hf",
+            "upload",
+            "--dataset",
+            "test/parity-dataset",
+            "--manifest-path",
+            "manifest.json",
+            "--pass-entry",
+            "hf/test",
+            "--dry-run",
+        ],
+    );
+    assert_eq!(cli.code, 0, "CLI hf dry run must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["dry_run"], true);
+    assert_eq!(parse(&mcp)["files"][0]["status"], "planned");
+}
+
+#[test]
+fn canon_convert_parity() {
+    let project = temp_dir("canon-convert");
+    let sha = sfw_store(&project);
+    // 4x2 input in the canon_convert fixture's shape.
+    let mut img: image::ImageBuffer<image::Rgba<u8>, Vec<u8>> = image::ImageBuffer::new(4, 2);
+    img.put_pixel(0, 0, image::Rgba([24, 10, 6, 255]));
+    img.put_pixel(1, 0, image::Rgba([240, 232, 220, 255]));
+    img.save(project.join("in.png")).expect("write input");
+    let measurements = good_measurements_json();
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "canon_convert",
+        serde_json::json!({
+            "handle": HANDLE, "record_sha256": sha, "caller_lane": "qompass",
+            "anchor_sha256": ANCHOR_SHA, "input_path": "in.png",
+            "output_path": "out.png", "measurements": measurements
+        }),
+    );
+    server.shutdown();
+    let cli = run_cli(
+        &project,
+        &[
+            "canon",
+            "convert",
+            "--handle",
+            HANDLE,
+            "--record-sha256",
+            &sha,
+            "--caller-lane",
+            "qompass",
+            "--anchor-sha256",
+            ANCHOR_SHA,
+            "--input-path",
+            "in.png",
+            "--output-path",
+            "out.png",
+            "--measurements",
+            &measurements.to_string(),
+        ],
+    );
+    assert_eq!(cli.code, 0, "CLI convert must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        project.join("out.png").exists(),
+        "convert writes its output"
+    );
+}
+
+#[test]
+fn generation_models_parity_unconfigured() {
+    let project = temp_dir("gen-models");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(1, "lumen_models", serde_json::json!({}));
+    server.shutdown();
+    let cli = run_cli(&project, &["gen", "models"]);
+    assert_eq!(cli.code, 1, "unconfigured CLI models must refuse");
+    assert_eq!(mcp, cli.stdout.trim_end());
+    assert!(
+        mcp.contains("config_missing"),
+        "refusal names config_missing: {mcp}"
+    );
+}
+
+#[test]
+fn generation_txt2img_parity_unconfigured() {
+    let project = temp_dir("gen-txt2img");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(1, "lumen_txt2img", serde_json::json!({"prompt": "a cat"}));
+    server.shutdown();
+    let cli = run_cli(&project, &["gen", "txt2-img", "--prompt", "a cat"]);
+    assert_eq!(cli.code, 1, "unconfigured CLI txt2img must refuse");
+    assert_eq!(mcp, cli.stdout.trim_end());
+    assert!(
+        mcp.contains("config_missing"),
+        "refusal names config_missing: {mcp}"
+    );
+}
+
+#[test]
+fn generation_img2img_parity_unconfigured() {
+    let project = temp_dir("gen-img2img");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "lumen_img2img",
+        serde_json::json!({"prompt": "a cat", "source_path": "/tmp/source.png"}),
+    );
+    server.shutdown();
+    let cli = run_cli(
+        &project,
+        &[
+            "gen",
+            "img2-img",
+            "--prompt",
+            "a cat",
+            "--source-path",
+            "/tmp/source.png",
+        ],
+    );
+    assert_eq!(cli.code, 1, "unconfigured CLI img2img must refuse");
+    assert_eq!(mcp, cli.stdout.trim_end());
+    assert!(
+        mcp.contains("config_missing"),
+        "refusal names config_missing: {mcp}"
+    );
+}
+
+#[test]
+fn discover_parity_unreachable() {
+    // A closed loopback port: both faces classify it unreachable,
+    // deterministically, with no external contact.
+    let project = temp_dir("discover");
+    let endpoint = "http://127.0.0.1:59998";
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "bevy_discover",
+        serde_json::json!({"endpoint": endpoint}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["discover", "--endpoint", endpoint]);
+    assert_eq!(
+        cli.code, 0,
+        "discovery is a report, not a refusal: {}",
+        cli.stdout
+    );
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["reachable"], false);
+}
+
+// ---------------------------------------------------------------------------
+// Adversarial (F7): planted invalid inputs, refused identically
+// ---------------------------------------------------------------------------
+
+#[test]
+fn engine_replay_tampered_record_refused_via_cli() {
+    let project = temp_dir("engine-replay-tamper");
+    freeze_a_record(&project);
+    // One altered argument: the step's frame count 5 -> 6. The
+    // record hash no longer matches, on either face.
+    let text = std::fs::read_to_string(project.join("record.json")).expect("record exists");
+    let mut record: serde_json::Value = serde_json::from_str(&text).expect("record is JSON");
+    assert_eq!(
+        record["calls"][1]["args"]["frames"], 5,
+        "pre-tamper shape: {record}"
+    );
+    record["calls"][1]["args"]["frames"] = serde_json::json!(6);
+    std::fs::write(
+        project.join("record.json"),
+        serde_json::to_string_pretty(&record).expect("serialize tampered"),
+    )
+    .expect("write tampered record");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "engine_session_replay",
+        serde_json::json!({"path": "record.json"}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["engine", "replay", "record.json"]);
+    assert_eq!(
+        cli.code, 1,
+        "tampered record must refuse via CLI: {}",
+        cli.stdout
+    );
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        mcp.contains("LMN-RECORD-HASH"),
+        "refusal names the record hash: {mcp}"
+    );
+}
+
+#[test]
+fn sprite_info_missing_file_refused_identically() {
+    let project = temp_dir("sprite-missing");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(1, "sprite_info", serde_json::json!({"path": "nope.png"}));
+    server.shutdown();
+    let cli = run_cli(&project, &["sprite", "info", "--path", "nope.png"]);
+    assert_eq!(cli.code, 1, "missing sprite must refuse: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+}
+
+#[test]
+fn validate_atlas_missing_file_refused_identically() {
+    let project = temp_dir("atlas-missing");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(1, "validate_atlas", serde_json::json!({"path": "nope.png"}));
+    server.shutdown();
+    let cli = run_cli(&project, &["atlas", "validate", "--path", "nope.png"]);
+    assert_eq!(cli.code, 1, "missing atlas must refuse: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+}
+
+#[test]
+fn hf_upload_wrong_sha_refused_identically() {
+    // The wrong hash aborts locally before any token read or
+    // network call (hf_upload.rs contract), so this adversarial
+    // case never touches the real Hugging Face service either.
+    let project = temp_dir("hf-badsha");
+    std::fs::write(project.join("clip.mp4"), b"real bytes").expect("write source");
+    let manifest = serde_json::json!({
+        "files": [{
+            "source": "clip.mp4",
+            "dest": "parity/clip.mp4",
+            "sha256": "0".repeat(64),
+        }]
+    });
+    std::fs::write(
+        project.join("manifest.json"),
+        serde_json::to_string(&manifest).expect("serialize manifest"),
+    )
+    .expect("write manifest");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "hf_dataset_upload",
+        serde_json::json!({
+            "dataset": "test/parity-dataset",
+            "manifest_path": "manifest.json",
+            "pass_entry": "hf/test",
+            "dry_run": false
+        }),
+    );
+    server.shutdown();
+    let cli = run_cli(
+        &project,
+        &[
+            "hf",
+            "upload",
+            "--dataset",
+            "test/parity-dataset",
+            "--manifest-path",
+            "manifest.json",
+            "--pass-entry",
+            "hf/test",
+        ],
+    );
+    assert_eq!(cli.code, 1, "wrong sha must refuse via CLI: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["kind"], "hash_mismatch");
+}
+
+#[test]
+fn canon_convert_wrong_pin_refused_identically() {
+    let project = temp_dir("canon-convert-badpin");
+    let _sha = sfw_store(&project);
+    write_rgba_png(&project.join("in.png"), 4, 2, [24, 10, 6, 255]);
+    let wrong = "0".repeat(64);
+    let measurements = good_measurements_json();
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "canon_convert",
+        serde_json::json!({
+            "handle": HANDLE, "record_sha256": wrong, "caller_lane": "qompass",
+            "anchor_sha256": ANCHOR_SHA, "input_path": "in.png",
+            "output_path": "out.png", "measurements": measurements
+        }),
+    );
+    server.shutdown();
+    let cli = run_cli(
+        &project,
+        &[
+            "canon",
+            "convert",
+            "--handle",
+            HANDLE,
+            "--record-sha256",
+            &wrong,
+            "--caller-lane",
+            "qompass",
+            "--anchor-sha256",
+            ANCHOR_SHA,
+            "--input-path",
+            "in.png",
+            "--output-path",
+            "out.png",
+            "--measurements",
+            &measurements.to_string(),
+        ],
+    );
+    assert_eq!(cli.code, 1, "wrong pin must refuse via CLI: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        !project.join("out.png").exists(),
+        "a refused convert writes nothing"
     );
 }

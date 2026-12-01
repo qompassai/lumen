@@ -9,10 +9,21 @@
 //! ingest, and generation MCP tools also have CLI faces (`canon`,
 //! `ingest`, `gen`), and `bevy_discover` has `discover`. Each pair runs
 //! through one shared face function in this file, so the two surfaces
-//! cannot drift. The ten `engine_*` session tools are deliberately
-//! MCP-only — a session id names state inside one server process and
-//! a CLI invocation is a fresh process per command (single-face
-//! ruling, LUMEN-PARITY-RECORD.md).
+//! cannot drift. The eleven stateful `engine_*` session tools are
+//! deliberately MCP-only — a session id names state inside one server
+//! process and a CLI invocation is a fresh process per command
+//! (single-face ruling, LUMEN-PARITY-RECORD.md).
+//!
+//! Two exceptions, both stateless and file-in/report-out, so the
+//! single-face ruling's cause does not cover them (build-out F7,
+//! 2026-12-01, adopting drift-audit D2 items T2/T3): (a)
+//! `engine_session_replay` has the CLI face `engine replay <path>` —
+//! replay takes only a record path, is read-only, and opens no live
+//! session, so a fresh CLI process honours it exactly; (b)
+//! `sprite_info`, `validate_atlas`, and `hf_dataset_upload` have the
+//! CLI faces `sprite info`, `atlas validate`, and `hf upload` — the
+//! same shape as `discover`. The remaining eleven engine tools stay
+//! ruled single-face for the session-state cause above.
 //!
 //! As of 0.2.0 (WS2 of the MCP standardization program, decision
 //! D-113) the MCP framing runs on rmcp 3.8.0 and speaks the modern
@@ -184,6 +195,101 @@ enum Command {
         /// Non-loopback hosts are rejected unless LUMEN_ALLOW_REMOTE_BRP=1.
         #[arg(long)]
         endpoint: Option<String>,
+    },
+    /// Engine session records (CLI face of engine_session_replay).
+    Engine {
+        #[command(subcommand)]
+        action: EngineAction,
+    },
+    /// Sprite inspection (CLI face of sprite_info).
+    Sprite {
+        #[command(subcommand)]
+        action: SpriteAction,
+    },
+    /// Atlas validation (CLI face of validate_atlas).
+    Atlas {
+        #[command(subcommand)]
+        action: AtlasAction,
+    },
+    /// Hugging Face dataset backup (CLI face of hf_dataset_upload).
+    Hf {
+        #[command(subcommand)]
+        action: HfAction,
+    },
+}
+
+/// CLI face of `engine_session_replay` — the one engine verb with a
+/// CLI face. Replay is stateless (a record path in, a report out;
+/// it opens no live session), so it is the named exception to the
+/// engine single-face ruling (see the module header).
+#[derive(Subcommand)]
+enum EngineAction {
+    /// Replay an engine-session/1 record against the deterministic
+    /// evaluator and verify every recorded outcome.
+    Replay {
+        /// Project-relative path to an engine-session/1 record.
+        path: String,
+    },
+}
+
+/// CLI face of `sprite_info`: field-for-field the MCP request struct.
+#[derive(Subcommand)]
+enum SpriteAction {
+    /// Report width, height, color type and alpha presence of a
+    /// project .png sprite.
+    Info {
+        /// Project-relative path to a .png sprite.
+        #[arg(long)]
+        path: String,
+    },
+}
+
+/// CLI face of `validate_atlas`: field-for-field the MCP request struct.
+#[derive(Subcommand)]
+enum AtlasAction {
+    /// Validate a .png against the Light Show atlas contract:
+    /// 384x1152, 4x6 grid of 96x192 cells, RGBA.
+    Validate {
+        /// Project-relative path to a candidate Light Show atlas .png.
+        #[arg(long)]
+        path: String,
+    },
+}
+
+/// CLI face of `hf_dataset_upload`: field-for-field the MCP request
+/// struct. The manifest is taken inline as JSON text (or `@path`),
+/// exactly like the canon faces' JSON arguments, or by
+/// `--manifest-path` for the file form the MCP tool also accepts.
+#[derive(Subcommand)]
+enum HfAction {
+    /// Upload generated media to a Hugging Face dataset from a
+    /// manifest, verified by LFS sha256 read-back.
+    Upload {
+        /// Dataset repo id, `namespace/name`.
+        #[arg(long)]
+        dataset: String,
+        /// Manifest JSON file path, relative to the project root.
+        /// Exactly one of --manifest-path / --manifest.
+        #[arg(long)]
+        manifest_path: Option<String>,
+        /// The manifest inline, as JSON text or @path to a JSON file.
+        #[arg(long)]
+        manifest: Option<String>,
+        /// Primo `pass` entry holding the HF token; read at call
+        /// time only, never logged or persisted.
+        #[arg(long)]
+        pass_entry: String,
+        /// Plan only: validate + hash every source locally and
+        /// report what would happen. No token read, no network.
+        #[arg(long, default_value_t = false)]
+        dry_run: bool,
+        /// Commit summary line.
+        #[arg(long)]
+        commit_summary: Option<String>,
+        /// UPLOAD-PENDING flag file path, relative to the project
+        /// root. Removed only after the upload verifies.
+        #[arg(long)]
+        pending_flag_path: Option<String>,
     },
 }
 
@@ -1031,6 +1137,57 @@ fn ingest_clip_face(req: &IngestClipReq) -> Result<String, String> {
     }
 }
 
+fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
+    match sprite_info(root, path) {
+        Ok(info) => Ok(ok_json(&info)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn validate_atlas_face(root: &Path, path: &str) -> Result<String, String> {
+    match validate_atlas(root, path) {
+        Ok(info) => Ok(ok_json(&info)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+async fn discover_face(endpoint: Option<&str>) -> Result<String, String> {
+    match bevy_discover(endpoint).await {
+        Ok(d) => Ok(ok_json(&d)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+/// The replay face behind `engine_session_replay` and
+/// `lumen engine replay`: read the record document under the
+/// project root (the same resolution the engine tools use), then
+/// run the deterministic replay. Stateless and read-only — it
+/// opens no live session — which is why this one engine verb has
+/// a CLI face (see the module header's ruling amendment).
+fn engine_replay_face(root: &Path, path: &str) -> Result<String, String> {
+    let resolved = resolve_json_path(root, path)?;
+    let bytes = std::fs::read(&resolved)
+        .map_err(|e| engine_err("LMN-PATH-NOT-FOUND", format!("{path}: {e}")))?;
+    match lumen::engine_record::replay(&bytes) {
+        Ok(report) => Ok(ok_json(&report)),
+        Err(e) => Err(engine_err(e.code(), e.message().to_string())),
+    }
+}
+
+/// The upload face behind `hf_dataset_upload` and `lumen hf
+/// upload`: same library call, same rendered result; an upload
+/// error renders as the MCP tool's `{error, kind}` object.
+async fn hf_dataset_upload_face(
+    root: &Path,
+    req: &HfDatasetUploadRequest,
+    ctx: &HfUploadContext,
+) -> Result<String, String> {
+    match hf_upload::hf_dataset_upload(root, req, ctx).await {
+        Ok(report) => Ok(ok_json(&report)),
+        Err(e) => Err(serde_json::json!({"error": e.to_string(), "kind": e.kind()}).to_string()),
+    }
+}
+
 async fn gen_status_face(state: &GenerationState) -> Result<String, String> {
     let lane = generation_lane_of(state)?;
     Ok(generation::to_json(&lane.core().status().await))
@@ -1122,20 +1279,22 @@ impl Lumen {
         description = "Report width, height, color type and alpha presence of a project .png sprite."
     )]
     fn sprite_info(&self, Parameters(req): Parameters<SpriteInfoRequest>) -> String {
-        match project_root().and_then(|root| sprite_info(&root, &req.path)) {
-            Ok(info) => ok_json(&info),
-            Err(e) => err_json(e),
-        }
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        sprite_info_face(&root, &req.path).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
         description = "Validate a .png against the Light Show atlas contract: 384x1152, 4x6 grid of 96x192 cells, RGBA."
     )]
     fn validate_atlas(&self, Parameters(req): Parameters<ValidateAtlasRequest>) -> String {
-        match project_root().and_then(|root| validate_atlas(&root, &req.path)) {
-            Ok(info) => ok_json(&info),
-            Err(e) => err_json(e),
-        }
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        validate_atlas_face(&root, &req.path).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -1149,10 +1308,9 @@ impl Lumen {
         description = "Probe a Bevy Remote Protocol endpoint and classify it: BRP-confirmed, JSON-RPC-speaking, unreachable, or not-BRP."
     )]
     async fn bevy_discover(&self, Parameters(req): Parameters<BevyDiscoverRequest>) -> String {
-        match bevy_discover(req.endpoint.as_deref()).await {
-            Ok(d) => ok_json(&d),
-            Err(e) => err_json(e),
-        }
+        discover_face(req.endpoint.as_deref())
+            .await
+            .unwrap_or_else(|rendered| rendered)
     }
 
     // Generation lane folded from atelier (D-143): descriptions,
@@ -1320,7 +1478,8 @@ impl Lumen {
     // that finished generated media uploads to Hugging Face
     // immediately, labelled candidate. Lane-neutral machinery —
     // dataset, manifest and metadata are all parameters; no content
-    // lives in the tool. MCP surface only (no A2A registration).
+    // lives in the tool. No A2A registration; the CLI face is
+    // `lumen hf upload` (build-out F7, D2 item T3).
     #[tool(
         description = "Upload generated media to a Hugging Face dataset from a manifest (manifest_path, or manifest inline): every file's sha256 is asserted before upload, identical remote files are skipped, a different remote hash is a hard stop, metadata rows merge into the dataset's metadata file in the same commit, verified by LFS sha256 read-back; pending_flag_path is removed only after verification passes. Token read from `pass` at runtime (entry named by pass_entry), never logged or persisted. dry_run returns the validated plan (no token read, no network). Errors carry a machine-readable `kind` (secret_unavailable = pass entry unreadable; nothing attempted).",
         annotations(
@@ -1339,10 +1498,9 @@ impl Lumen {
             Err(e) => return err_json(e),
         };
         let ctx = HfUploadContext::production(&req.pass_entry);
-        match hf_upload::hf_dataset_upload(&root, &req, &ctx).await {
-            Ok(report) => ok_json(&report),
-            Err(e) => serde_json::json!({"error": e.to_string(), "kind": e.kind()}).to_string(),
-        }
+        hf_dataset_upload_face(&root, &req, &ctx)
+            .await
+            .unwrap_or_else(|rendered| rendered)
     }
 
     // Engine core (U1-U3, lumen-engine): thin wrappers over
@@ -1357,6 +1515,16 @@ impl Lumen {
     // domain lives in the shared core itself (lumen-engine),
     // which code callers drive directly. See
     // LUMEN-PARITY-RECORD.md.
+    //
+    // Exception (build-out F7, 2026-12-01, adopting drift-audit
+    // D2 item T2): `engine_session_replay` below is NOT covered
+    // by this ruling. Replay names no session id, opens no live
+    // session, and is read-only — a record path in, a report
+    // out — so the session-state cause is factually inapplicable
+    // to it, and it carries the CLI face `lumen engine replay
+    // <path>` through the shared `engine_replay_face`. The
+    // other eleven engine tools remain single-face under the
+    // ruling above.
     #[tool(
         description = "Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact. The snapshot is exactly the canonical pose serialization whose hash engine_step, engine_seek and engine_pose report (one serialization, one hash).",
         annotations(read_only_hint = true, open_world_hint = false)
@@ -1847,14 +2015,11 @@ impl Lumen {
         &self,
         Parameters(req): Parameters<EngineRecordReplayRequest>,
     ) -> String {
-        let bytes = match self.read_engine_document(&req.path) {
-            Ok(bytes) => bytes,
-            Err(e) => return e,
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
         };
-        match lumen::engine_record::replay(&bytes) {
-            Ok(report) => ok_json(&report),
-            Err(e) => engine_err(e.code(), e.message().to_string()),
-        }
+        engine_replay_face(&root, &req.path).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2229,6 +2394,82 @@ fn run_cli_ingest(action: IngestAction) -> i32 {
     }
 }
 
+/// CLI runner for the `engine` face group: replay only — the
+/// stateless exception to the engine single-face ruling.
+fn run_cli_engine(action: EngineAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        EngineAction::Replay { path } => print_face(engine_replay_face(&root, &path)),
+    }
+}
+
+/// CLI runner for the `sprite` face group.
+fn run_cli_sprite(action: SpriteAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        SpriteAction::Info { path } => print_face(sprite_info_face(&root, &path)),
+    }
+}
+
+/// CLI runner for the `atlas` face group.
+fn run_cli_atlas(action: AtlasAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        AtlasAction::Validate { path } => print_face(validate_atlas_face(&root, &path)),
+    }
+}
+
+/// CLI runner for the `hf` face group: builds the same request
+/// struct the MCP tool receives and runs the shared upload face
+/// with the production (pass-held) token context.
+async fn run_cli_hf(action: HfAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        HfAction::Upload {
+            dataset,
+            manifest_path,
+            manifest,
+            pass_entry,
+            dry_run,
+            commit_summary,
+            pending_flag_path,
+        } => {
+            let manifest = match manifest {
+                Some(raw) => match parse_json_arg(&raw).and_then(|v| {
+                    serde_json::from_value(v).map_err(|e| format!("bad manifest argument: {e}"))
+                }) {
+                    Ok(manifest) => Some(manifest),
+                    Err(e) => return usage_error(&e),
+                },
+                None => None,
+            };
+            let req = HfDatasetUploadRequest {
+                dataset,
+                manifest_path,
+                manifest,
+                pass_entry: pass_entry.clone(),
+                dry_run,
+                commit_summary,
+                pending_flag_path,
+            };
+            let ctx = HfUploadContext::production(&pass_entry);
+            print_face(hf_dataset_upload_face(&root, &req, &ctx).await)
+        }
+    }
+}
+
 /// CLI runner for the `gen` face group: builds the generation
 /// state through the same setup as server startup, then runs the
 /// shared generation faces.
@@ -2326,17 +2567,20 @@ async fn run_cli(command: Command) -> i32 {
             | Command::Ingest { .. }
             | Command::Gen { .. }
             | Command::Discover { .. }
+            | Command::Engine { .. }
+            | Command::Sprite { .. }
+            | Command::Atlas { .. }
+            | Command::Hf { .. }
     ) {
         return match command {
             Command::Canon { action } => run_cli_canon(action),
             Command::Ingest { action } => run_cli_ingest(action),
             Command::Gen { action } => run_cli_gen(action).await,
-            Command::Discover { endpoint } => {
-                print_face(match bevy_discover(endpoint.as_deref()).await {
-                    Ok(discovery) => Ok(ok_json(&discovery)),
-                    Err(e) => Err(err_json(e)),
-                })
-            }
+            Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
+            Command::Engine { action } => run_cli_engine(action),
+            Command::Sprite { action } => run_cli_sprite(action),
+            Command::Atlas { action } => run_cli_atlas(action),
+            Command::Hf { action } => run_cli_hf(action).await,
             _ => unreachable!("guarded by matches! above"),
         };
     }
@@ -2345,7 +2589,11 @@ async fn run_cli(command: Command) -> i32 {
         Command::Canon { .. }
         | Command::Ingest { .. }
         | Command::Gen { .. }
-        | Command::Discover { .. } => unreachable!("handled above"),
+        | Command::Discover { .. }
+        | Command::Engine { .. }
+        | Command::Sprite { .. }
+        | Command::Atlas { .. }
+        | Command::Hf { .. } => unreachable!("handled above"),
         Command::Split {
             input,
             frames,
