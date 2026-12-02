@@ -20,6 +20,14 @@
 //!    `name`, or `mesh<index>` when unnamed), truncated to the
 //!    cap with the qualifier preserved, and a `#<n>` counter is
 //!    appended if the qualified form still collides.
+//!    PMX-import/1 exception (cure, 2026-12-01): a GLB whose
+//!    skin extras carry `pmx_provenance` is a `pmx_convert`
+//!    output, and a PMX morph is one model-global channel by
+//!    format definition — the converter repeats the full morph
+//!    set on every mesh. Those channels merge by target name
+//!    (the first carrier in file order owns the merged
+//!    channel); the per-mesh qualification above governs every
+//!    other GLB, where a repeated name is a distinct channel.
 //! 3. **Face flag.** A morph whose GLB target name carries the
 //!    `Fac_` prefix is declared a face channel; no other morph
 //!    is.
@@ -583,6 +591,18 @@ pub fn glb_to_rig(bytes: &[u8], rig_name: &str) -> Result<RigRecord, FactoryErro
             skins.push(joints);
         }
     }
+    // PMX-import/1 outputs (skin extras carrying
+    // `pmx_provenance`, the same test `gltf_ingest` applies)
+    // repeat the model-global PMX morph set on every mesh;
+    // their morph channels merge by target name (ruling 2's
+    // PMX exception in the module docs).
+    let pmx_global_morphs = skins_json.is_some_and(|raw_skins| {
+        raw_skins.iter().any(|skin| {
+            skin.get("extras")
+                .and_then(|extras| extras.get("pmx_provenance"))
+                .is_some()
+        })
+    });
     let mut joint_order: Vec<usize> = Vec::new();
     let mut is_joint: HashSet<usize> = HashSet::new();
     for skin in &skins {
@@ -768,6 +788,7 @@ pub fn glb_to_rig(bytes: &[u8], rig_name: &str) -> Result<RigRecord, FactoryErro
 
     let mut used_morph_ids: HashSet<String> = HashSet::new();
     let mut rig_morphs: Vec<RigMorph> = Vec::new();
+    let mut pmx_emitted: HashSet<String> = HashSet::new();
     let mut lowered_meshes: HashSet<usize> = HashSet::new();
     for (carrier, node) in nodes_json.iter().enumerate() {
         let Some(mesh_index) = node.get("mesh").and_then(Value::as_u64) else {
@@ -825,6 +846,12 @@ pub fn glb_to_rig(bytes: &[u8], rig_name: &str) -> Result<RigRecord, FactoryErro
         let owner_id = node_ids[&owner_joint(carrier)].clone();
         for position in 0..channel_count {
             let raw = target_names.get(position).cloned().unwrap_or_default();
+            if pmx_global_morphs && !raw.is_empty() && !pmx_emitted.insert(raw.clone()) {
+                // A later mesh's copy of a model-global PMX
+                // morph: already emitted under its first
+                // carrier.
+                continue;
+            }
             let base = if raw.is_empty() {
                 format!("morph_{mesh_index}_{position}")
             } else {

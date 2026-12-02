@@ -200,6 +200,37 @@ fn morph_name_collisions_are_qualified_per_mesh() {
     assert_eq!(unique.len(), ids.len());
 }
 
+#[test]
+fn pmx_import_morphs_merge_across_meshes() {
+    // A pmx-import/1-shaped document: the skin carries
+    // `pmx_provenance` extras, and two meshes repeat the same
+    // model-global morph set (the converter's output shape).
+    let doc = json!({
+        "asset": {"version": "2.0", "generator": "lumen-factory pmx-import/1"},
+        "nodes": [
+            {"name": "hips", "children": [1, 2]},
+            {"name": "mesh_a", "mesh": 0, "skin": 0},
+            {"name": "mesh_b", "mesh": 1, "skin": 0}
+        ],
+        "skins": [{"joints": [0],
+                   "extras": {"pmx_provenance": {"converter": "pmx-import/1"}}}],
+        "meshes": [
+            {"name": "BodyA", "primitives": [{"targets": [{}, {}]}],
+             "extras": {"targetNames": ["Fac_Eye_Close", "Smile"]}},
+            {"name": "BodyB", "primitives": [{"targets": [{}, {}]}],
+             "extras": {"targetNames": ["Fac_Eye_Close", "Smile"]}}
+        ]
+    });
+    let record = glb_to_rig(&glb(&doc), "pmxmerge").expect("lowers");
+    let ids: Vec<&str> = record.morphs.iter().map(|m| m.id.as_str()).collect();
+    // The repeated model-global set merges to one channel per
+    // name — not one per (mesh, name) pair.
+    assert_eq!(ids, ["Fac_Eye_Close", "Smile"]);
+    assert_eq!(record.parameters.len(), 2);
+    assert!(record.morphs[0].face);
+    assert!(!record.morphs[1].face);
+}
+
 // ------------------------------------------------------------------
 // Adversarial
 // ------------------------------------------------------------------
