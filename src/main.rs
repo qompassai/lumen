@@ -1006,11 +1006,16 @@ fn generation_lane_of(state: &GenerationState) -> Result<&GenerationLane, String
     }
 }
 
-/// Builds the generation state exactly as server startup does
-/// (`generation::setup`): a present-but-invalid config is an error,
-/// only an absent default config leaves the lane unconfigured.
+/// Builds the generation state exactly as server startup does:
+/// the lazy lane (`generation::setup_lazy`, F18 extended to the MCP
+/// startup path by the Chain-3 cure, 2026-12-01) — construction
+/// hashes no checkpoint, so serving starts immediately under a
+/// configured HOME; a generation job still computes the admission
+/// of exactly the model it selects, in full, before any generation
+/// executes. A present-but-invalid config is an error, only an
+/// absent default config leaves the lane unconfigured.
 fn generation_state_from_setup() -> Result<GenerationState, Box<dyn std::error::Error>> {
-    match generation::setup()? {
+    match generation::setup_lazy()? {
         GenerationSetup::Ready(lane) => Ok(GenerationState::Ready(Arc::new(lane))),
         GenerationSetup::Unconfigured { expected_path } => {
             Ok(GenerationState::Unconfigured { expected_path })
