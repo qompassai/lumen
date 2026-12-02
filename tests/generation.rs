@@ -292,7 +292,18 @@ fn fold_configured_status_and_models_keep_lumen_shape() {
     assert_eq!(status["profile"], "qompass");
     assert_eq!(status["content_class"], "sfw");
     assert_eq!(status["server"]["name"], "lumen");
-    assert_eq!(status["admitted_models"], json!(["iris", "wai"]));
+    // Lazy admission (Chain-3 cure 00fe1ce, 2026-12-02; this
+    // expectation updated 2026-12-02 on the Owner's ruling): the MCP
+    // startup path builds the lazy lane, so a first-call status folds
+    // NO admitted models — admission is computed only when a
+    // generation job selects a model, in full, before any generation
+    // executes (the fold-on-selection half is proven in-process by
+    // src/generation/tests/lazy.rs). The pre-cure eager expectation
+    // (["iris", "wai"] at this line) is exactly what these assertions
+    // guard against: if startup admission regresses to eager, this
+    // first status reports both models and the test fails.
+    assert_eq!(status["admission_mode"], "lazy");
+    assert_eq!(status["admitted_models"], json!([]));
     assert_eq!(status["backend"], "comfyui");
 
     let models: Value =
@@ -307,6 +318,14 @@ fn fold_configured_status_and_models_keep_lumen_shape() {
         .filter_map(|m| m["model"].as_str())
         .collect();
     assert_eq!(admitted, ["iris", "wai"]);
+    // The same lazy contract on the models face: both registrations
+    // are listed, but neither is claimed admitted — each carries
+    // hash_check "not_checked" and not_admitted is empty. An eager
+    // regression would report "match" here instead.
+    for model in models["models"].as_array().expect("models array") {
+        assert_eq!(model["hash_check"], "not_checked", "{model}");
+    }
+    assert_eq!(models["not_admitted"], json!([]));
     // The roster names survive the fold as data (D-144/D-145: no
     // video/music tools exist; these are not tools).
     let unimplemented = models["unimplemented"].as_array().expect("unimplemented");
