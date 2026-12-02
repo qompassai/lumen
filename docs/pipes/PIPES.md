@@ -327,6 +327,28 @@ evidence, each with its own section in PIPELINES-REPORT.md.
   AABBs (dilated). Fixture puppets are TEST plates, labelled as
   such; mechanics never block on keeper art, and art verdicts
   remain the Owner's eye.
+  Driving the sweep gate (`scripts/pipes/sweep_variants.py`)
+  has three prerequisites, in this order — skipping any one
+  fails with an unhandled traceback, not a typed refusal
+  (V1 lane F2, 2026-12-01):
+  1. Build the two rig-core example binaries — the sweep's
+     renderer and its importer are examples of the
+     `lumen-rig-core  crate, not workspace binaries. From the
+     tree root:
+     `cargo build --manifest-path crates/lumen-rig-core/Cargo.toml --example puppet_import --example puppet_render` (the crate carries its own [workspace], so a root-level -p matches nothing)
+     (binaries land in `crates/lumen-rig-core/target/debug/examples/`).
+  2. Author the `.inx` fixture — the Stage-1 fixtures are
+     generated, not checked in:
+     `python3 scripts/pipes/author_fixtures.py <fixture-dir>`
+     writes `props-stratum1.inx` and `outfit-pupil.inx`.
+  3. Import the `.inx` first — the sweep's `<import-dir>`
+     argument is NOT the fixture directory; it is the
+     imported-puppet directory (`model.json` + `puppet.json`
+     + textures) produced by the importer over the same
+     `.inx`:
+     `crates/lumen-rig-core/target/debug/examples/puppet_import <rig.inx> <import-dir>`.
+     Only then run the sweep:
+     `python3 scripts/pipes/sweep_variants.py <rig.inx> <import-dir> <out.json> --render-bin crates/lumen-rig-core/target/debug/examples/puppet_render --record-out <run-record.json>`.
 - **Effects (Stage 2)** ride `lumen-fx/1`, the lane-neutral
   timeline format (in-tree definition: `docs/pipes/FX-FORMAT.md`):
   seeded emitters + curve timelines, fixed-step integer
