@@ -36,7 +36,7 @@ pub const NODES_MAX: usize = 1024;
 /// Maximum parameters in one rig.
 pub const PARAMETERS_MAX: usize = 512;
 /// Maximum morph channels in one rig.
-pub const MORPHS_MAX: usize = 64;
+pub const MORPHS_MAX: usize = 128;
 /// Maximum sprite bindings ("layers") in one rig.
 pub const SPRITES_MAX: usize = 64;
 /// Maximum constraints in one rig (rides + IK chains).

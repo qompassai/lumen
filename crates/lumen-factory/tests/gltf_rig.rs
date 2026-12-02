@@ -231,6 +231,66 @@ fn pmx_import_morphs_merge_across_meshes() {
     assert!(!record.morphs[1].face);
 }
 
+#[test]
+fn pmx_ceiling_counts_merged_channels_not_stamps() {
+    // The ceiling sees the merged model-global count, not the
+    // per-mesh stamp count: two meshes repeating one shared set
+    // of MORPHS_MAX + 1 names stamp 2 * (MORPHS_MAX + 1) targets
+    // but hold MORPHS_MAX + 1 channels, and the refusal names
+    // the merged count.
+    let names: Vec<Value> = (0..=MORPHS_MAX)
+        .map(|i| Value::String(format!("Morph{i}")))
+        .collect();
+    let targets: Vec<Value> = (0..=MORPHS_MAX).map(|_| json!({})).collect();
+    let mesh = |name: &str| {
+        json!({"name": name, "primitives": [{"targets": targets}],
+               "extras": {"targetNames": names}})
+    };
+    let doc = json!({
+        "asset": {"version": "2.0", "generator": "lumen-factory pmx-import/1"},
+        "nodes": [
+            {"name": "hips", "children": [1, 2]},
+            {"name": "mesh_a", "mesh": 0, "skin": 0},
+            {"name": "mesh_b", "mesh": 1, "skin": 0}
+        ],
+        "skins": [{"joints": [0],
+                   "extras": {"pmx_provenance": {"converter": "pmx-import/1"}}}],
+        "meshes": [mesh("BodyA"), mesh("BodyB")]
+    });
+    let err = glb_to_rig(&glb(&doc), "pmxover").unwrap_err();
+    match err {
+        FactoryError::MorphCeiling { count, cap } => {
+            assert_eq!(count, MORPHS_MAX + 1);
+            assert_eq!(cap, MORPHS_MAX);
+        }
+        other => panic!("expected MorphCeiling, got {other}"),
+    }
+    // A shared set of exactly MORPHS_MAX names lowers with
+    // MORPHS_MAX channels (not twice that).
+    let names: Vec<Value> = (0..MORPHS_MAX)
+        .map(|i| Value::String(format!("Morph{i}")))
+        .collect();
+    let targets: Vec<Value> = (0..MORPHS_MAX).map(|_| json!({})).collect();
+    let mesh = |name: &str| {
+        json!({"name": name, "primitives": [{"targets": targets}],
+               "extras": {"targetNames": names}})
+    };
+    let doc = json!({
+        "asset": {"version": "2.0", "generator": "lumen-factory pmx-import/1"},
+        "nodes": [
+            {"name": "hips", "children": [1, 2]},
+            {"name": "mesh_a", "mesh": 0, "skin": 0},
+            {"name": "mesh_b", "mesh": 1, "skin": 0}
+        ],
+        "skins": [{"joints": [0],
+                   "extras": {"pmx_provenance": {"converter": "pmx-import/1"}}}],
+        "meshes": [mesh("BodyA"), mesh("BodyB")]
+    });
+    let record = glb_to_rig(&glb(&doc), "pmxatcap").expect("at-cap lowers");
+    assert_eq!(record.morphs.len(), MORPHS_MAX);
+    assert_eq!(record.parameters.len(), MORPHS_MAX);
+}
+
 // ------------------------------------------------------------------
 // Adversarial
 // ------------------------------------------------------------------

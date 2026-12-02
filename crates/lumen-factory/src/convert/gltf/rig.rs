@@ -64,7 +64,7 @@ use crate::gltf::parse_glb_parts;
 pub const RIG_SCHEMA: &str = "lumen-rig/1";
 /// Maximum morph channels in one rig (mirrors `MORPHS_MAX` in
 /// the engine's rig loader).
-pub const MORPHS_MAX: usize = 64;
+pub const MORPHS_MAX: usize = 128;
 /// Maximum nodes in one rig (mirrors `NODES_MAX`).
 pub const NODES_MAX: usize = 1024;
 /// Maximum id length in bytes (mirrors `ID_BYTES_MAX`).
