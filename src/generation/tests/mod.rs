@@ -2,6 +2,7 @@
 
 mod adversarial;
 mod fixture;
+mod lazy;
 mod provenance;
 mod registry;
 mod validation;

@@ -525,6 +525,25 @@ pub fn atelier(
     )
 }
 
+/// A lazy core (F18): no admission computed at construction.
+pub fn atelier_lazy(
+    tree: &Tree,
+    profile: &str,
+    behavior: Behavior,
+    mode: StartMode,
+    gpu: FakeGpu,
+) -> (TestAtelier, Arc<Seen>) {
+    let config = tree.config(profile);
+    let backend = ComfyBackend::new(config.engine.base_url()).expect("client");
+    let seen = Arc::new(Seen::default());
+    let launcher = FakeLauncher {
+        behavior,
+        seen: seen.clone(),
+        mode,
+    };
+    (Atelier::new_lazy(config, backend, launcher, gpu), seen)
+}
+
 pub fn txt_request() -> crate::generation::service::Txt2ImgRequest {
     serde_json::from_value(
         json!({"model": "iris", "prompt": "an empty concert stage", "width": 64, "height": 48}),

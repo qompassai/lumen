@@ -3,10 +3,16 @@
 //! engine will load (`engine_model_dir/engine_name`) resolves to that same
 //! file.
 //!
-//! Admission is computed once per registered model at startup (hashing ~7 GB
-//! per checkpoint is not per-call work) and is immutable for the life of the
-//! process. Vera and Aria are roster names only in S1: reported as
-//! unimplemented, never admitted.
+//! When admission is computed depends on the core's posture (F18): the
+//! long-lived MCP server's eager core computes every registered model's
+//! record once at startup; the one-shot CLI faces' lazy core computes a
+//! model's record on the first generation job that selects it — in full,
+//! before any generation executes — and caches it only for the life of
+//! that process. There is no cross-process admission cache, so a fresh
+//! process always re-hashes the checkpoint it is about to load and a
+//! tamper can never ride a stale record. A computed record is immutable
+//! for the life of the process. Vera and Aria are roster names only in
+//! S1: reported as unimplemented, never admitted.
 
 use std::collections::BTreeMap;
 use std::io::Read;

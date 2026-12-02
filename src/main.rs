@@ -1018,6 +1018,46 @@ fn generation_state_from_setup() -> Result<GenerationState, Box<dyn std::error::
     }
 }
 
+/// The lazy counterpart for the one-shot CLI faces (F18): no
+/// checkpoint is hashed at construction.
+fn generation_state_from_setup_lazy() -> Result<GenerationState, Box<dyn std::error::Error>> {
+    match generation::setup_lazy()? {
+        GenerationSetup::Ready(lane) => Ok(GenerationState::Ready(Arc::new(lane))),
+        GenerationSetup::Unconfigured { expected_path } => {
+            Ok(GenerationState::Unconfigured { expected_path })
+        }
+    }
+}
+
+/// F18 pre-lane validation for the CLI generation faces: load the
+/// config only (hashes nothing), run the full service validation of
+/// the request against it, and only then build the lazy lane. An
+/// invalid request therefore refuses by name in milliseconds instead
+/// of after an eager admission of every registered checkpoint; a
+/// valid request proceeds to a lane that admits exactly the model it
+/// selects, in full, before any generation executes. Returns the
+/// state to serve the face with, or a rendered refusal / startup
+/// error to print with exit code 1.
+fn generation_state_for_validated(
+    validate: &dyn Fn(
+        &lumen::generation::config::Config,
+    ) -> Result<(), lumen::generation::error::AtelierError>,
+) -> Result<GenerationState, String> {
+    match generation::load_config() {
+        Ok(generation::ConfigSetup::Configured(config)) => match validate(&config) {
+            Ok(()) => match generation::lane_lazy_from_config(config) {
+                Ok(lane) => Ok(GenerationState::Ready(Arc::new(lane))),
+                Err(e) => Err(format!("lumen: error: {e}")),
+            },
+            Err(error) => Err(generation::config_refusal(&config, &error)),
+        },
+        Ok(generation::ConfigSetup::Unconfigured { expected_path }) => {
+            Ok(GenerationState::Unconfigured { expected_path })
+        }
+        Err(e) => Err(format!("lumen: error: {e}")),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Shared tool faces (dual-usability rewrite #5, 2026-12-01): each face
 // is the single implementation behind one MCP tool and its CLI
@@ -2480,16 +2520,27 @@ async fn run_cli_hf(action: HfAction) -> i32 {
 /// state through the same setup as server startup, then runs the
 /// shared generation faces.
 async fn run_cli_gen(action: GenAction) -> i32 {
-    let state = match generation_state_from_setup() {
-        Ok(state) => state,
-        Err(e) => {
-            eprintln!("lumen: error: {e}");
-            return 1;
-        }
-    };
     match action {
-        GenAction::Status => print_face(gen_status_face(&state).await),
-        GenAction::Models { lane } => print_face(gen_models_face(&state, &ModelsRequest { lane })),
+        GenAction::Status => {
+            let state = match generation_state_from_setup_lazy() {
+                Ok(state) => state,
+                Err(e) => {
+                    eprintln!("lumen: error: {e}");
+                    return 1;
+                }
+            };
+            print_face(gen_status_face(&state).await)
+        }
+        GenAction::Models { lane } => {
+            let state = match generation_state_from_setup_lazy() {
+                Ok(state) => state,
+                Err(e) => {
+                    eprintln!("lumen: error: {e}");
+                    return 1;
+                }
+            };
+            print_face(gen_models_face(&state, &ModelsRequest { lane }))
+        }
         GenAction::Txt2Img {
             model,
             prompt,
@@ -2501,24 +2552,36 @@ async fn run_cli_gen(action: GenAction) -> i32 {
             cfg,
             sampler_name,
             scheduler,
-        } => print_face(
-            gen_txt2img_face(
-                &state,
-                Txt2ImgRequest {
-                    model,
-                    prompt,
-                    negative_prompt,
-                    width,
-                    height,
-                    seed,
-                    steps,
-                    cfg,
-                    sampler_name,
-                    scheduler,
-                },
-            )
-            .await,
-        ),
+        } => {
+            let request = Txt2ImgRequest {
+                model,
+                prompt,
+                negative_prompt,
+                width,
+                height,
+                seed,
+                steps,
+                cfg,
+                sampler_name,
+                scheduler,
+            };
+            let state = match generation_state_for_validated(&|config| {
+                generation::validate_txt2img(config, &request)
+            }) {
+                Ok(state) => state,
+                Err(rendered) => {
+                    // A startup error goes to stderr; a validation
+                    // refusal is a face result on stdout. Both exit 1.
+                    if rendered.starts_with("lumen: error:") {
+                        eprintln!("{rendered}");
+                    } else {
+                        println!("{rendered}");
+                    }
+                    return 1;
+                }
+            };
+            print_face(gen_txt2img_face(&state, request).await)
+        }
         GenAction::Img2Img {
             model,
             prompt,
@@ -2532,26 +2595,36 @@ async fn run_cli_gen(action: GenAction) -> i32 {
             cfg,
             sampler_name,
             scheduler,
-        } => print_face(
-            gen_img2img_face(
-                &state,
-                Img2ImgRequest {
-                    model,
-                    prompt,
-                    negative_prompt,
-                    source_path,
-                    denoise,
-                    width,
-                    height,
-                    seed,
-                    steps,
-                    cfg,
-                    sampler_name,
-                    scheduler,
-                },
-            )
-            .await,
-        ),
+        } => {
+            let request = Img2ImgRequest {
+                model,
+                prompt,
+                negative_prompt,
+                source_path,
+                denoise,
+                width,
+                height,
+                seed,
+                steps,
+                cfg,
+                sampler_name,
+                scheduler,
+            };
+            let state = match generation_state_for_validated(&|config| {
+                generation::validate_img2img(config, &request)
+            }) {
+                Ok(state) => state,
+                Err(rendered) => {
+                    if rendered.starts_with("lumen: error:") {
+                        eprintln!("{rendered}");
+                    } else {
+                        println!("{rendered}");
+                    }
+                    return 1;
+                }
+            };
+            print_face(gen_img2img_face(&state, request).await)
+        }
     }
 }
 

@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, Semaphore};
 
-use crate::generation::admission::{Admission, Lane, UNIMPLEMENTED};
+use crate::generation::admission::{Admission, Lane, UNIMPLEMENTED, admit as admit_one};
 use crate::generation::backend::{HistoryState, MediaBackend};
 use crate::generation::config::{Config, Modality};
 use crate::generation::error::{AtelierError, ErrorCode, Result, err};
@@ -435,8 +435,18 @@ struct Observed {
 
 pub struct Atelier<B: MediaBackend, L: Launcher, G: GpuProbe> {
     pub config: Config,
-    /// One record per registered model; keys equal `config.models` keys.
-    pub admissions: BTreeMap<String, Admission>,
+    /// Admission records computed so far, keyed by model id. Eager cores
+    /// (the long-lived MCP server, [`Atelier::new`]) are built with every
+    /// registered model's record computed. Lazy cores
+    /// ([`Atelier::new_lazy`], the one-shot CLI faces) start empty: a
+    /// record is computed — full SHA-256 of that one checkpoint — only
+    /// when a generation job actually selects the model, and is then
+    /// cached for the life of the process. There is no cross-process
+    /// cache: a fresh process re-hashes the model it loads, so a tamper
+    /// can never be admitted off a stale record.
+    pub admissions: StdMutex<BTreeMap<String, Admission>>,
+    /// True when admissions are computed on first generation use.
+    pub admission_lazy: bool,
     pub backend: B,
     lifecycle: Mutex<Lifecycle<L, G>>,
     queue: Semaphore,
@@ -459,6 +469,25 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             admissions.keys().eq(config.models.keys()),
             "admissions must cover exactly the registered models"
         );
+        Self::with_admissions(config, admissions, false, backend, launcher, gpu)
+    }
+
+    /// A core whose admissions are computed lazily: construction hashes
+    /// nothing, read-only faces (`status`, `models`) never hash, and the
+    /// first generation job that selects a model computes that model's
+    /// admission (full SHA-256) before any generation executes.
+    pub fn new_lazy(config: Config, backend: B, launcher: L, gpu: G) -> Self {
+        Self::with_admissions(config, BTreeMap::new(), true, backend, launcher, gpu)
+    }
+
+    fn with_admissions(
+        config: Config,
+        admissions: BTreeMap<String, Admission>,
+        admission_lazy: bool,
+        backend: B,
+        launcher: L,
+        gpu: G,
+    ) -> Self {
         let log = EventLog::open(
             config.active_roots().log_file(config.profile),
             config.profile,
@@ -470,8 +499,10 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             gpu,
         );
         let queue = Semaphore::new(config.limits.queue_depth_max);
+        let precomputed: Vec<Admission> = admissions.values().cloned().collect();
         let atelier = Atelier {
-            admissions,
+            admissions: StdMutex::new(admissions),
+            admission_lazy,
             backend,
             lifecycle: Mutex::new(lifecycle),
             queue,
@@ -482,30 +513,64 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             job_counter: AtomicU64::new(0),
             config,
         };
-        for admission in atelier.admissions.values() {
-            atelier.log.event(
-                if admission.license_alert {
-                    "warn"
-                } else {
-                    "info"
-                },
-                "startup",
-                json!({
-                    "model": admission.model,
-                    "admitted": admission.admitted,
-                    "license": admission.license,
-                    "license_alert": admission.license_alert,
-                }),
-            );
+        for admission in &precomputed {
+            atelier.log_admission("startup", admission);
         }
         atelier
     }
 
-    /// The admission record of a registered model id.
-    pub fn admission(&self, id: &str) -> Result<&Admission> {
-        self.config.model(id)?;
-        // `new` asserted the admission keys equal the registered ids.
-        Ok(&self.admissions[id])
+    fn log_admission(&self, event: &str, admission: &Admission) {
+        self.log.event(
+            if admission.license_alert {
+                "warn"
+            } else {
+                "info"
+            },
+            event,
+            json!({
+                "model": admission.model,
+                "admitted": admission.admitted,
+                "license": admission.license,
+                "license_alert": admission.license_alert,
+            }),
+        );
+    }
+
+    fn admissions_snapshot(&self) -> BTreeMap<String, Admission> {
+        self.admissions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The admission record of a registered model id, computing it on
+    /// first use (full SHA-256 of that model's checkpoint). Generation
+    /// paths call this and `require()` the result before any generation
+    /// executes, so a generation never runs unadmitted — and a record
+    /// is never computed for a model no job selected.
+    pub fn admission(&self, id: &str) -> Result<Admission> {
+        let model = self.config.model(id)?;
+        if let Some(admission) = self.admission_checked(id) {
+            return Ok(admission);
+        }
+        let admission = admit_one(id, model);
+        self.log_admission("admission", &admission);
+        self.admissions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(id.to_string(), admission.clone());
+        Ok(admission)
+    }
+
+    /// The already-computed admission record of a registered model id,
+    /// or `None` if none has been computed in this process. Read-only
+    /// faces use this: they never trigger a checkpoint hash.
+    pub fn admission_checked(&self, id: &str) -> Option<Admission> {
+        self.admissions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(id)
+            .cloned()
     }
 
     fn observed(&self) -> std::sync::MutexGuard<'_, Observed> {
@@ -569,7 +634,8 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             "current_job": observed.current_job,
             "queue_depth": in_use,
             "queue_depth_max": self.config.limits.queue_depth_max,
-            "admitted_models": self.admissions.values()
+            "admission_mode": if self.admission_lazy { "lazy" } else { "eager" },
+            "admitted_models": self.admissions_snapshot().values()
                 .filter(|admission| admission.admitted)
                 .map(|admission| admission.model.as_str())
                 .collect::<Vec<_>>(),
@@ -582,7 +648,12 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
 
     /// `lumen_models`. Lists every registered model (admitted ones under
     /// `models`, the rest under `not_admitted`) with its modality and
-    /// availability (checkpoint file present now). Never starts the engine.
+    /// availability (checkpoint file present now). Never starts the engine
+    /// and never hashes a checkpoint: on a lazy core a model whose
+    /// admission has not been computed in this process is listed under
+    /// `models` with `hash_check: "not_checked"` — present and registered,
+    /// but explicitly NOT claimed admitted; its admission is computed
+    /// when a generation job selects it.
     pub fn models(&self, request: &ModelsRequest) -> Result<Value> {
         let lane = request.lane.as_deref().map(Lane::parse).transpose()?;
         let mut models = Vec::new();
@@ -594,35 +665,59 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
             if !lane.is_none_or(|lane| lane == model_lane) {
                 continue;
             }
-            let admission = self.admission(id)?;
+            let admission = self.admission_checked(id);
             let available =
                 std::fs::metadata(&model.checkpoint_path).is_ok_and(|metadata| metadata.is_file());
-            if admission.admitted {
-                models.push(json!({
-                    "model": id,
-                    "modality": model.modality,
-                    "available": available,
-                    "lane": model_lane,
-                    "capabilities": ["txt2img", "img2img"],
-                    "display_name": admission.display_name,
-                    "source": admission.source,
-                    "notes": model.notes,
-                    "checkpoint": admission.canonical_path,
-                    "sha256": admission.expected_sha256,
-                    "hash_check": "match",
-                    "license": admission.license,
-                    "license_alert": admission.license_alert,
-                    "backend": self.backend.kind(),
-                    "backend_readiness": "on_demand",
-                }));
-            } else {
-                not_admitted.push(json!({
-                    "model": id,
-                    "modality": model.modality,
-                    "available": available,
-                    "refusal_code": admission.refusal_code,
-                    "refusal": admission.refusal,
-                }));
+            match admission {
+                Some(admission) if admission.admitted => {
+                    models.push(json!({
+                        "model": id,
+                        "modality": model.modality,
+                        "available": available,
+                        "lane": model_lane,
+                        "capabilities": ["txt2img", "img2img"],
+                        "display_name": admission.display_name,
+                        "source": admission.source,
+                        "notes": model.notes,
+                        "checkpoint": admission.canonical_path,
+                        "sha256": admission.expected_sha256,
+                        "hash_check": "match",
+                        "license": admission.license,
+                        "license_alert": admission.license_alert,
+                        "backend": self.backend.kind(),
+                        "backend_readiness": "on_demand",
+                    }));
+                }
+                Some(admission) => {
+                    not_admitted.push(json!({
+                        "model": id,
+                        "modality": model.modality,
+                        "available": available,
+                        "refusal_code": admission.refusal_code,
+                        "refusal": admission.refusal,
+                    }));
+                }
+                None => {
+                    // Not yet checked in this process (lazy core): list
+                    // the registration facts only, claiming no admission.
+                    models.push(json!({
+                        "model": id,
+                        "modality": model.modality,
+                        "available": available,
+                        "lane": model_lane,
+                        "capabilities": ["txt2img", "img2img"],
+                        "display_name": model.display_name,
+                        "source": model.source,
+                        "notes": model.notes,
+                        "checkpoint": model.checkpoint_path,
+                        "sha256": model.sha256,
+                        "hash_check": "not_checked",
+                        "license": model.license.clone().unwrap_or_else(|| "UNRECORDED".to_string()),
+                        "license_alert": model.license.is_none(),
+                        "backend": self.backend.kind(),
+                        "backend_readiness": "on_demand",
+                    }));
+                }
             }
         }
         let unimplemented: Vec<Value> = UNIMPLEMENTED

@@ -109,8 +109,9 @@ pub enum GenerationSetup {
 
 /// Resolve and (when present) load the atelier configuration,
 /// following the startup posture in the module docs. A present but
-/// invalid config is an error, never a silent fallback.
-pub fn setup() -> Result<GenerationSetup, AtelierError> {
+/// invalid config is an error, never a silent fallback. Loading the
+/// config hashes nothing: checkpoint admission is separate work.
+pub fn load_config() -> Result<ConfigSetup, AtelierError> {
     let env_path = std::env::var(config::CONFIG_ENV)
         .ok()
         .filter(|value| !value.is_empty())
@@ -119,20 +120,119 @@ pub fn setup() -> Result<GenerationSetup, AtelierError> {
     let home = std::env::var("HOME").ok();
     let path = config::resolve_path(env_path.as_deref(), home.as_deref())?;
     if !named && !path.exists() {
-        return Ok(GenerationSetup::Unconfigured {
+        return Ok(ConfigSetup::Unconfigured {
             expected_path: path,
         });
     }
-    let config = Config::load(&path)?;
-    let admissions = admit_all(&config);
+    Ok(ConfigSetup::Configured(Config::load(&path)?))
+}
+
+/// The config-only half of setup: a loaded config, or the
+/// unconfigured posture. (Named to sit beside [`GenerationSetup`].)
+pub enum ConfigSetup {
+    /// A valid config was loaded; no admission has been computed.
+    Configured(Config),
+    /// No config exists at the resolved path.
+    Unconfigured { expected_path: PathBuf },
+}
+
+fn lane_from_config(config: Config, lazy: bool) -> Result<GenerationLane, AtelierError> {
     let backend = ComfyBackend::new(config.engine.base_url())?;
     let gpu = NvidiaSmi {
         program: PathBuf::from(NVIDIA_SMI),
     };
-    let core = Atelier::new(config, admissions, backend, CommandLauncher, gpu);
-    Ok(GenerationSetup::Ready(GenerationLane {
+    let core = if lazy {
+        Atelier::new_lazy(config, backend, CommandLauncher, gpu)
+    } else {
+        let admissions = admit_all(&config);
+        Atelier::new(config, admissions, backend, CommandLauncher, gpu)
+    };
+    Ok(GenerationLane {
         core: Arc::new(core),
-    }))
+    })
+}
+
+/// Eager setup: every registered model's admission is computed at
+/// startup. This is the long-lived MCP server's posture — the hashing
+/// cost is paid once and `status`/`models` then report computed
+/// admissions for the life of the process.
+pub fn setup() -> Result<GenerationSetup, AtelierError> {
+    match load_config()? {
+        ConfigSetup::Configured(config) => {
+            Ok(GenerationSetup::Ready(lane_from_config(config, false)?))
+        }
+        ConfigSetup::Unconfigured { expected_path } => {
+            Ok(GenerationSetup::Unconfigured { expected_path })
+        }
+    }
+}
+
+/// Lazy setup (F18): construction hashes no checkpoint. Read-only
+/// faces report registrations without claiming admission, and a
+/// generation job computes the admission of exactly the model it
+/// selects — in full, before any generation executes. Used by the
+/// one-shot CLI faces, where eager admission made every call pay a
+/// full SHA-256 of every registered checkpoint (~13 GB, 2m28s for
+/// `gen models` at the V1 validation) and made fast argument
+/// refusals impossible.
+/// Build a lazy lane from an already-loaded config (see
+/// [`setup_lazy`]). Lets a caller load the config once, validate a
+/// request against it, and only then construct the lane.
+pub fn lane_lazy_from_config(config: Config) -> Result<GenerationLane, AtelierError> {
+    lane_from_config(config, true)
+}
+
+/// Validate a `txt2img` request against a loaded config — the full
+/// service validation (model selection, prompt, dimensions, steps,
+/// cfg, sampler, scheduler) — without constructing a lane or hashing
+/// any checkpoint. The CLI face runs this before lane construction
+/// so invalid arguments refuse promptly (F18).
+pub fn validate_txt2img(
+    config: &Config,
+    request: &service::Txt2ImgRequest,
+) -> Result<(), AtelierError> {
+    let template = template::Template::embedded(&template::IRIS_TXT2IMG);
+    service::txt2img_params(config, &template, request).map(|_| ())
+}
+
+/// [`validate_txt2img`] for `img2img` requests. Also admits the
+/// source image (a cheap filesystem check, no hashing): a missing or
+/// out-of-roots source refuses promptly instead of after the selected
+/// model's admission. The service re-admits the source after model
+/// admission on the generation path, exactly as before — this
+/// pre-check only moves the refusal earlier on the CLI face.
+pub fn validate_img2img(
+    config: &Config,
+    request: &service::Img2ImgRequest,
+) -> Result<(), AtelierError> {
+    let template = template::Template::embedded(&template::IRIS_IMG2IMG);
+    service::img2img_params(config, &template, request)?;
+    paths::admit_source(
+        &request.source_path,
+        &config.active_roots().source_roots,
+        config.limits.source_bytes_max,
+    )
+    .map(|_| ())
+}
+
+/// Render a refusal for a pre-lane validation error in the lane's
+/// wire shape: the error object plus the config's profile stamp
+/// (the same stamp [`GenerationLane::refusal`] adds).
+pub fn config_refusal(config: &Config, error: &AtelierError) -> String {
+    let mut value = error.to_json();
+    value["profile"] = serde_json::json!(config.profile.as_str());
+    to_json(&value)
+}
+
+pub fn setup_lazy() -> Result<GenerationSetup, AtelierError> {
+    match load_config()? {
+        ConfigSetup::Configured(config) => {
+            Ok(GenerationSetup::Ready(lane_from_config(config, true)?))
+        }
+        ConfigSetup::Unconfigured { expected_path } => {
+            Ok(GenerationSetup::Unconfigured { expected_path })
+        }
+    }
 }
 
 /// Serialize a tool result exactly as standalone atelier did
