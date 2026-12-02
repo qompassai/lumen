@@ -40,6 +40,7 @@ pub mod mapping;
 pub mod math;
 pub mod mocap;
 pub mod motion;
+pub mod pptr_clip;
 pub mod profile;
 pub mod retarget;
 pub mod smd;
