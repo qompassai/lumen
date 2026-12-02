@@ -3171,15 +3171,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-loadout"
+version = "0.1.0"
+
+[[package]]
+name = "lumen-loops"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-lvn"
 version = "0.1.0"
 dependencies = [
  "sha2",
 ]
-
-[[package]]
-name = "lumen-loadout"
-version = "0.1.0"
 
 [[package]]
 name = "lumen-mcp"

@@ -1,0 +1,16 @@
+[package]
+name = "lumen-loops"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Scarcity-funded session loop (AGW Bunny Garden 2 mechanism, SFW arm): an earn-phase economy whose only sink is a time-boxed venue open on declared days; ordering at the venue accumulates a named state whose level swaps performance/dialogue variant sets at a data-driven threshold. Self-contained shared-core crate: lumen and torogao each bundle the mechanism independently; neither engine is a dependency. Origin lane agw-review-20261201 via torogao-loops F1; content_label sfw (mechanism labelled SFW at source: framing-independent, state labels only)."
+
+[lib]
+name = "lumen_loops"
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
