@@ -77,6 +77,16 @@ pub enum FactoryError {
     /// The GLB is well-formed but carries no VRM extension.
     #[error("not a vrm: {0}")]
     NotVrm(String),
+    /// A GLB flattening to more morph channels than the target
+    /// format admits; refused whole, never silently selected or
+    /// truncated (G-1 ruling 5).
+    #[error("morph ceiling exceeded: {count} morph channels over the lumen-rig/1 cap of {cap}")]
+    MorphCeiling {
+        /// Flattened morph channels found in the GLB.
+        count: usize,
+        /// The target format's cap.
+        cap: usize,
+    },
 }
 
 impl From<std::io::Error> for FactoryError {

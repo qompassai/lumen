@@ -17,7 +17,16 @@
 //! tables (`--emit-profile` on the CLI), so the Torogao-side data
 //! file is machine-derived from the single table source, never
 //! hand-duplicated.
+//!
+//! The `rig` submodule is the G-1 bridge (Owner ruling
+//! 2026-12-01): a Stage 1 GLB lowered to the engine session's
+//! own `lumen-rig/1` rig document — skin joints as nodes,
+//! per-mesh morph targets flattened to unique channels with
+//! `Fac_`-prefix face declarations, and one synthesised
+//! morph-bound parameter per channel.
 
 pub mod ingest;
+pub mod rig;
 
 pub use ingest::{IngestRecord, emit_profile_ron, ingest_glb};
+pub use rig::{MORPHS_MAX, RIG_SCHEMA, RigRecord, glb_to_rig, rig_name_for_path};
