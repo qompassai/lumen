@@ -41,8 +41,10 @@ const REFERENCE: &str = include_str!("fixtures/smd/reference.smd");
 const STATIC_EXTRA: &str = include_str!("fixtures/smd/static_extra.smd");
 const DEFECT_UNKNOWN_ANIMATED: &str = include_str!("fixtures/smd/defect_unknown_animated.smd");
 const WAVE_BST: &str = include_str!("fixtures/smd/wave.bst.json");
-const VALVE_PROFILE_JSON: &str = include_str!("../profiles/valve-biped.json");
-const VALVE_MAPPING_JSON: &str = include_str!("../mappings/valve-biped.json");
+const VALVE_PROFILE_JSON: &str =
+    include_str!("../../../vendor/lumen-ingest/profiles/valve-biped.json");
+const VALVE_MAPPING_JSON: &str =
+    include_str!("../../../vendor/lumen-ingest/mappings/valve-biped.json");
 
 // ---------------------------------------------------------------------
 // Helpers (test-local arithmetic only, mirroring controls.rs)

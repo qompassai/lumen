@@ -8,7 +8,7 @@ description = "The exposure-sheet track model: discrete cell assignments (asset 
 
 [lib]
 name = "lumen_exposure"
-path = "src/lib.rs"
+path = "../../vendor/lumen-exposure/src/lib.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -8,7 +8,7 @@
 //! rig and clip documents the session ran on (pinned by canonical
 //! SHA-256), and the final evaluated state — so the record is
 //! inspectable without a live session and replayable against the
-//! deterministic evaluator (`lumen_engine::eval::EngineSession`).
+//! deterministic evaluator (`crate::engine::eval::EngineSession`).
 //!
 //! Replay contract: calls are re-applied in sequence order to a
 //! fresh evaluator session built from the embedded documents.
@@ -30,7 +30,7 @@
 //!
 //! Integrity: `record_sha256` is the SHA-256 of the canonical
 //! form of the whole record with `record_sha256` itself blanked
-//! (the estate canonical JSON writer, `lumen_engine::canonical`).
+//! (the estate canonical JSON writer, `crate::engine::canonical`).
 //! Embedded documents carry their own canonical SHA-256, checked
 //! against the session head and the call outcomes at replay. An
 //! altered argument therefore refuses by hash before any call is
@@ -43,9 +43,9 @@
 
 #![forbid(unsafe_code)]
 
-use lumen_engine::canonical::{sha256_hex, to_canonical_json};
-use lumen_engine::eval::EngineSession;
-use lumen_engine::rig::Rig;
+use crate::engine::canonical::{sha256_hex, to_canonical_json};
+use crate::engine::eval::EngineSession;
+use crate::engine::rig::Rig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -73,7 +73,7 @@ pub const RECORD_BYTES_MAX: usize = 64 * 1024 * 1024;
 
 /// A typed session-record refusal: a stable `LMN-RECORD-*` /
 /// `LMN-REPLAY-*` code plus a bounded human-readable message,
-/// mirroring `lumen_engine::eval::EvalError`'s shape so the tool
+/// mirroring `crate::engine::eval::EvalError`'s shape so the tool
 /// layer can surface both the same way.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordError {

@@ -9,9 +9,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_record::{Measurements, Refusal};
 use image::{ImageBuffer, Rgba};
 use lumen::canon::{ConvertRequest, canon_convert};
+use lumen::canon_record::{Measurements, Refusal};
 
 const ANCHOR_SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const AUTHORITY_SHA: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -58,7 +58,7 @@ fn store(root: &Path, lane: &str, character: &str, record: &serde_json::Value) -
     std::fs::create_dir_all(&dir).expect("store dir");
     let bytes = serde_json::to_vec(record).expect("serialize");
     std::fs::write(dir.join(format!("{character}.json")), &bytes).expect("write record");
-    canon_record::sha256_hex(&bytes)
+    lumen::canon_record::sha256_hex(&bytes)
 }
 
 fn sfw_store(root: &Path) -> String {

@@ -30,7 +30,6 @@
 //! declaration — a profile whose declared handedness
 //! contradicts its derived basis determinant does not parse.
 
-#![forbid(unsafe_code)]
 
 pub mod asfamc;
 pub mod bvh;

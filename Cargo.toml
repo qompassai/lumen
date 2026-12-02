@@ -37,11 +37,16 @@ schemars = "1"
 image = { version = "0.25", default-features = false, features = ["png", "gif"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
 base64 = "0.22"
-# Canon machinery (B2, D-292/D-312): canon-record/1 format, handle
-# protocol, proportion + register band gate (crates/lumen-canon).
-canon-record = { package = "lumen-canon", version = "0.1.1", path = "crates/lumen-canon" }
-lumen-engine = { version = "0.1.0", path = "crates/lumen-engine" }
-lumen-ingest = { version = "0.1.0", path = "crates/lumen-ingest" }
+# Canon machinery (B2, D-292/D-312), the engine core, the ingest
+# retarget core, and the exposure model are NOT registry dependencies
+# of this package: their single source of truth lives under vendor/
+# and is compiled into this crate as modules (see src/lib.rs), so the
+# published lumen-mcp artefact is self-contained. The workspace
+# crates lumen-canon / lumen-engine / lumen-ingest / lumen-exposure
+# consume the same vendor/ sources through their [lib] path, so
+# development builds and tests see identical code (Owner ruling
+# 2026-12-02: vendor into the root package; the internal crates stay
+# publish = false and are never published themselves).
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"

@@ -17,11 +17,11 @@
 //! `SourceMotion` from it is surface plumbing here, mirroring the
 //! C-03 driver's reader. Euler rotation keys are refused, as there.
 
-use lumen_engine::rig::Rig;
-use lumen_ingest::mapping::Mapping;
-use lumen_ingest::motion::{JointChannel, JointKey, MorphChannel, RotationKey, SourceMotion};
-use lumen_ingest::profile::Profile;
-use lumen_ingest::retarget::{DeviationBounds, IngestRequest, ingest};
+use crate::engine::rig::Rig;
+use crate::ingest_core::mapping::Mapping;
+use crate::ingest_core::motion::{JointChannel, JointKey, MorphChannel, RotationKey, SourceMotion};
+use crate::ingest_core::profile::Profile;
+use crate::ingest_core::retarget::{DeviationBounds, IngestRequest, ingest};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -174,7 +174,7 @@ pub fn ingest_clip(req: &IngestClipReq) -> Result<Value, String> {
         rate_num: req.rate_num,
         rate_den: req.rate_den,
         bounds: DeviationBounds::default(),
-        rotation_mode: lumen_ingest::retarget::RotationMode::WorldDelta,
+        rotation_mode: crate::ingest_core::retarget::RotationMode::WorldDelta,
         contact_lock: false,
     };
     let out = ingest(&profile, &mapping, &rig, &rig_doc, &motion, &request)

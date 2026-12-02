@@ -13,11 +13,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use canon_record::{GateVerdict, Measurements, Refusal};
 use lumen::canon::{
     GateRequest, GenerateRequest, InputKind, JobInput, JobOutput, ResolveRequest, canon_gate,
     canon_generate, canon_resolve, verify_receipt,
 };
+use lumen::canon_record::{GateVerdict, Measurements, Refusal};
 
 const ANCHOR_SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const AUTHORITY_SHA: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -75,7 +75,7 @@ fn sfw_store(root: &Path) -> String {
     std::fs::create_dir_all(&dir).expect("store dir");
     let bytes = serde_json::to_vec(&record).expect("serialize");
     std::fs::write(dir.join("testchar.json"), &bytes).expect("write record");
-    canon_record::sha256_hex(&bytes)
+    lumen::canon_record::sha256_hex(&bytes)
 }
 
 fn opal_store(root: &Path) -> String {
@@ -83,7 +83,7 @@ fn opal_store(root: &Path) -> String {
     let dir = root.join("canon").join("ntranch");
     std::fs::create_dir_all(&dir).expect("store dir");
     std::fs::write(dir.join("opal.json"), &bytes).expect("write record");
-    canon_record::sha256_hex(&bytes)
+    lumen::canon_record::sha256_hex(&bytes)
 }
 
 fn good_measurements() -> Measurements {
@@ -130,7 +130,7 @@ fn good_job() -> GenerateRequest {
         caller_lane: "qompass".into(),
         anchor_role: "primary".into(),
         backend: "fixture-backend".into(),
-        params: canon_record::ChainParams {
+        params: lumen::canon_record::ChainParams {
             seed: Some(7),
             denoise: Some(0.5),
             steps: Some(20),
@@ -192,10 +192,10 @@ fn opal_ardent_passes_through_absorbed_gate() {
     // (which requires them) is not used here; the absorbed B1 band
     // gate is the surface under test, via the crate directly and
     // via a record resolved through lumen's store.
-    let record: canon_record::CanonRecord =
+    let record: lumen::canon_record::CanonRecord =
         serde_json::from_str(&fixture("opal-record.json")).expect("record");
     assert_eq!(
-        canon_record::gate_bands(&record, &measurements("measurements-ardent-r2.json")),
+        lumen::canon_record::gate_bands(&record, &measurements("measurements-ardent-r2.json")),
         GateVerdict::Pass
     );
     let s = canon_resolve(
@@ -408,9 +408,9 @@ fn adv_receipt_tampering_detected() {
 
 #[test]
 fn adv_opal_v1_fatter_refuses_all_six_bands() {
-    let record: canon_record::CanonRecord =
+    let record: lumen::canon_record::CanonRecord =
         serde_json::from_str(&fixture("opal-record.json")).expect("record");
-    match canon_record::gate_bands(&record, &measurements("measurements-v1-fatter.json")) {
+    match lumen::canon_record::gate_bands(&record, &measurements("measurements-v1-fatter.json")) {
         GateVerdict::Refused(Refusal::DriftDetected { failures }) => {
             assert_eq!(failures.len(), 6, "failures: {failures:?}");
         }
@@ -420,9 +420,10 @@ fn adv_opal_v1_fatter_refuses_all_six_bands() {
 
 #[test]
 fn adv_opal_v2_refuses_exactly_the_four_residuals() {
-    let record: canon_record::CanonRecord =
+    let record: lumen::canon_record::CanonRecord =
         serde_json::from_str(&fixture("opal-record.json")).expect("record");
-    match canon_record::gate_bands(&record, &measurements("measurements-v2-corrected.json")) {
+    match lumen::canon_record::gate_bands(&record, &measurements("measurements-v2-corrected.json"))
+    {
         GateVerdict::Refused(Refusal::DriftDetected { failures }) => {
             assert_eq!(failures.len(), 4, "failures: {failures:?}");
         }

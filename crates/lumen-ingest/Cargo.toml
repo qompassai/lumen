@@ -8,7 +8,7 @@ description = "lumen ingest retarget core (format-ingest plan Phase 0): skeleton
 
 [lib]
 name = "lumen_ingest"
-path = "src/lib.rs"
+path = "../../vendor/lumen-ingest/src/lib.rs"
 
 [dependencies]
 lumen-engine = { version = "0.1.0", path = "../lumen-engine" }

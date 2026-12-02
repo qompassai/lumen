@@ -58,7 +58,6 @@
 //! cross-check harness (`tests/clip_golden.rs`, env-gated, plus
 //! the recorded manual gate), never assumed.
 
-#![forbid(unsafe_code)]
 
 pub mod blend;
 pub mod canonical;

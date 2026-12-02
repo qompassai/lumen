@@ -24,9 +24,11 @@ use lumen_ingest::motion::{JointChannel, JointKey, MorphChannel, RotationKey, So
 use lumen_ingest::profile::{Profile, registered_profile};
 use lumen_ingest::retarget::{DeviationBounds, IngestRequest, RotationMode, ingest};
 
-const VALVE_PROFILE_JSON: &str = include_str!("../profiles/valve-biped.json");
-const CMU_PROFILE_JSON: &str = include_str!("../profiles/cmu-bvh.json");
-const VALVE_MAPPING_JSON: &str = include_str!("../mappings/valve-biped.json");
+const VALVE_PROFILE_JSON: &str =
+    include_str!("../../../vendor/lumen-ingest/profiles/valve-biped.json");
+const CMU_PROFILE_JSON: &str = include_str!("../../../vendor/lumen-ingest/profiles/cmu-bvh.json");
+const VALVE_MAPPING_JSON: &str =
+    include_str!("../../../vendor/lumen-ingest/mappings/valve-biped.json");
 
 // ---------------------------------------------------------------------
 // Helpers (test-local arithmetic only)
@@ -780,7 +782,7 @@ fn refusal_unmapped_joint_names_the_joint() {
     let profile = registered_profile("cmu-bvh").expect("profile");
     // Delete the Head pair from the CMU mapping: Head is
     // then neither mapped nor drop-listed.
-    let cmu_mapping_json = include_str!("../mappings/cmu-bvh.json");
+    let cmu_mapping_json = include_str!("../../../vendor/lumen-ingest/mappings/cmu-bvh.json");
     let mut doc: Value = serde_json::from_str(cmu_mapping_json).expect("json");
     let removed = doc["joints"]
         .as_object_mut()
@@ -835,7 +837,7 @@ fn refusal_unknown_motion_joint_names_it() {
 fn refusal_dropping_a_required_joint() {
     let (rig, _) = rig();
     let profile = registered_profile("cmu-bvh").expect("profile");
-    let cmu_mapping_json = include_str!("../mappings/cmu-bvh.json");
+    let cmu_mapping_json = include_str!("../../../vendor/lumen-ingest/mappings/cmu-bvh.json");
     let mut doc: Value = serde_json::from_str(cmu_mapping_json).expect("json");
     doc["joints"]
         .as_object_mut()

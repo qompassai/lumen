@@ -53,6 +53,8 @@ use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use lumen::cli::{self, CLI_DEFAULT_HEIGHT, CLI_DEFAULT_WIDTH};
+use lumen::engine::eval::EngineSession;
+use lumen::engine::rig::Rig;
 use lumen::generation::{
     self, GenerationLane, GenerationSetup,
     service::{Img2ImgRequest, ModelsRequest, Txt2ImgRequest},
@@ -64,8 +66,6 @@ use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
-use lumen_engine::eval::EngineSession;
-use lumen_engine::rig::Rig;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
@@ -919,7 +919,7 @@ fn append_delivery_ledger(
 
 /// Serializes a session pose in the engine tools' output
 /// shape (bounded by the rig's own node/parameter caps).
-fn pose_json(pose: &lumen_engine::eval::Pose) -> serde_json::Value {
+fn pose_json(pose: &lumen::engine::eval::Pose) -> serde_json::Value {
     serde_json::json!({
         "frame": pose.frame,
         "pose_hash": pose.hash(),
@@ -945,7 +945,7 @@ fn pose_json(pose: &lumen_engine::eval::Pose) -> serde_json::Value {
     })
 }
 
-fn canon_err(e: canon_record::Refusal) -> String {
+fn canon_err(e: lumen::canon_record::Refusal) -> String {
     serde_json::to_string(&e).unwrap_or_else(|_| e.to_string())
 }
 
@@ -1091,10 +1091,11 @@ fn canon_resolve_face(root: &Path, req: CanonResolveRequest) -> Result<String, S
 }
 
 fn canon_gate_face(root: &Path, req: CanonGateRequest) -> Result<String, String> {
-    let measurements: canon_record::Measurements = match serde_json::from_value(req.measurements) {
-        Ok(m) => m,
-        Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
-    };
+    let measurements: lumen::canon_record::Measurements =
+        match serde_json::from_value(req.measurements) {
+            Ok(m) => m,
+            Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
+        };
     match lumen::canon::canon_gate(
         root,
         &lumen::canon::GateRequest {
@@ -1126,7 +1127,7 @@ fn canon_generate_face(root: &Path, req: CanonGenerateRequest) -> Result<String,
     }
     let mut outputs = Vec::new();
     for output in req.outputs.unwrap_or_default() {
-        let measurements: canon_record::Measurements =
+        let measurements: lumen::canon_record::Measurements =
             match serde_json::from_value(output.measurements) {
                 Ok(m) => m,
                 Err(e) => return Err(err_json(format!("bad output measurements: {e}"))),
@@ -1143,7 +1144,7 @@ fn canon_generate_face(root: &Path, req: CanonGenerateRequest) -> Result<String,
         caller_lane: req.caller_lane,
         anchor_role: req.anchor_role,
         backend: req.backend,
-        params: canon_record::ChainParams {
+        params: lumen::canon_record::ChainParams {
             seed: req.params.seed,
             denoise: req.params.denoise,
             steps: req.params.steps,
@@ -1160,10 +1161,11 @@ fn canon_generate_face(root: &Path, req: CanonGenerateRequest) -> Result<String,
 }
 
 fn canon_convert_face(root: &Path, req: CanonConvertRequest) -> Result<String, String> {
-    let measurements: canon_record::Measurements = match serde_json::from_value(req.measurements) {
-        Ok(m) => m,
-        Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
-    };
+    let measurements: lumen::canon_record::Measurements =
+        match serde_json::from_value(req.measurements) {
+            Ok(m) => m,
+            Err(e) => return Err(err_json(format!("bad measurements: {e}"))),
+        };
     match lumen::canon::canon_convert(
         root,
         &lumen::canon::ConvertRequest {
@@ -1555,7 +1557,7 @@ impl Lumen {
     }
 
     // Engine core (U1-U3, lumen-engine): thin wrappers over
-    // lumen_engine::eval::EngineSession. Alphabetical within
+    // lumen::engine::eval::EngineSession. Alphabetical within
     // this block.
     //
     // Deliberately MCP-only (single-face ruling, dual-usability
@@ -1699,7 +1701,7 @@ impl Lumen {
                 return engine_err("LMN-PATH-NOT-FOUND", format!("{}: {e}", req.source_path));
             }
         };
-        let asset_sha256 = canon_record::sha256_hex(&bytes);
+        let asset_sha256 = lumen::canon_record::sha256_hex(&bytes);
         // The arguments the session record will carry for this
         // call, captured before `measurements` moves into the
         // gate. The call is logged only after the delivery
@@ -1714,7 +1716,7 @@ impl Lumen {
             "anchor_sha256": req.anchor_sha256,
             "measurements": req.measurements,
         });
-        let measurements: canon_record::Measurements =
+        let measurements: lumen::canon_record::Measurements =
             match serde_json::from_value(req.measurements) {
                 Ok(m) => m,
                 Err(e) => return err_json(format!("bad measurements: {e}")),
@@ -1736,7 +1738,7 @@ impl Lumen {
             Ok(verdict) => verdict,
             Err(e) => return canon_err(e),
         };
-        if let canon_record::GateVerdict::Refused(refusal) = verdict {
+        if let lumen::canon_record::GateVerdict::Refused(refusal) = verdict {
             return canon_err(refusal);
         }
         // Provenance: the record's keeper-chain head, read back
@@ -1798,7 +1800,7 @@ impl Lumen {
         };
         recorded
             .session
-            .bind_delivery(lumen_engine::eval::DeliveredAsset {
+            .bind_delivery(lumen::engine::eval::DeliveredAsset {
                 handle: req.handle.clone(),
                 node: node.clone(),
                 source_path: req.source_path.clone(),

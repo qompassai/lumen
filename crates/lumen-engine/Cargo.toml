@@ -8,7 +8,7 @@ description = "lumen engine core (U1): torogao-motion-clip/2 format, lumen rig d
 
 [lib]
 name = "lumen_engine"
-path = "src/lib.rs"
+path = "../../vendor/lumen-engine/src/lib.rs"
 
 [dependencies]
 # float_roundtrip: the parser must be correctly rounded, or a

@@ -7,7 +7,7 @@ license = "Apache-2.0"
 
 [lib]
 name = "canon_record"
-path = "src/lib.rs"
+path = "../../vendor/lumen-canon/src/lib.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

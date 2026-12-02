@@ -275,7 +275,7 @@ fn delivery_project(project: &std::path::Path) -> String {
     std::fs::create_dir_all(&dir).expect("store dir");
     let bytes = serde_json::to_vec(&record).expect("serialize record");
     std::fs::write(dir.join("testchar.json"), &bytes).expect("write record");
-    lumen_engine::canonical::sha256_hex(&bytes)
+    lumen::engine::canonical::sha256_hex(&bytes)
 }
 
 fn good_measurements_json() -> serde_json::Value {
@@ -691,9 +691,9 @@ fn removed_call_with_repaired_hash_diverges_by_name() {
         entry["seq"] = serde_json::json!(index + 1);
     }
     record["record_sha256"] = serde_json::json!("");
-    let canonical = lumen_engine::canonical::to_canonical_json(&record);
+    let canonical = lumen::engine::canonical::to_canonical_json(&record);
     record["record_sha256"] =
-        serde_json::json!(lumen_engine::canonical::sha256_hex(canonical.as_bytes()));
+        serde_json::json!(lumen::engine::canonical::sha256_hex(canonical.as_bytes()));
     std::fs::write(
         project.join("record.json"),
         serde_json::to_string_pretty(&record).expect("serialize edited"),

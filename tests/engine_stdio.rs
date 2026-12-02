@@ -366,7 +366,7 @@ fn delivery_project(project: &std::path::Path, with_asset: bool) -> String {
     std::fs::create_dir_all(&dir).expect("store dir");
     let bytes = serde_json::to_vec(&record).expect("serialize record");
     std::fs::write(dir.join("testchar.json"), &bytes).expect("write record");
-    canon_record::sha256_hex(&bytes)
+    lumen::canon_record::sha256_hex(&bytes)
 }
 
 fn good_measurements_json() -> serde_json::Value {
@@ -438,7 +438,7 @@ fn ledger_path(project: &std::path::Path) -> PathBuf {
 fn engine_deliver_asset_binds_and_ledgers_on_gate_pass() {
     let project = temp_dir("deliver");
     let record_sha = delivery_project(&project, true);
-    let asset_sha = canon_record::sha256_hex(ASSET_BYTES);
+    let asset_sha = lumen::canon_record::sha256_hex(ASSET_BYTES);
     let mut server = RawServer::spawn(&project);
     let session_id = open_delivery_session(&mut server);
     let frames = server.exchange(

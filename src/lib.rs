@@ -38,6 +38,38 @@ pub mod text;
 pub mod upscale;
 pub mod vrm;
 
+// Vendored shared-core crates (Owner ruling 2026-12-02): the single
+// source of truth for lumen-canon, lumen-engine, lumen-ingest, and
+// lumen-exposure lives under vendor/ and is compiled into this crate
+// as modules, so the published lumen-mcp artefact is self-contained
+// (the internal crates are publish = false by design and are never
+// published themselves). The workspace crates of the same names
+// consume the identical vendor/ sources through their [lib] path,
+// so development and the published artefact build the same code.
+#[path = "../vendor/lumen-canon/src/lib.rs"]
+pub mod canon_record;
+#[path = "../vendor/lumen-engine/src/lib.rs"]
+pub mod engine;
+#[path = "../vendor/lumen-exposure/src/lib.rs"]
+pub mod exposure;
+#[path = "../vendor/lumen-ingest/src/lib.rs"]
+pub mod ingest_core;
+
+// The vendored sources address each other — and their own modules —
+// by the names they carry as standalone crates (`lumen_engine::…`,
+// `lumen_exposure::…`, `crate::clip::…`). The aliases and re-exports
+// below keep those spellings resolving to the modules above, so the
+// vendored files stay byte-identical in both contexts.
+extern crate self as lumen_engine;
+extern crate self as lumen_exposure;
+
+pub use canon_record::{gate, handle, model, refusal, validate};
+pub use engine::{blend, canonical, clip, eval, face, multiplane, rig};
+pub use exposure::*;
+pub(crate) use ingest_core::malformed;
+pub use ingest_core::{ADAPTER_ID, IngestResult};
+pub use ingest_core::{IngestError, mapping, math, motion, profile, retarget, vmd};
+
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;

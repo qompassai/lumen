@@ -40,7 +40,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use canon_record::{
+use crate::canon_record::{
     CanonHandle, CanonRecord, ChainParams, GateVerdict, Lane, Measurements, Refusal, gate_all,
     resolve, sha256_hex,
 };
@@ -337,7 +337,7 @@ pub fn canon_generate(root: &Path, req: &GenerateRequest) -> Result<GenerationRe
 
     // Input shape: every input hash-pinned.
     for input in &req.inputs {
-        if !canon_record::is_sha256_hex(&input.sha256) {
+        if !crate::canon_record::is_sha256_hex(&input.sha256) {
             return Err(Refusal::MalformedRecord {
                 detail: format!("input {:?} sha256 is not a digest", input.handle),
             });
@@ -415,7 +415,7 @@ pub fn canon_generate(root: &Path, req: &GenerateRequest) -> Result<GenerationRe
     let mut receipt_outputs = Vec::new();
     let mut drift: Option<Refusal> = None;
     for output in &req.outputs {
-        if !canon_record::is_sha256_hex(&output.sha256) {
+        if !crate::canon_record::is_sha256_hex(&output.sha256) {
             return Err(Refusal::MalformedRecord {
                 detail: format!("output {:?} sha256 is not a digest", output.handle),
             });

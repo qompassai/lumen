@@ -24,7 +24,6 @@
 //! a typed refusal carrying the clip format's `TG-CLIP-*`
 //! vocabulary. Nothing is repaired or clamped here.
 
-#![forbid(unsafe_code)]
 
 use std::fmt;
 

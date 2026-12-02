@@ -205,7 +205,7 @@ fn sfw_store(root: &Path) -> String {
     std::fs::create_dir_all(&dir).expect("store dir");
     let bytes = serde_json::to_vec(&record).expect("serialize");
     std::fs::write(dir.join("testchar.json"), &bytes).expect("write record");
-    canon_record::sha256_hex(&bytes)
+    lumen::canon_record::sha256_hex(&bytes)
 }
 
 const HANDLE: &str = "canon://qompass/testchar@1";
@@ -266,14 +266,14 @@ fn ingest_docs(tag: &str, motion: String) -> IngestDocs {
     let dir = temp_dir(tag);
     let manifest = env!("CARGO_MANIFEST_DIR");
     let profile = std::fs::read_to_string(format!(
-        "{manifest}/crates/lumen-ingest/profiles/valve-biped.json"
+        "{manifest}/vendor/lumen-ingest/profiles/valve-biped.json"
     ))
     .expect("read profile fixture");
     let mapping = std::fs::read_to_string(format!(
-        "{manifest}/crates/lumen-ingest/mappings/valve-biped.json"
+        "{manifest}/vendor/lumen-ingest/mappings/valve-biped.json"
     ))
     .expect("read mapping fixture");
-    let rig = serde_json::to_string(&lumen_ingest::mapping::reference_rig_value())
+    let rig = serde_json::to_string(&lumen::ingest_core::mapping::reference_rig_value())
         .expect("serialize reference rig");
     std::fs::write(dir.join("profile.json"), &profile).expect("write profile");
     std::fs::write(dir.join("mapping.json"), &mapping).expect("write mapping");
@@ -714,7 +714,7 @@ fn hf_upload_dry_run_parity() {
         "files": [{
             "source": "clip.mp4",
             "dest": "parity/clip.mp4",
-            "sha256": canon_record::sha256_hex(bytes),
+            "sha256": lumen::canon_record::sha256_hex(bytes),
             "bytes": bytes.len(),
         }]
     });
