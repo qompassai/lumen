@@ -43,6 +43,10 @@ MCP_TO_CLI = {
     "lumen_txt2img": "gen txt2-img",
     "lumen_img2img": "gen img2-img",
     "bevy_discover": "discover",
+    "engine_session_replay": "engine replay",
+    "sprite_info": "sprite info",
+    "validate_atlas": "atlas validate",
+    "hf_dataset_upload": "hf upload",
 }
 
 DUAL = "ruled dual-face (rewrite #5, shared face function)"

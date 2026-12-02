@@ -6,8 +6,8 @@ ruling of record for the asymmetries it names (build-out item T4,
 from drift-audit D2 §3 D4 / §4 T4, 2026-12-01): a posture stated
 here is a ruled posture, not an accident of history.
 
-**Base ref:** this map is true at `f5497903` (origin/main,
-2026-12-01). The tables between the GENERATED markers below are
+**Base ref:** this map was first landed at `f5497903` (origin/main,
+2026-12-01) and regenerated at the F8 landing, after F7 landed. The tables between the GENERATED markers below are
 produced mechanically by `scripts/surface_map.py` from the three
 registries — the MCP `#[tool]` functions and the clap enums in
 `src/main.rs`, and the `SKILLS` registry in
@@ -26,15 +26,14 @@ without the map changing. A new verb also needs a posture
 classification, in the generator and the test together, or the
 census fails by construction.
 
-**Commissioned faces not present at this ref:** four CLI faces
-are commissioned under the 2026-12-01 build-out (lane F7) and do
-**not** exist at this ref — `engine_session_replay` (T2),
-`sprite_info`, `validate_atlas`, and `hf_dataset_upload` (T3).
-The generated tables mark each of them "face commissioned under
-the 2026-12-01 build-out (F7), not present at this ref". When F7
-lands, the census test will fail until the tables are
-regenerated and those four rows are reclassified as dual-face —
-that failure is the intended tripwire.
+**F7 faces landed:** the four CLI faces commissioned under
+the 2026-12-01 build-out (lane F7) -- `engine_session_replay`
+(T2), `sprite_info`, `validate_atlas`, and `hf_dataset_upload`
+(T3) -- have landed on main. At the F8 landing the census test
+failed exactly as designed (the intended tripwire), the tables
+were regenerated, and those four rows are reclassified as
+dual-face (sprite_info and validate_atlas triple-face with
+their A2A registration).
 
 ## The three faces
 
@@ -42,7 +41,9 @@ that failure is the intended tripwire.
   subcommand): 29 tools. The surface MCP clients reach.
 - **CLI** — the same `lumen` binary's clap subcommands: the
   pre-parity pipeline commands plus the rewrite-#5 parity faces
-  (`canon`, `ingest`, `gen`, `discover`). Two standalone CLI
+  (`canon`, `ingest`, `gen`, `discover`) and the build-out F7
+  faces (`engine replay`, `sprite info`, `atlas validate`,
+  `hf upload`). Two standalone CLI
   binaries ship in workspace crates and are mapped in the same
   table, labelled with their binary: `lumen-garment-build`
   (4 verbs) and the `lumen-factory` bins (3 verbs).
@@ -57,19 +58,22 @@ that failure is the intended tripwire.
 
 - **Ruled dual-face (rewrite #5):** canon (4), ingest (1),
   generation (4), and `bevy_discover` run through one shared face
-  function per operation, so MCP and CLI cannot drift.
+  function per operation, so MCP and CLI cannot drift. The F7
+  faces (`engine replay`, `sprite info`, `atlas validate`,
+  `hf upload`) follow the same shared-face discipline.
   `bevy_discover` is additionally A2A-registered (triple-face).
 - **Ruled A2A-dual (2026-10-18):** `style_apply`, `style_list`,
   `vrm_grade`, `vrm_inspect` are MCP + A2A, with no CLI face.
-  `sprite_info` and `validate_atlas` share that A2A-dual posture
-  at this ref, with CLI faces commissioned under F7 (above).
+  `sprite_info` and `validate_atlas` shared that A2A-dual
+  posture at the base ref; their F7 CLI faces have since landed,
+  making them triple-face (above).
 - **Ruled single-face, stateful:** the 11 stateful `engine_*`
   session verbs are MCP-only — a session id names state inside
   one server process and a CLI invocation is a fresh process per
   command (LUMEN-PARITY-RECORD). `engine_session_replay` is the
-  exception in waiting: it is stateless and read-only, the
-  ruling's cause does not cover it, and its CLI face is
-  commissioned under F7.
+  exception that has landed: it is stateless and read-only,
+  the ruling's cause does not cover it, and its CLI face
+  (`engine replay`) landed under F7.
 - **CLI-pipeline legacy:** `policy` (2 leaves), `split`, `pack`,
   `clean`, `watch`, `upscale`, `split-tags` are CLI-only commands
   from before the parity rewrite; their sprite-op cousins live
@@ -106,13 +110,14 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 18; standalone CLI verbs 7; A2A skills 58; distinct verbs in this map 95.
+Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 7; A2A skills 58; distinct verbs in this map 99.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
 | `add_frame` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `add_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `add_tag` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `atlas` | -- | `atlas` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `audit_animation` | -- | -- | yes | A2A-only pipeline verb: no MCP counterpart -- ruled by this map (T4) |
 | `bevy_call` | -- | -- | yes | A2A-only Bevy-bridge verb: no MCP counterpart -- ruled by this map (T4) |
 | `bevy_discover` | yes | `discover` | yes | triple-face: ruled dual-face (rewrite #5, shared face function); also A2A-registered |
@@ -136,6 +141,7 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 18; standalone CLI ve
 | `dream_ambient` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
 | `dream_text` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
 | `dream_transition` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
+| `engine` | -- | `engine` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `engine_capture` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_clip_load` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_deliver_asset` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
@@ -145,7 +151,7 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 18; standalone CLI ve
 | `engine_session_close` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_session_freeze` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_session_open` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
-| `engine_session_replay` | yes | -- | -- | MCP-only at this ref; the stateful ruling's cause does not cover it (stateless, read-only) -- CLI face commissioned under the 2026-12-01 build-out (F7), not present at this ref (T2) |
+| `engine_session_replay` | yes | `engine replay` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `engine_session_status` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_step` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `export_sheet` | -- | -- | yes | A2A-only export verb: no MCP counterpart -- ruled by this map (T4) |
@@ -158,7 +164,8 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 18; standalone CLI ve
 | `flood_fill` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `generate_mature_variant` | -- | -- | yes | A2A-only pipeline verb: no MCP counterpart -- ruled by this map (T4) |
 | `gltf_ingest` | -- | `gltf_ingest` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
-| `hf_dataset_upload` | yes | -- | -- | MCP-only at this ref; previously unruled -- CLI face commissioned under the 2026-12-01 build-out (F7), not present at this ref (T3) |
+| `hf` | -- | `hf` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `hf_dataset_upload` | yes | `hf upload` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `histogram` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `import_layer` | -- | -- | yes | A2A-only export verb: no MCP counterpart -- ruled by this map (T4) |
 | `inspect_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
@@ -193,14 +200,15 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 18; standalone CLI ve
 | `set_pixel` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `split` | -- | `split` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `split-tags` | -- | `split-tags` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
-| `sprite_info` | yes | -- | yes | A2A-dual; no CLI face at this ref -- CLI face commissioned under the 2026-12-01 build-out (F7), not present at this ref (T3) |
+| `sprite` | -- | `sprite` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `sprite_info` | yes | `sprite info` | yes | triple-face: ruled dual-face (rewrite #5, shared face function); also A2A-registered |
 | `style_apply` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `style_list` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `text_measure` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `text_rasterize` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `tween_frames` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `upscale` | -- | `upscale` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
-| `validate_atlas` | yes | -- | yes | A2A-dual; no CLI face at this ref -- CLI face commissioned under the 2026-12-01 build-out (F7), not present at this ref (T3) |
+| `validate_atlas` | yes | `atlas validate` | yes | triple-face: ruled dual-face (rewrite #5, shared face function); also A2A-registered |
 | `validate_scene` | -- | -- | yes | A2A-only pipeline verb: no MCP counterpart -- ruled by this map (T4) |
 | `vrm_grade` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `vrm_inspect` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
