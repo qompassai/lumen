@@ -10,9 +10,12 @@ Mechanical extraction only -- no hand-typed verb lists:
   `src/main.rs` (PascalCase variants -> kebab-case leaf paths).
 * A2A skills: `skill!("<name>", <Capability>, ...)` entries in
   `src/a2a/registry.rs`.
-* Standalone CLI verbs: the `"<cmd>" => cmd_*` match arms in
-  `crates/lumen-garment-build/src/main.rs`, and the binary stems
-  in `crates/lumen-factory/src/bin/`.
+* Standalone CLI verbs: the subcommands of
+  `lumen-garment-build` -- the variants of its clap `Command`
+  enum in `crates/lumen-garment-build/src/main.rs` (PascalCase
+  variants -> kebab-case), unioned with any legacy
+  `"<cmd>" => cmd_*` match arms still present there -- and the
+  binary stems in `crates/lumen-factory/src/bin/`.
 
 Usage:
     python3 scripts/surface_map.py           # print generated block
@@ -117,7 +120,10 @@ def extract(root: Path):
     a2a_names = sorted(a2a)
 
     garment = (root / "crates/lumen-garment-build/src/main.rs").read_text()
-    garment_verbs = sorted(set(re.findall(r'"([a-z]+)" => cmd_', garment)))
+    garment_verbs = sorted(
+        set(re.findall(r'"([a-z]+)" => cmd_', garment))
+        | {kebab(v) for v in enum_variants(garment, "Command")}
+    )
     factory_dir = root / "crates/lumen-factory/src/bin"
     factory_bins = sorted(p.stem for p in factory_dir.glob("*.rs"))
     return mcp, cli_leaves, a2a, a2a_names, garment_verbs, factory_bins

@@ -247,6 +247,12 @@ fn render() -> String {
         garment_verbs.insert(name);
         grest = &grest[idx + 1..];
     }
+    // The garment CLI is clap-derived (F9): its subcommands are
+    // the variants of its `Command` enum, kebab-cased by clap.
+    // Union them with any legacy match-arm verbs extracted above.
+    for variant in enum_variants(&garment, "Command") {
+        garment_verbs.insert(kebab(&variant));
+    }
     let mut factory_bins = BTreeSet::new();
     let bin_dir = root().join("crates/lumen-factory/src/bin");
     for entry in std::fs::read_dir(&bin_dir).expect("factory bin dir") {
