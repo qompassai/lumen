@@ -25,6 +25,19 @@
 //! the shared builder format and version and are emitted
 //! verbatim by both implementations so that agreement is
 //! measurable on the whole artefact.
+//!
+//! Cure port (2026-12-02): the E2E-16R3 joint-class cure and
+//! the E2E-17 `section_chains` cure are ported here from the
+//! shared builder law's crate of record — `garment-build`,
+//! homed in boudoir (NTRanch/boudoir, `crates/garment-build`)
+//! by the Owner's ruling of 2026-12-02. Parity is gated
+//! against that crate's recorded behaviour (Alma bust section
+//! 0.9401 m, residual 0.0042, draft freeze `bfd48ed5…`; F1
+//! outputs in T-G6 agreement). Torogao's in-tree
+//! `torogao-garment-build` remains the pre-cure sibling; this
+//! crate does not depend on it, nor on boudoir — the shared
+//! law travels as this crate's own bundled copy, per the
+//! lumen/torogao independence rule.
 
 pub mod body;
 pub mod build;

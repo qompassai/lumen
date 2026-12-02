@@ -55,6 +55,11 @@ pub fn joint_class(joint_name: &str) -> usize {
         || name.starts_with("RightToe")
     {
         CLASS_LEG_R
+    } else if name.starts_with("LeftBreast")
+        || name.starts_with("RightBreast")
+        || name.starts_with("Breast")
+    {
+        CLASS_TORSO
     } else if matches!(
         name,
         "Hips"
@@ -82,6 +87,13 @@ pub struct BodySurface {
     pub weights: Vec<[f32; 4]>,
     /// Per-vertex skinning mass per class (CLASS_COUNT wide).
     pub class_mass: Vec<[f64; CLASS_COUNT]>,
+    /// Per-vertex source part index (into `part_names`):
+    /// the concatenated surface keeps part provenance so
+    /// section assembly can fall back to part identity when
+    /// skinning-class filtering fragments a part's own loop
+    /// (E2E-17: shoulder-blend skinning on a split-part
+    /// chassis cut Alma's torso loop at the bust apex band).
+    pub vertex_part: Vec<u32>,
     pub joint_names: Vec<String>,
     /// World positions of the skin's joint nodes.
     pub joint_positions: Vec<[f64; 3]>,
@@ -197,6 +209,7 @@ impl BodySurface {
             joints: Vec::new(),
             weights: Vec::new(),
             class_mass: Vec::new(),
+            vertex_part: Vec::new(),
             joint_names,
             joint_positions,
             inverse_bind_matrices: skin.inverse_bind.clone(),
@@ -214,7 +227,7 @@ impl BodySurface {
             .iter()
             .map(|n| joint_class(n))
             .collect();
-        for part in &selected {
+        for (part_idx, part) in selected.iter().enumerate() {
             let data: &PrimitiveData = &part.data;
             let world = mesh_world
                 .get(&part.mesh_index)
@@ -240,6 +253,7 @@ impl BodySurface {
                     }
                 }
                 surface.class_mass.push(mass);
+                surface.vertex_part.push(part_idx as u32);
             }
             surface
                 .indices
@@ -315,6 +329,9 @@ pub struct Segment {
     pub a: [f64; 3],
     pub b: [f64; 3],
     pub cls: [f64; CLASS_COUNT],
+    /// Source part of the segment's triangle (vertex_part of
+    /// its first vertex; a triangle never spans parts).
+    pub part: u32,
 }
 
 /// Exact triangle/plane section segments of the body
@@ -373,10 +390,88 @@ pub fn plane_segments(body: &BodySurface, plane: &Plane) -> Vec<Segment> {
                 a: pts[0].0,
                 b: pts[1].0,
                 cls,
+                part: body.vertex_part.get(idx[0]).copied().unwrap_or(0),
             });
         }
     }
     out
+}
+
+/// Chain a section's segments into the ring's polylines.
+///
+/// Stage 1 is the estate's standing method: keep segments
+/// whose class mass in `classes` is at least half, then chain.
+/// When stage 1 would leave `assemble_loop` to its chord merge
+/// (no single closed loop, not exactly one closed chain that is
+/// also the longest, and not all chains closed), the class
+/// filter has fragmented the region's own loop rather than
+/// separated neighbouring regions — proven on Alma's chassis
+/// (E2E-17): at the bust apex band the torso surface is skinned
+/// ~1/3 Spine / ~1/3 LeftShoulder / ~1/3 RightShoulder, so the
+/// >= 0.5 torso test drops the loop's side arcs (66 of 130
+/// segments at z 1.385) and the chord merge then fabricates a
+/// 1.3493 m perimeter from the fragments plus the areola/nipple
+/// island chains, against the torso part's true closed loop of
+/// 0.9401 m. The fallback therefore re-chains the DOMINANT
+/// part's unfiltered segments (the part contributing the most
+/// class-kept segments): part identity is exact on split-part
+/// bodies, where skinning class is only a heuristic. The
+/// fallback fires only when that part's own section is exactly
+/// one closed loop plus sub-0.015 m fragments (the fragment bar
+/// drafting already uses); otherwise stage 1 stands unchanged.
+/// Hull assembly (all chains closed) is a sanctioned closure
+/// and never triggers the fallback.
+pub fn section_chains(segments: &[Segment], classes: &[usize]) -> Vec<Polyline> {
+    let filtered = filter_classes(segments, classes);
+    let chains = chain_segments(&filtered);
+    let chain_per = |c: &Polyline| -> f64 {
+        let mut total: f64 = c
+            .points
+            .windows(2)
+            .map(|w| sub(w[1], w[0]))
+            .map(|d| dot(d, d).sqrt())
+            .sum();
+        if c.closed && c.points.len() > 1 {
+            let d = sub(c.points[0], *c.points.last().unwrap());
+            total += dot(d, d).sqrt();
+        }
+        total
+    };
+    let closed: Vec<&Polyline> = chains.iter().filter(|c| c.closed).collect();
+    let stage1_assembles = chains.len() == 1 && chains[0].closed
+        || closed.len() == 1
+            && (chain_per(closed[0])
+                - chains.iter().map(|c| chain_per(c)).fold(0.0f64, f64::max))
+            .abs()
+                < 1e-12
+        || !chains.is_empty() && chains.iter().all(|c| c.closed);
+    if stage1_assembles || chains.is_empty() {
+        return chains;
+    }
+    // Dominant part by class-kept segment count.
+    let mut counts: HashMap<u32, usize> = HashMap::new();
+    for s in &filtered {
+        *counts.entry(s.part).or_default() += 1;
+    }
+    let Some((&dominant, _)) = counts.iter().max_by_key(|(_, &n)| n) else {
+        return chains;
+    };
+    let part_segments: Vec<Segment> = segments
+        .iter()
+        .filter(|s| s.part == dominant)
+        .cloned()
+        .collect();
+    let part_chains = chain_segments(&part_segments);
+    let part_closed: Vec<&Polyline> = part_chains.iter().filter(|c| c.closed).collect();
+    if part_closed.len() == 1
+        && part_chains
+            .iter()
+            .filter(|c| !c.closed)
+            .all(|c| chain_per(c) < 0.015)
+    {
+        return vec![part_closed[0].clone()];
+    }
+    chains
 }
 
 /// Keep segments whose class mass in `classes` is at least

@@ -96,8 +96,7 @@ pub fn station_residuals(
                     normal: [0.0, 1.0, 0.0],
                 },
             );
-            let filtered = crate::body::filter_classes(&segments, &classes);
-            let chains = crate::body::chain_segments(&filtered);
+            let chains = crate::body::section_chains(&segments, &classes);
             // Frame from the chains' centroid.
             let mut c = [0.0; 3];
             let mut n = 0usize;

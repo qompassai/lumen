@@ -8,7 +8,7 @@
 use serde_json::{json, Value};
 
 use crate::body::{
-    assemble_loop, chain_segments, filter_classes, offset_ring, plane_segments, perimeter,
+    assemble_loop, offset_ring, plane_segments, perimeter, section_chains,
     resample_ring, slice_arc, arc_position_at_angle, BodySurface, Closure, Plane, RingFrame,
     CLASS_ARM_L, CLASS_ARM_R, CLASS_LEG_L, CLASS_LEG_R, CLASS_TORSO,
 };
@@ -176,8 +176,7 @@ fn body_loop_filtered(
             .collect(),
         None => segments,
     };
-    let filtered = filter_classes(&segments, classes);
-    let chains = chain_segments(&filtered);
+    let chains = section_chains(&segments, classes);
     // Drop fragment chains: weight painting on fused bodies
     // leaves small same-class patches on neighbouring regions
     // (torso-dominant specks on an arm's surface). A fragment

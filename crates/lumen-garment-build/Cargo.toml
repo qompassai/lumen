@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
-description = "G-W1 garment foundry builder (lumen side, generic seeds only): drafts resolved garment templates onto body surfaces and lofts fitted, skinned garment GLBs (garment-draft/1, garment-fit-report/1). Independent implementation pinned to the torogao builder by the T-G6 byte-agreement gate."
+description = "G-W1 garment foundry builder (lumen side, generic seeds only): drafts resolved garment templates onto body surfaces and lofts fitted, skinned garment GLBs (garment-draft/1, garment-fit-report/1). Independent implementation; the shared builder law's crate of record is boudoir's garment-build (homed 2026-12-02), parity-pinned by the T-G6 byte-agreement gate."
 
 [dependencies]
 # float_roundtrip: correctly rounded float parsing, the same
