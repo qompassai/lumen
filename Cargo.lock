@@ -3178,6 +3178,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-loadout"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-mcp"
 version = "0.2.0"
 dependencies = [

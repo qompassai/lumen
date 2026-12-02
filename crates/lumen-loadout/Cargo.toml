@@ -1,0 +1,16 @@
+[package]
+name = "lumen-loadout"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Boss-power mix-and-match loadout (AGW Future Fragments mechanism, SFW): defeated bosses yield equipable abilities that combine with powerups into player-built kits gating level traversal — data-driven ability/powerup/combination tables, explicit kit legality rules (slot limits, duplicates, conflicts, requirements), deterministic. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency. Origin lane agw-review-20261201, content_label sfw."
+
+[lib]
+name = "lumen_loadout"
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
