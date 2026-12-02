@@ -35,8 +35,10 @@ pub mod amplitudes;
 pub mod base;
 pub mod blend;
 pub mod convert;
+pub mod face_uv;
 pub mod fidelity;
 pub mod gltf;
+pub mod head_census;
 pub mod identity;
 pub mod params;
 pub mod project;
@@ -87,6 +89,12 @@ pub enum FactoryError {
         /// The target format's cap.
         cap: usize,
     },
+    /// A written export failed read-back verification against its
+    /// expected census; carries the field-level census diff
+    /// (the D-732 gate: a converter may claim success only on a
+    /// clean read-back).
+    #[error("read-back mismatch: {0}")]
+    ReadBackMismatch(String),
 }
 
 impl From<std::io::Error> for FactoryError {
