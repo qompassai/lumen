@@ -128,6 +128,25 @@ fn brief_with(mutate: impl FnOnce(&mut Map<String, Value>)) -> Value {
 }
 
 #[test]
+fn planted_hip_bound_skirt_refused() {
+    // E2E-4 control: rename the brief's waistband panel to
+    // a skirt and bind its circumference to the hip — the
+    // Prima F3 defect — and the parse must refuse with
+    // GTM-STATION-BIND. The unrenamed waistband (a non-skirt
+    // panel) sizing from another station still parses,
+    // proven by brief_with's other controls and the seed
+    // catalogue test.
+    let value = brief_with(|obj| {
+        obj["panels"][0]["name"] = json!("skirt");
+        obj["panels"][0]["circumference"] = json!({
+            "body": "circumference:hip", "scale": 1.02
+        });
+    });
+    let err = Template::from_value(&value).unwrap_err();
+    assert_eq!(err.code, "GTM-STATION-BIND", "{err}");
+}
+
+#[test]
 fn planted_unknown_body_quantity_refused() {
     let value = brief_with(|obj| {
         obj["panels"][0]["circumference"] = json!({

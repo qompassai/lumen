@@ -865,6 +865,37 @@ fn parse_garment(value: &Value) -> GarmentResult<GarmentTemplate> {
                 &format!("{ictx}.circumference"),
             )?)
         };
+        // Station-binding law for skirt panels (E2E-4 cure,
+        // 2026-12-01; mirrored from torogao-garment and
+        // boudoir's garment reader, the format's other
+        // implementations): a skirt is anchored at its top
+        // station and the builder's anchor-ring law drafts
+        // the anchor ring to the panel's circumference, so
+        // a skirt circumference bound to a different
+        // station's quantity is drafted at that quantity's
+        // ratio against the anchor loop (Prima's F3 skirt
+        // bound hip x1.02 at the waist and was refused
+        // GWB-FIT at ease 1.758). A skirt's circumference
+        // must derive from the quantity at its anchor
+        // station; the flare to the hip is the loft's.
+        // Other panel kinds keep the general binding
+        // (waistbands, fractional panels, trousers and
+        // arm-sized sleeves size from another station).
+        if name.to_lowercase().contains("skirt") {
+            if let PanelSpan::Circumference(Measurement::Body { quantity, .. }) = &span {
+                if quantity != &anchor_station {
+                    return Err(GarmentError::new(
+                        "GTM-STATION-BIND",
+                        format!(
+                            "{ictx}: skirt panel `{name}` binds its circumference to \
+                             `{quantity}` but is anchored at `{anchor_station}`; a \
+                             skirt's circumference must derive from its anchor \
+                             station's quantity (the loft supplies the flare)"
+                        ),
+                    ));
+                }
+            }
+        }
         let height = parse_measurement(
             req(pobj, "height", &ictx)?,
             &parameters,
