@@ -135,7 +135,7 @@ def reason(verb, mcp_set, cli_path, a2a_cap):
             "standalone CLI binary `lumen-garment-build` (separate crate); "
             "no MCP or A2A face -- CLI-only by construction (G-W1 landing)"
         )
-    if verb in ("gltf_ingest", "pmx_census", "pmx_convert"):
+    if verb in ("gltf_ingest", "gltf_rig", "pmx_census", "pmx_convert"):
         return (
             "standalone CLI binary in `crates/lumen-factory` (own workspace); "
             "no MCP or A2A face -- CLI-only by construction"

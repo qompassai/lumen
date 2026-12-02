@@ -110,7 +110,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 7; A2A skills 58; distinct verbs in this map 99.
+Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 8; A2A skills 58; distinct verbs in this map 100.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -164,6 +164,7 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI ve
 | `flood_fill` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `generate_mature_variant` | -- | -- | yes | A2A-only pipeline verb: no MCP counterpart -- ruled by this map (T4) |
 | `gltf_ingest` | -- | `gltf_ingest` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
+| `gltf_rig` | -- | `gltf_rig` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
 | `hf` | -- | `hf` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `hf_dataset_upload` | yes | `hf upload` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `histogram` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |

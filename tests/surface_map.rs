@@ -119,7 +119,7 @@ fn reason(
     if verb.starts_with("lumen-garment-build ") {
         return "standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing)".to_string();
     }
-    if matches!(verb, "gltf_ingest" | "pmx_census" | "pmx_convert") {
+    if matches!(verb, "gltf_ingest" | "gltf_rig" | "pmx_census" | "pmx_convert") {
         return "standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction".to_string();
     }
     let has_mcp = mcp.contains(verb);
