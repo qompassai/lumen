@@ -14,6 +14,16 @@
 //! Positive controls against a vacuous pass: the extraction
 //! must find a floor of names and must include known-live
 //! tools from three different skills.
+//!
+//! Reconciliation completed (host-gap L1, 2026-12-01): the
+//! census is bidirectional. Every served tool must also be
+//! declared — the original one-directional check would pass a
+//! card that silently omitted a whole served family (exactly
+//! how the 11-tool engine session/ingest family stayed
+//! undeclared while the phantom survived in the other
+//! direction). Both directions are asserted against the same
+//! live `tools/list` reply, with the session/ingest family
+//! named as the reverse direction's positive control.
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
@@ -179,5 +189,27 @@ fn agent_card_names_only_registered_tools() {
     assert!(
         phantoms.is_empty(),
         "agent card names tools the server does not register: {phantoms:?}"
+    );
+
+    // Reverse direction (host-gap L1): every tool the server
+    // serves must be declared on the card. Positive control:
+    // the session/ingest family whose omission motivated this
+    // direction must be present in the registered set before
+    // its declaration verdict means anything.
+    for served_control in [
+        "engine_session_open",
+        "engine_session_close",
+        "engine_clip_load",
+        "lumen_ingest_clip",
+    ] {
+        assert!(
+            registered.contains(served_control),
+            "served-set control: server should register {served_control}: {registered:?}"
+        );
+    }
+    let undeclared: Vec<&String> = registered.difference(&named).collect();
+    assert!(
+        undeclared.is_empty(),
+        "server registers tools the agent card does not declare: {undeclared:?}"
     );
 }
