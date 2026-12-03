@@ -104,6 +104,13 @@ pub struct BodySurface {
     pub glb_json: Value,
     pub file_sha256: String,
     pub part_names: Vec<String>,
+    /// Per-part (index_start, index_count) ranges into
+    /// `indices`, in `part_names` order. Each part is one
+    /// closed-ish shell; signed clearance is only meaningful
+    /// per shell (a point inside shell A can sit a millimetre
+    /// from shell B's surface in a junction wedge, and a
+    /// global closest-triangle sign would call it clear).
+    pub part_index_ranges: Vec<(usize, usize)>,
     pub vertex_count_total: usize,
 }
 
@@ -220,6 +227,7 @@ impl BodySurface {
             glb_json: doc.json.clone(),
             file_sha256,
             part_names: selected.iter().map(|p| p.name.clone()).collect(),
+            part_index_ranges: Vec::new(),
             vertex_count_total: 0,
         };
         let joint_class_of: Vec<usize> = surface
@@ -255,9 +263,13 @@ impl BodySurface {
                 surface.class_mass.push(mass);
                 surface.vertex_part.push(part_idx as u32);
             }
+            let index_start = surface.indices.len();
             surface
                 .indices
                 .extend(data.indices.iter().map(|i| i + base));
+            surface
+                .part_index_ranges
+                .push((index_start, data.indices.len()));
             surface.vertex_count_total += data.positions.len();
         }
         Ok(surface)
@@ -556,6 +568,12 @@ pub fn chain_segments(segments: &[Segment]) -> Vec<Polyline> {
 pub enum Closure {
     Single,
     Chord,
+    /// A chord-closure ring whose joins were replaced by
+    /// armhole dips (drafting: the ring terminates at an
+    /// armhole boundary instead of closing across the arm
+    /// root). Assigned by the draft's armhole stage, never by
+    /// section assembly.
+    Armhole,
     /// Convex hull bridging disjoint loops (a silhouette
     /// approximation: the bridge spans air between loops).
     Hull,
@@ -570,6 +588,7 @@ impl Closure {
         match self {
             Closure::Single => "single",
             Closure::Chord => "chord",
+            Closure::Armhole => "armhole",
             Closure::Hull => "hull",
             Closure::HullContained => "hull-contained",
         }
@@ -611,12 +630,25 @@ pub fn assemble_loop(
     chains: &[Polyline],
     frame: &RingFrame,
 ) -> Option<(Vec<[f64; 2]>, Closure)> {
+    assemble_loop_traced(chains, frame).map(|(pts, closure, _)| (pts, closure))
+}
+
+/// `assemble_loop` with the chord joins traced: for a
+/// chord-merged loop, the third element lists the join
+/// segments (pairs of consecutive loop points, in loop order)
+/// that are chords between chains rather than body surface —
+/// the segments the armhole drafting stage replaces. Empty
+/// for every other closure.
+pub fn assemble_loop_traced(
+    chains: &[Polyline],
+    frame: &RingFrame,
+) -> Option<(Vec<[f64; 2]>, Closure, Vec<([f64; 2], [f64; 2])>)> {
     if chains.is_empty() {
         return None;
     }
     if chains.len() == 1 && chains[0].closed {
         let pts: Vec<[f64; 2]> = chains[0].points.iter().map(|p| frame.to_2d(*p)).collect();
-        return Some((pts, Closure::Single));
+        return Some((pts, Closure::Single, Vec::new()));
     }
     // One closed chain that is also the longest chain: it is
     // the region's own loop, and the remaining open chains
@@ -644,7 +676,7 @@ pub fn assemble_loop(
             if (chain_per(closed[0]) - longest).abs() < 1e-12 {
                 let pts: Vec<[f64; 2]> =
                     closed[0].points.iter().map(|p| frame.to_2d(*p)).collect();
-                return Some((pts, Closure::Single));
+                return Some((pts, Closure::Single, Vec::new()));
             }
         }
     }
@@ -678,6 +710,7 @@ pub fn assemble_loop(
                 } else {
                     Closure::Hull
                 },
+                Vec::new(),
             ));
         }
         return None;
@@ -713,6 +746,7 @@ pub fn assemble_loop(
         .collect();
     items.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     let mut loop_pts: Vec<[f64; 2]> = Vec::new();
+    let mut joins: Vec<([f64; 2], [f64; 2])> = Vec::new();
     for (_, mut pts) in items {
         if let Some(last) = loop_pts.last() {
             let d_start = dist2(*last, pts[0]);
@@ -721,17 +755,70 @@ pub fn assemble_loop(
                 pts.reverse();
             }
         }
+        let tail = loop_pts.last().copied();
+        let mut head: Option<[f64; 2]> = None;
         for p in pts {
             if loop_pts.last().map(|l| dist2(*l, p) > 1e-12).unwrap_or(true) {
+                if head.is_none() {
+                    head = Some(p);
+                }
                 loop_pts.push(p);
             }
         }
+        if let (Some(t), Some(h)) = (tail, head) {
+            joins.push((t, h));
+        }
     }
     if loop_pts.len() >= 3 {
-        Some((loop_pts, Closure::Chord))
+        // The closing segment (last chain's tail back to the
+        // first chain's head) is also a chord join.
+        if joins.len() >= 1 {
+            joins.push((*loop_pts.last().unwrap(), loop_pts[0]));
+        }
+        Some((loop_pts, Closure::Chord, joins))
     } else {
         None
     }
+}
+
+/// The walk order `resample_ring` uses: the loop rotated to
+/// start at the point closest to the seam angle (back, theta
+/// = pi) and, if needed, reversed so theta decreases along
+/// the walk. Exposed so the draft can map loop features
+/// (chord joins) into resampled-ring index space.
+pub fn ring_walk_order(loop_pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let cen = centroid(loop_pts);
+    let angle = |p: [f64; 2]| (p[0] - cen[0]).atan2(p[1] - cen[1]);
+    let mut start = 0usize;
+    let mut best = f64::MAX;
+    for (i, p) in loop_pts.iter().enumerate() {
+        let d = (angle(*p) - std::f64::consts::PI).abs();
+        let d = d.min(2.0 * std::f64::consts::PI - d);
+        if d < best {
+            best = d;
+            start = i;
+        }
+    }
+    let theta0 = angle(loop_pts[start]);
+    let next = loop_pts[(start + 1) % loop_pts.len()];
+    let mut theta_next = angle(next);
+    while theta_next > theta0 + 0.5 {
+        theta_next -= 2.0 * std::f64::consts::PI;
+    }
+    while theta_next < theta0 - std::f64::consts::PI - 0.5 {
+        theta_next += 2.0 * std::f64::consts::PI;
+    }
+    let forward = theta_next < theta0;
+    let mut ordered: Vec<[f64; 2]> = Vec::with_capacity(loop_pts.len());
+    for k in 0..loop_pts.len() {
+        let idx = if forward {
+            (start + k) % loop_pts.len()
+        } else {
+            (start + loop_pts.len() - k) % loop_pts.len()
+        };
+        ordered.push(loop_pts[idx]);
+    }
+    ordered
 }
 
 /// Monotone-chain convex hull, CCW in (u, v) coords,
@@ -797,42 +884,7 @@ pub fn perimeter(points: &[[f64; 2]]) -> f64 {
 /// theta (back -> +u side -> front -> -u side -> back),
 /// matching the arc-slice parameterization.
 pub fn resample_ring(loop_pts: &[[f64; 2]], n: usize) -> Vec<[f64; 2]> {
-    let cen = centroid(loop_pts);
-    // Start: the loop point whose angle is closest to pi.
-    let angle = |p: [f64; 2]| (p[0] - cen[0]).atan2(p[1] - cen[1]);
-    let mut start = 0usize;
-    let mut best = f64::MAX;
-    for (i, p) in loop_pts.iter().enumerate() {
-        let d = (angle(*p) - std::f64::consts::PI).abs();
-        let d = d.min(2.0 * std::f64::consts::PI - d);
-        if d < best {
-            best = d;
-            start = i;
-        }
-    }
-    // Direction: theta must decrease from pi. Look at the
-    // next point in list order; if its unwrapped theta is
-    // greater than the start's, walk the list backwards.
-    let theta0 = angle(loop_pts[start]);
-    let next = loop_pts[(start + 1) % loop_pts.len()];
-    let mut theta_next = angle(next);
-    while theta_next > theta0 + 0.5 {
-        theta_next -= 2.0 * std::f64::consts::PI;
-    }
-    while theta_next < theta0 - std::f64::consts::PI - 0.5 {
-        theta_next += 2.0 * std::f64::consts::PI;
-    }
-    let forward = theta_next < theta0;
-    let mut ordered: Vec<[f64; 2]> = Vec::with_capacity(loop_pts.len());
-    for k in 0..loop_pts.len() {
-        let idx = if forward {
-            (start + k) % loop_pts.len()
-        } else {
-            (start + loop_pts.len() - k) % loop_pts.len()
-        };
-        ordered.push(loop_pts[idx]);
-    }
-    resample_closed(&ordered, n)
+    resample_closed(&ring_walk_order(loop_pts), n)
 }
 
 /// Perimeter of an open 2D polyline.
@@ -1082,4 +1134,72 @@ pub fn normalize(a: [f64; 3]) -> [f64; 3] {
     } else {
         a
     }
+}
+
+/// Closest point on a triangle to a point, and the distance
+/// (Ericson's closest-point-on-triangle, region cases in
+/// fixed order — the same region logic as the build stage's
+/// signed-measurement copy, returning the point itself).
+pub fn point_triangle_closest(p: [f64; 3], t: [[f64; 3]; 3]) -> ([f64; 3], f64) {
+    let (a, b, c) = (t[0], t[1], t[2]);
+    let ab = sub(b, a);
+    let ac = sub(c, a);
+    let ap = sub(p, a);
+    let d1 = dot(ab, ap);
+    let d2 = dot(ac, ap);
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return (a, dot(ap, ap).sqrt());
+    }
+    let bp = sub(p, b);
+    let d3 = dot(ab, bp);
+    let d4 = dot(ac, bp);
+    if d3 >= 0.0 && d4 <= d3 {
+        return (b, dot(bp, bp).sqrt());
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        let v = d1 / (d1 - d3);
+        let q = [
+            a[0] + ab[0] * v,
+            a[1] + ab[1] * v,
+            a[2] + ab[2] * v,
+        ];
+        return (q, dot(sub(p, q), sub(p, q)).sqrt());
+    }
+    let cp = sub(p, c);
+    let d5 = dot(ab, cp);
+    let d6 = dot(ac, cp);
+    if d6 >= 0.0 && d5 <= d6 {
+        return (c, dot(cp, cp).sqrt());
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        let w = d2 / (d2 - d6);
+        let q = [
+            a[0] + ac[0] * w,
+            a[1] + ac[1] * w,
+            a[2] + ac[2] * w,
+        ];
+        return (q, dot(sub(p, q), sub(p, q)).sqrt());
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        let bc = sub(c, b);
+        let q = [
+            b[0] + bc[0] * w,
+            b[1] + bc[1] * w,
+            b[2] + bc[2] * w,
+        ];
+        return (q, dot(sub(p, q), sub(p, q)).sqrt());
+    }
+    let denom = 1.0 / (va + vb + vc);
+    let v = vb * denom;
+    let w = vc * denom;
+    let q = [
+        a[0] + ab[0] * v + ac[0] * w,
+        a[1] + ab[1] * v + ac[1] * w,
+        a[2] + ab[2] * v + ac[2] * w,
+    ];
+    (q, dot(sub(p, q), sub(p, q)).sqrt())
 }

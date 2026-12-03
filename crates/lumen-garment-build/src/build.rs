@@ -252,6 +252,13 @@ pub fn build(
             indices,
         });
     }
+    // ---- CONFORM (L-201 cure): signed volumetric fit ----
+    let conform = conform_to_body(&mut verts, &panel_geoms, body);
+    eprintln!(
+        "garment-build: CONFORM displaced {} verts, max {:.4} m, {} passes, residual signed min {:.4} m",
+        conform.displaced, conform.max_displacement_m, conform.passes, conform.residual_min_m
+    );
+
     // Normals (area-weighted), then per-panel outward flip.
     let mut normals = compute_normals(&verts, &panel_geoms);
     for (pi, panel) in draft.panels.iter().enumerate() {
@@ -490,18 +497,41 @@ pub fn build(
         ));
     }
 
-    // Clearance gate for non-compressive panels (elastic
-    // panels drafted under the station circumference are
-    // compressive by design; their clearance is reported,
-    // not gated — record §4 amendment). Only surface-true
-    // ring vertices are gated.
+    // Clearance gate (L-201 cure): the SIGNED full-surface
+    // measurement gates EVERY panel on its worst vertex,
+    // over all rings. Compressive drafting (a wrap panel
+    // drafted under the station circumference) and
+    // hull/chord ring closures are section-plane
+    // properties; neither licenses a vertex sitting inside
+    // the body volume, which is what the pre-cure gate's
+    // compressive exemption and surface-true-only bucket
+    // allowed Prima's blouse to do. The legacy mean band
+    // still applies to the surface-true bucket of
+    // non-compressive panels.
     for (pi, panel) in draft.panels.iter().enumerate() {
+        let pc = &panel_clearance[pi];
+        let mut all_min = f64::MAX;
+        if pc.gated_count > 0 {
+            all_min = all_min.min(pc.gated_min);
+        }
+        if pc.hull_count > 0 {
+            all_min = all_min.min(pc.hull_min);
+        }
+        if all_min < 0.0005 {
+            return Err(GwbError::new(
+                "GWB-FIT",
+                format!(
+                    "clearance gate: panel `{}` signed min {:.4} m over all rings \
+                     (bar >= 0.0005 m) — volumetric penetration or sub-bar clearance",
+                    panel.name, all_min
+                ),
+            ));
+        }
         let compressive = panel.kind == "wrap"
             && body_doc
                 .quantity(&panel.station)
                 .map(|c| panel.target_m < c * 0.999)
                 .unwrap_or(false);
-        let pc = &panel_clearance[pi];
         if compressive || pc.gated_count == 0 {
             continue;
         }
@@ -600,10 +630,27 @@ fn nearest_gap(a: &[[f64; 3]], b: &[[f64; 3]]) -> f64 {
     max_gap
 }
 
-/// Point-to-body-surface distances for every garment vertex,
-/// via a uniform grid over body triangles (deterministic:
-/// candidates are reduced by (distance, triangle index)).
-fn measure_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<f64> {
+/// One vertex's signed clearance sample: the signed
+/// distance to the closest body triangle (negative INSIDE
+/// the body surface — the sign is the closest triangle's
+/// outward normal applied to the point), the closest point
+/// on that triangle, and the triangle's unit normal.
+pub struct ClearanceSample {
+    pub signed_m: f64,
+    pub closest: [f64; 3],
+    pub normal: [f64; 3],
+}
+
+/// Signed point-to-body-surface distances for every garment
+/// vertex, via a uniform grid over body triangles
+/// (deterministic: candidates are reduced by (distance,
+/// triangle index)). This replaces the unsigned measurement
+/// whose sign-blindness certified Prima's blouse at +1.85 mm
+/// while 85 of its vertices sat inside the torso (L-201):
+/// the signed form is the volumetric truth the census
+/// measures, and it gates every panel (see the clearance
+/// gate in `build`).
+fn measure_signed_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<ClearanceSample> {
     let cell = 0.05f64;
     let key = |p: [f64; 3]| -> (i64, i64, i64) {
         (
@@ -655,11 +702,11 @@ fn measure_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<f64> {
         .map(|v| {
             let p = [v[0] as f64, v[1] as f64, v[2] as f64];
             let c = key(p);
-            let mut best = (f64::MAX, u32::MAX);
-            let mut consider = |ti: u32, best: &mut (f64, u32)| {
-                let d = point_triangle_distance(p, tri_pts(ti));
-                if (d, ti) < *best {
-                    *best = (d, ti);
+            let mut best = (f64::MAX, u32::MAX, p);
+            let mut consider = |ti: u32, best: &mut (f64, u32, [f64; 3])| {
+                let (q, d) = point_triangle_closest(p, tri_pts(ti));
+                if (d, ti) < (best.0, best.1) {
+                    *best = (d, ti, q);
                 }
             };
             for &ti in &large {
@@ -690,46 +737,88 @@ fn measure_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<f64> {
                 }
                 radius += 1;
             }
-            best.0
+            let (dist, ti, q) = best;
+            if ti == u32::MAX {
+                return ClearanceSample {
+                    signed_m: dist,
+                    closest: q,
+                    normal: [0.0, 0.0, 0.0],
+                };
+            }
+            let t = tri_pts(ti);
+            let u = crate::body::sub(t[1], t[0]);
+            let w = crate::body::sub(t[2], t[0]);
+            let n = [
+                u[1] * w[2] - u[2] * w[1],
+                u[2] * w[0] - u[0] * w[2],
+                u[0] * w[1] - u[1] * w[0],
+            ];
+            let len = crate::body::dot(n, n).sqrt();
+            let normal = if len > 0.0 {
+                [n[0] / len, n[1] / len, n[2] / len]
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let side = crate::body::dot(crate::body::sub(p, q), normal);
+            ClearanceSample {
+                signed_m: if side < 0.0 { -dist } else { dist },
+                closest: q,
+                normal,
+            }
         })
         .collect()
 }
 
-/// Closest distance from a point to a triangle (Ericson's
-/// closest-point-on-triangle, region cases in fixed order).
-fn point_triangle_distance(p: [f64; 3], t: [[f64; 3]; 3]) -> f64 {
+/// Signed clearance per garment vertex (metres; negative =
+/// inside the body). Kept under the historical name: every
+/// consumer of the old unsigned values (panel buckets, the
+/// fit report) now reads the signed truth, which agrees
+/// with the unsigned value wherever the vertex is outside.
+fn measure_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<f64> {
+    measure_signed_clearance(verts, body)
+        .iter()
+        .map(|s| s.signed_m)
+        .collect()
+}
+
+/// Closest point on a triangle to a point, and the distance
+/// (Ericson's closest-point-on-triangle, region cases in
+/// fixed order — the region logic of the former
+/// point_triangle_distance, returning the point itself).
+fn point_triangle_closest(p: [f64; 3], t: [[f64; 3]; 3]) -> ([f64; 3], f64) {
     let (a, b, c) = (t[0], t[1], t[2]);
     let ab = crate::body::sub(b, a);
     let ac = crate::body::sub(c, a);
     let ap = crate::body::sub(p, a);
+    let dist = |q: [f64; 3]| crate::body::dot(crate::body::sub(p, q), crate::body::sub(p, q)).sqrt();
     let d1 = crate::body::dot(ab, ap);
     let d2 = crate::body::dot(ac, ap);
     if d1 <= 0.0 && d2 <= 0.0 {
-        return crate::body::dot(ap, ap).sqrt();
+        return (a, dist(a));
     }
     let bp = crate::body::sub(p, b);
     let d3 = crate::body::dot(ab, bp);
     let d4 = crate::body::dot(ac, bp);
     if d3 >= 0.0 && d4 <= d3 {
-        return crate::body::dot(bp, bp).sqrt();
+        return (b, dist(b));
     }
     let vc = d1 * d4 - d3 * d2;
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
         let v = d1 / (d1 - d3);
         let q = [a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v];
-        return crate::body::dot(crate::body::sub(p, q), crate::body::sub(p, q)).sqrt();
+        return (q, dist(q));
     }
     let cp = crate::body::sub(p, c);
     let d5 = crate::body::dot(ab, cp);
     let d6 = crate::body::dot(ac, cp);
     if d6 >= 0.0 && d5 <= d6 {
-        return crate::body::dot(cp, cp).sqrt();
+        return (c, dist(c));
     }
     let vb = d5 * d2 - d1 * d6;
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
         let w = d2 / (d2 - d6);
         let q = [a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w];
-        return crate::body::dot(crate::body::sub(p, q), crate::body::sub(p, q)).sqrt();
+        return (q, dist(q));
     }
     let va = d3 * d6 - d5 * d4;
     if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
@@ -739,7 +828,7 @@ fn point_triangle_distance(p: [f64; 3], t: [[f64; 3]; 3]) -> f64 {
             b[1] + (c[1] - b[1]) * w,
             b[2] + (c[2] - b[2]) * w,
         ];
-        return crate::body::dot(crate::body::sub(p, q), crate::body::sub(p, q)).sqrt();
+        return (q, dist(q));
     }
     let denom = 1.0 / (va + vb + vc);
     let v = vb * denom;
@@ -749,8 +838,129 @@ fn point_triangle_distance(p: [f64; 3], t: [[f64; 3]; 3]) -> f64 {
         a[1] + ab[1] * v + ac[1] * w,
         a[2] + ab[2] * v + ac[2] * w,
     ];
-    crate::body::dot(crate::body::sub(p, q), crate::body::sub(p, q)).sqrt()
+    (q, dist(q))
 }
+
+/// The signed clearance every garment vertex must reach
+/// under CONFORM (metres).
+pub const CONFORM_TARGET_M: f64 = 0.001;
+/// A tapered neighbour is never pushed past this signed
+/// clearance (metres).
+const CONFORM_TAPER_CAP_M: f64 = 0.003;
+const CONFORM_MAX_PASSES: usize = 6;
+
+/// What CONFORM did, for the build log and the record.
+pub struct ConformStats {
+    pub displaced: usize,
+    pub max_displacement_m: f64,
+    pub passes: usize,
+    pub residual_min_m: f64,
+}
+
+/// CONFORM stage (the L-201 cure's second half): displace
+/// every vertex whose signed clearance is below
+/// CONFORM_TARGET_M outward along its closest body
+/// triangle's normal until it stands at the target, with a
+/// one-ring neighbour taper (half strength, capped) so the
+/// displacement field has no cliff edge. Iterated: each
+/// pass re-measures the signed field, so curvature error
+/// converges instead of being assumed away. Deterministic:
+/// adjacency is sorted/deduped and every reduction is by
+/// fixed index order. Vertices at or above the target are
+/// never moved by their own deficit — only the capped
+/// taper can touch a vertex below the cap.
+fn conform_to_body(
+    verts: &mut Vec<[f32; 3]>,
+    geoms: &[PanelGeometry],
+    body: &BodySurface,
+) -> ConformStats {
+    let mut adj: Vec<Vec<u32>> = vec![Vec::new(); verts.len()];
+    for g in geoms {
+        for tri in g.indices.chunks_exact(3) {
+            for (a, b) in [(0usize, 1usize), (1, 2), (2, 0)] {
+                adj[tri[a] as usize].push(tri[b]);
+                adj[tri[b] as usize].push(tri[a]);
+            }
+        }
+    }
+    for a in adj.iter_mut() {
+        a.sort_unstable();
+        a.dedup();
+    }
+    let orig = verts.clone();
+    let mut passes = 0usize;
+    for pass in 0..CONFORM_MAX_PASSES {
+        let samples = measure_signed_clearance(verts, body);
+        let deficit: Vec<f64> = samples
+            .iter()
+            .map(|s| (CONFORM_TARGET_M - s.signed_m).max(0.0))
+            .collect();
+        if deficit.iter().all(|&d| d == 0.0) {
+            break;
+        }
+        // Neighbour taper: one ring at half the source
+        // deficit, capped so a bystander vertex is never
+        // pushed past CONFORM_TAPER_CAP_M of clearance.
+        let mut disp = deficit.clone();
+        for (i, &d) in deficit.iter().enumerate() {
+            if d > 0.0 {
+                for &j in &adj[i] {
+                    let j = j as usize;
+                    if deficit[j] == 0.0 {
+                        let cand = (0.5 * d).min((CONFORM_TAPER_CAP_M - samples[j].signed_m).max(0.0));
+                        if cand > disp[j] {
+                            disp[j] = cand;
+                        }
+                    }
+                }
+            }
+        }
+        for i in 0..verts.len() {
+            if disp[i] > 0.0 {
+                let n = samples[i].normal;
+                verts[i] = [
+                    (verts[i][0] as f64 + n[0] * disp[i]) as f32,
+                    (verts[i][1] as f64 + n[1] * disp[i]) as f32,
+                    (verts[i][2] as f64 + n[2] * disp[i]) as f32,
+                ];
+            }
+        }
+        passes = pass + 1;
+    }
+    let samples = measure_signed_clearance(verts, body);
+    let residual_min_m = samples
+        .iter()
+        .map(|s| s.signed_m)
+        .fold(f64::MAX, f64::min);
+    let mut displaced = 0usize;
+    let mut max_displacement_m = 0.0f64;
+    for i in 0..verts.len() {
+        let d = crate::body::dot(
+            crate::body::sub(
+                [verts[i][0] as f64, verts[i][1] as f64, verts[i][2] as f64],
+                [orig[i][0] as f64, orig[i][1] as f64, orig[i][2] as f64],
+            ),
+            crate::body::sub(
+                [verts[i][0] as f64, verts[i][1] as f64, verts[i][2] as f64],
+                [orig[i][0] as f64, orig[i][1] as f64, orig[i][2] as f64],
+            ),
+        )
+        .sqrt();
+        if d > 0.0 {
+            displaced += 1;
+            if d > max_displacement_m {
+                max_displacement_m = d;
+            }
+        }
+    }
+    ConformStats {
+        displaced,
+        max_displacement_m,
+        passes,
+        residual_min_m,
+    }
+}
+
 
 fn distinct_styles(panels: &[DraftPanel]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -1179,4 +1389,63 @@ fn make_report(
             "note": thresholds.note,
         },
     })
+}
+
+#[cfg(test)]
+mod signed_clearance_tests {
+    use super::*;
+
+    fn plane_body() -> BodySurface {
+        // Two triangles forming a 2x2 quad in the z=0 plane,
+        // wound so the normal is +z (outward).
+        BodySurface {
+            positions: vec![
+                [-1.0, -1.0, 0.0],
+                [1.0, -1.0, 0.0],
+                [1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+            ],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: Vec::new(),
+            vertex_part: Vec::new(),
+            part_index_ranges: Vec::new(),
+            vertex_count_total: 4,
+        }
+    }
+
+    #[test]
+    fn signed_clearance_distinguishes_inside_from_outside() {
+        let body = plane_body();
+        let verts = vec![[0.0f32, 0.0, 0.005], [0.0, 0.0, -0.020]];
+        let s = measure_signed_clearance(&verts, &body);
+        assert!((s[0].signed_m - 0.005).abs() < 1e-9, "outside: {}", s[0].signed_m);
+        assert!((s[1].signed_m + 0.020).abs() < 1e-9, "inside: {}", s[1].signed_m);
+        // The unsigned measurement this replaces returned
+        // +0.020 for the inside point (the L-201 defect).
+        let u = measure_clearance(&verts, &body);
+        assert!(u[1] < 0.0, "signed wrapper must keep the sign: {}", u[1]);
+    }
+
+    #[test]
+    fn conform_lifts_inside_vertex_to_target() {
+        let body = plane_body();
+        let mut verts = vec![[0.0f32, 0.0, -0.020], [0.5, 0.5, 0.005], [-0.5, -0.5, 0.010]];
+        let geoms = vec![PanelGeometry {
+            rings: Vec::new(),
+            indices: vec![0, 1, 2],
+        }];
+        let stats = conform_to_body(&mut verts, &geoms, &body);
+        assert!(stats.residual_min_m >= CONFORM_TARGET_M - 1e-6, "residual {}", stats.residual_min_m);
+        assert!((verts[0][2] as f64 - CONFORM_TARGET_M).abs() < 1e-4, "lifted z {}", verts[0][2]);
+        assert_eq!(verts[2], [-0.5, -0.5, 0.010], "far vertex untouched");
+    }
 }

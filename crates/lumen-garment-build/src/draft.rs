@@ -8,9 +8,9 @@
 use serde_json::{json, Value};
 
 use crate::body::{
-    assemble_loop, offset_ring, plane_segments, perimeter, section_chains,
-    resample_ring, slice_arc, arc_position_at_angle, BodySurface, Closure, Plane, RingFrame,
-    CLASS_ARM_L, CLASS_ARM_R, CLASS_LEG_L, CLASS_LEG_R, CLASS_TORSO,
+    assemble_loop_traced, offset_ring, plane_segments, perimeter, point_triangle_closest,
+    resample_ring, ring_walk_order, section_chains, slice_arc, arc_position_at_angle, BodySurface,
+    Closure, Plane, RingFrame, CLASS_ARM_L, CLASS_ARM_R, CLASS_LEG_L, CLASS_LEG_R, CLASS_TORSO,
 };
 use crate::error::{GwbError, GwbResult};
 use crate::inputs::{AnchorsDoc, BodyDoc, Constants, PanelSheet, ResolvedDoc};
@@ -43,6 +43,12 @@ pub struct DraftRing {
     pub final_perimeter: f64,
     pub closure: Closure,
     pub z: f64,
+    /// True when the armhole stage replaced this ring's
+    /// chord joins with armhole dips: `points` then leaves
+    /// the ring plane at the sides, while `points_uv` keeps
+    /// the planar draft (the draft document carries the dip
+    /// as `points_3d` so the hand surface round-trips it).
+    pub armhole: bool,
 }
 
 pub struct DraftPanel {
@@ -130,6 +136,9 @@ fn ring_heights(top: f64, height: f64, spacing_max: f64) -> Vec<f64> {
 
 /// The body loop (2D frame coords + frame) at one height for
 /// one class set, or a GWB-FIT refusal naming the context.
+/// The fifth element traces the loop's chord joins (pairs of
+/// consecutive loop points) for the armhole stage; it is
+/// empty for non-chord closures.
 fn body_loop(
     body: &BodySurface,
     plane: &Plane,
@@ -138,7 +147,7 @@ fn body_loop(
     v: [f64; 3],
     classes: &[usize],
     context: &str,
-) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64)> {
+) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64, Vec<([f64; 2], [f64; 2])>)> {
     body_loop_filtered(body, plane, frame_centre, u, v, classes, context, None)
 }
 
@@ -157,7 +166,7 @@ fn body_loop_filtered(
     classes: &[usize],
     context: &str,
     axis_filter: Option<([f64; 3], [f64; 3], f64)>,
-) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64)> {
+) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64, Vec<([f64; 2], [f64; 2])>)> {
     let segments = plane_segments(body, plane);
     let segments: Vec<crate::body::Segment> = match axis_filter {
         Some((point, dir, radius)) => segments
@@ -235,14 +244,14 @@ fn body_loop_filtered(
         u,
         v,
     };
-    let (loop2d, closure) = assemble_loop(&chains, &frame).ok_or_else(|| {
+    let (loop2d, closure, joins) = assemble_loop_traced(&chains, &frame).ok_or_else(|| {
         GwbError::new(
             "GWB-FIT",
             format!("body section for {context} does not assemble into a ring loop"),
         )
     })?;
     let per = perimeter(&loop2d);
-    Ok((frame, loop2d, closure, per))
+    Ok((frame, loop2d, closure, per, joins))
 }
 
 /// Draft all panels. `station_check_bar_m` is applied by the
@@ -257,6 +266,7 @@ pub fn draft(
     constants: &Constants,
 ) -> GwbResult<Draft> {
     let n = constants.ring_vertices;
+    let dip_shells = DipShells::new(body);
     let mut panels: Vec<DraftPanel> = Vec::new();
     let mut station_checks: Vec<StationCheck> = Vec::new();
     let mut checked_stations: Vec<String> = Vec::new();
@@ -365,7 +375,7 @@ pub fn draft(
         // section, which cuts the shoulder mass.
         let station_z = body_doc.station_z(&sheet.anchor_station, &sheet.name)?;
         let measure_z = if is_sleeve { bottom_z } else { station_z };
-        let (anchor_frame, anchor_loop, anchor_closure, anchor_perimeter) = loop_at(
+        let (anchor_frame, anchor_loop, anchor_closure, anchor_perimeter, _anchor_joins) = loop_at(
             body,
             measure_z,
             &classes,
@@ -446,8 +456,9 @@ pub fn draft(
         };
 
         let mut rings: Vec<DraftRing> = Vec::new();
+        let mut panel_floor: Option<f64> = None;
         for &h in &heights {
-            let (frame, loop2d, closure, body_per) = loop_at(
+            let (frame, loop2d, closure, body_per, joins) = loop_at(
                 body,
                 h,
                 &classes,
@@ -476,15 +487,64 @@ pub fn draft(
                 };
                 let offset = offset_ring(&scaled, constants.clearance_m, true);
                 let final_per = perimeter(&offset);
+                let mut points3d: Vec<[f64; 3]> =
+                    offset.iter().map(|p| frame.to_3d(*p)).collect();
+                // Armhole stage: a chord-closure ring of a
+                // torso wrap panel closes across the arm
+                // roots; replace each chord join with an
+                // armhole dip so the ring terminates at an
+                // armhole boundary instead (design: the
+                // armhole drafting tranche). Sleeve panels
+                // (arm axis) and arc panels are untouched.
+                let mut ring_closure = closure;
+                let mut armhole = false;
+                if arm_axis.is_none() && closure == Closure::Chord && !joins.is_empty() {
+                    let spans = join_spans(&loop2d, &joins, n);
+                    if !spans.is_empty() {
+                        // The armhole floor for this panel:
+                        // scan down from this ring for the
+                        // corridor top — the first height
+                        // whose section closes as a single
+                        // loop — and lift the floor off it.
+                        // Computed once per panel.
+                        let floor_y = *panel_floor.get_or_insert_with(|| {
+                            let mut corridor = h - 0.06;
+                            let mut probe = h - 0.005;
+                            while probe > h - 0.20 {
+                                match loop_at(body, probe, &classes, None, "armhole corridor scan") {
+                                    Ok((_, _, c, _, _)) if c == Closure::Single => {
+                                        corridor = probe;
+                                        break;
+                                    }
+                                    _ => probe -= 0.005,
+                                }
+                            }
+                            corridor + ARMHOLE_FLOOR_LIFT_M
+                        });
+                        let dipped = apply_armhole_dips(
+                            &mut points3d,
+                            &spans,
+                            body,
+                            &dip_shells,
+                            h,
+                            floor_y,
+                        );
+                        if dipped > 0 {
+                            ring_closure = Closure::Armhole;
+                            armhole = true;
+                        }
+                    }
+                }
                 rings.push(DraftRing {
                     frame,
-                    points: offset.iter().map(|p| frame.to_3d(*p)).collect(),
+                    points: points3d,
                     points_uv: offset,
                     body_perimeter: body_per,
                     scaled_perimeter: scaled_per,
                     final_perimeter: final_per,
-                    closure,
+                    closure: ring_closure,
                     z: h,
+                    armhole,
                 });
             } else {
                 let aspect = aspect_rad.unwrap();
@@ -502,6 +562,7 @@ pub fn draft(
                     final_perimeter: final_len,
                     closure,
                     z: h,
+                    armhole: false,
                 });
             }
             let _ = anchor_frame;
@@ -618,7 +679,7 @@ fn loop_at(
     classes: &[usize],
     arm_axis: Option<([f64; 3], [f64; 3])>,
     context: &str,
-) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64)> {
+) -> GwbResult<(RingFrame, Vec<[f64; 2]>, Closure, f64, Vec<([f64; 2], [f64; 2])>)> {
     match arm_axis {
         None => {
             let plane = Plane {
@@ -716,6 +777,366 @@ fn scale_to(
     (pts, per)
 }
 
+// ---- Armhole stage (armhole drafting tranche) ----
+//
+// A torso wrap panel whose section opens at the arm roots
+// drafts its top rings as two arcs closed by straight
+// chords, and the chords pass through the arm shells: the
+// pattern has no armhole. The armhole stage replaces each
+// chord join with a dip: the ring leaves its plane at the
+// join's anchors, follows the arm root's front surface
+// down, passes under the arm root through the free corridor
+// beneath it, and rises along the back surface — the ring
+// terminates at an armhole boundary instead of closing
+// across the arm root. Same panel set, same materials; only
+// chord-closure rings of torso wrap panels change.
+
+/// Clearance the armhole boundary is built at (metres): the
+/// draft clearance (2 mm) plus margin for skinning drift,
+/// so the boundary holds the build's +1 mm conform floor in
+/// pose without conform having to move it.
+const ARMHOLE_CLEAR_M: f64 = 0.0035;
+/// Outward bulge of the dip's midpoint (metres): the body
+/// widens as the boundary descends toward the armpit.
+/// Raised 25 -> 33 mm by Amendment 3 and 33 -> 39 mm
+/// by Amendment 4 (clearing the medial wall across the
+/// fringe patch's whole posed x-extent): exit-vector
+/// measurement on the frozen embrace scene showed the
+/// settle phase leaves the dip's front-of-centre columns
+/// up to 4.3 mm inside the arm shell's medial wall, and
+/// those columns sit at the bulge peak (sin(pi t) ~ 1), so
+/// the bulge is the lever that moves them out (+7-8 mm at
+/// their parameter values, ~3 mm of margin).
+const ARMHOLE_BULGE_M: f64 = 0.039;
+/// Deepest the dip may descend below its ring plane.
+const ARMHOLE_MAX_DROP_M: f64 = 0.20;
+/// The armhole floor's lift above the corridor top (the
+/// first height below the chord rings whose torso section
+/// closes as a single loop): the dip bottom passes just
+/// above the corridor, the deepest line that stays clear of
+/// the ring below. The arm root's underside, swept through
+/// arm motion, reaches far below its bind-pose line — on
+/// Prima's frozen embrace scene it reaches 1.2274 against
+/// bind lines of 1.2433–1.2764 — so a boundary drafted on
+/// the bind envelope alone is overrun in pose; the floor is
+/// the motion allowance, drafted from the corridor the way
+/// a hand pattern drafts the armhole bottom near the chest
+/// line rather than at the arm's rest underside.
+const ARMHOLE_FLOOR_LIFT_M: f64 = 0.012;
+/// How far below the ring plane the arm-envelope search
+/// looks for arm material hanging into the dip's column.
+const ARMHOLE_REACH_M: f64 = 0.18;
+
+/// The body shells the armhole boundary must clear — torso
+/// and the two arms — as triangle vertex-index triples over
+/// `BodySurface::positions`.
+pub struct DipShells {
+    pub torso: Vec<[usize; 3]>,
+    pub arm_l: Vec<[usize; 3]>,
+    pub arm_r: Vec<[usize; 3]>,
+}
+
+impl DipShells {
+    pub fn new(body: &BodySurface) -> DipShells {
+        DipShells {
+            torso: shell_triangles(body, "Torso", CLASS_TORSO),
+            arm_l: shell_triangles(body, "Arm_L", CLASS_ARM_L),
+            arm_r: shell_triangles(body, "Arm_R", CLASS_ARM_R),
+        }
+    }
+    fn all(&self) -> [&Vec<[usize; 3]>; 3] {
+        [&self.torso, &self.arm_l, &self.arm_r]
+    }
+    fn arm(&self, side: f64) -> &Vec<[usize; 3]> {
+        if side >= 0.0 {
+            &self.arm_l
+        } else {
+            &self.arm_r
+        }
+    }
+}
+
+/// One shell's triangles: from the surface's part ranges
+/// when a part name matches (each part is one shell);
+/// otherwise the triangles whose every vertex carries at
+/// least half its skinning mass in the shell's class.
+fn shell_triangles(body: &BodySurface, part_match: &str, class: usize) -> Vec<[usize; 3]> {
+    if !body.part_index_ranges.is_empty() {
+        for (pi, name) in body.part_names.iter().enumerate() {
+            if name.contains(part_match) {
+                let (start, count) = body.part_index_ranges[pi];
+                return body.indices[start..start + count]
+                    .chunks_exact(3)
+                    .map(|c| [c[0] as usize, c[1] as usize, c[2] as usize])
+                    .collect();
+            }
+        }
+    }
+    body.indices
+        .chunks_exact(3)
+        .filter(|c| c.iter().all(|&vi| body.class_mass[vi as usize][class] >= 0.5))
+        .map(|c| [c[0] as usize, c[1] as usize, c[2] as usize])
+        .collect()
+}
+
+/// Closest signed distance from `p` to one shell:
+/// (distance, signed, closest point, unit normal) of the
+/// closest triangle, reduced in triangle order for
+/// determinism. The sign follows the triangle's winding
+/// normal — the same convention as the build stage's
+/// signed measurement.
+fn shell_signed(
+    body: &BodySurface,
+    tris: &[[usize; 3]],
+    p: [f64; 3],
+) -> (f64, f64, [f64; 3], [f64; 3]) {
+    let mut best: Option<(f64, f64, [f64; 3], [f64; 3])> = None;
+    for t in tris {
+        let tri: [[f64; 3]; 3] = t.map(|vi| {
+            let v = body.positions[vi];
+            [v[0] as f64, v[1] as f64, v[2] as f64]
+        });
+        let (q, d) = point_triangle_closest(p, tri);
+        if best.as_ref().map_or(true, |(bd, _, _, _)| d < *bd) {
+            let u = crate::body::sub(tri[1], tri[0]);
+            let w = crate::body::sub(tri[2], tri[0]);
+            let n = crate::body::cross(u, w);
+            let len = crate::body::dot(n, n).sqrt();
+            let normal = if len > 0.0 {
+                [n[0] / len, n[1] / len, n[2] / len]
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let side = crate::body::dot(crate::body::sub(p, q), normal);
+            let signed = if side < 0.0 { -d } else { d };
+            best = Some((d, signed, q, normal));
+        }
+    }
+    best.unwrap_or((f64::MAX, f64::MAX, p, [0.0, 0.0, 0.0]))
+}
+
+/// Push `p` out of every shell it violates, along the
+/// offending shell's closest-triangle normal, until it
+/// holds `target` signed clearance from all three shells
+/// (bounded passes; a point the passes cannot settle is
+/// left at its last position and the build's own gates
+/// judge it).
+fn project_to_clearance(body: &BodySurface, shells: &DipShells, p: &mut [f64; 3], target: f64) {
+    for _ in 0..6 {
+        let mut moved = false;
+        for tris in shells.all() {
+            let (_, signed, _, normal) = shell_signed(body, tris, *p);
+            if signed < target && normal != [0.0, 0.0, 0.0] {
+                let push = target - signed;
+                *p = [
+                    p[0] + normal[0] * push,
+                    p[1] + normal[1] * push,
+                    p[2] + normal[2] * push,
+                ];
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
+/// The arm shell's lower envelope in the vertical column
+/// (x, z): the bottom of the arm material the dip must pass
+/// under at ring height `h` — the bottom of the inside-run
+/// covering `h`, else the bottom of the highest inside-run
+/// reaching within ARMHOLE_REACH_M below `h`. None when the
+/// column carries no arm material near the ring plane.
+fn arm_low_y(body: &BodySurface, tris: &[[usize; 3]], x: f64, z: f64, h: f64) -> Option<f64> {
+    let mut ys: Vec<f64> = Vec::new();
+    for t in tris {
+        let v: [[f64; 3]; 3] = t.map(|vi| {
+            let p = body.positions[vi];
+            [p[0] as f64, p[1] as f64, p[2] as f64]
+        });
+        // Barycentric coordinates of (x, z) in the
+        // triangle's XZ projection.
+        let den = (v[1][2] - v[2][2]) * (v[0][0] - v[2][0])
+            + (v[2][0] - v[1][0]) * (v[0][2] - v[2][2]);
+        if den.abs() < 1e-14 {
+            continue;
+        }
+        let b0 = ((v[1][2] - v[2][2]) * (x - v[2][0]) + (v[2][0] - v[1][0]) * (z - v[2][2])) / den;
+        let b1 = ((v[2][2] - v[0][2]) * (x - v[2][0]) + (v[0][0] - v[2][0]) * (z - v[2][2])) / den;
+        let b2 = 1.0 - b0 - b1;
+        if b0 >= -1e-9 && b1 >= -1e-9 && b2 >= -1e-9 {
+            ys.push(b0 * v[0][1] + b1 * v[1][1] + b2 * v[2][1]);
+        }
+    }
+    if ys.len() < 2 {
+        return None;
+    }
+    ys.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    // Inside-runs are consecutive pairs of crossings along
+    // the column (the line starts outside the shell).
+    let mut below: Option<(f64, f64)> = None; // (top, bottom)
+    let mut i = 0;
+    while i + 1 < ys.len() {
+        let (lo, hi) = (ys[i], ys[i + 1]);
+        if lo <= h && h <= hi {
+            return Some(lo);
+        }
+        if hi < h && hi > h - ARMHOLE_REACH_M && below.map_or(true, |(t, _)| hi > t) {
+            below = Some((hi, lo));
+        }
+        i += 2;
+    }
+    below.map(|(_, lo)| lo)
+}
+
+/// Map chord joins (pairs of consecutive loop points) into
+/// resampled-ring index spans: for each join, the ring
+/// indices (k0, k1) bracketing it — k0 sits on the arc
+/// before the join, k1 on the arc after it, and the indices
+/// strictly between them are the join's own resampled
+/// points. Only side joins (running front-to-back,
+/// |dv| > |du|) qualify: the armhole exists at the body's
+/// sides.
+fn join_spans(loop2d: &[[f64; 2]], joins: &[([f64; 2], [f64; 2])], n: usize) -> Vec<(usize, usize)> {
+    let ordered = ring_walk_order(loop2d);
+    let m = ordered.len();
+    let mut cum = vec![0.0f64; m + 1];
+    for i in 0..m {
+        cum[i + 1] = cum[i] + crate::body::dist(ordered[i], ordered[(i + 1) % m]);
+    }
+    let total = cum[m];
+    let mut spans = Vec::new();
+    for &(p, q) in joins {
+        if (q[1] - p[1]).abs() <= (q[0] - p[0]).abs() {
+            continue;
+        }
+        let mut found = None;
+        for j in 0..m {
+            let (a, b) = (ordered[j], ordered[(j + 1) % m]);
+            if (a == p && b == q) || (a == q && b == p) {
+                found = Some(j);
+                break;
+            }
+        }
+        let Some(j) = found else { continue };
+        let (s0, s1) = (cum[j], cum[j + 1]);
+        let k0 = ((s0 * n as f64) / total).floor() as usize;
+        let k1 = ((s1 * n as f64) / total).ceil() as usize;
+        if k0 < k1 && k1 < n && k1 - k0 >= 2 {
+            spans.push((k0, k1));
+        }
+    }
+    spans
+}
+
+/// Vertical-ray parity: is `p` strictly inside the shell?
+/// Crossings of the shell along the vertical line through
+/// (p.x, p.z) are collected; the point is inside when an
+/// odd number of crossings lie below it. This is the
+/// inside test the closest-triangle sign cannot give in
+/// the armpit crease (L-206's lesson, applied in reverse).
+fn column_inside(body: &BodySurface, tris: &[[usize; 3]], p: [f64; 3]) -> bool {
+    let mut below = 0usize;
+    for t in tris {
+        let v: [[f64; 3]; 3] = t.map(|vi| {
+            let q = body.positions[vi];
+            [q[0] as f64, q[1] as f64, q[2] as f64]
+        });
+        let den = (v[1][2] - v[2][2]) * (v[0][0] - v[2][0])
+            + (v[2][0] - v[1][0]) * (v[0][2] - v[2][2]);
+        if den.abs() < 1e-14 {
+            continue;
+        }
+        let b0 = ((v[1][2] - v[2][2]) * (p[0] - v[2][0]) + (v[2][0] - v[1][0]) * (p[2] - v[2][2]))
+            / den;
+        let b1 = ((v[2][2] - v[0][2]) * (p[0] - v[2][0]) + (v[0][0] - v[2][0]) * (p[2] - v[2][2]))
+            / den;
+        let b2 = 1.0 - b0 - b1;
+        if b0 >= -1e-9 && b1 >= -1e-9 && b2 >= -1e-9 {
+            let y = b0 * v[0][1] + b1 * v[1][1] + b2 * v[2][1];
+            if y < p[1] {
+                below += 1;
+            }
+        }
+    }
+    below % 2 == 1
+}
+
+/// Replace the resampled points inside each join span with
+/// an armhole dip (see the stage comment above). The dip's
+/// depth profile is the lowest of three lines: the ring
+/// plane, the bind-pose arm envelope less clearance, and a
+/// floor cap — `floor_y + (h - floor_y) * |2t - 1|^4` — a
+/// wide flat bottom at the armhole floor with the rises
+/// held down toward the ends, because the arm's swept
+/// underside reaches the floor across the front and middle
+/// of the span, not only at its centre. Returns the number
+/// of points replaced.
+fn apply_armhole_dips(
+    points: &mut Vec<[f64; 3]>,
+    spans: &[(usize, usize)],
+    body: &BodySurface,
+    shells: &DipShells,
+    h: f64,
+    floor_y: f64,
+) -> usize {
+    let mut dipped = 0usize;
+    for &(k0, k1) in spans {
+        let a = points[k0];
+        let b = points[k1];
+        let side = if a[0] + b[0] >= 0.0 { 1.0 } else { -1.0 };
+        let arm = shells.arm(side);
+        let steps = k1 - k0;
+        for j in 1..steps {
+            let t = j as f64 / steps as f64;
+            let x = a[0] + (b[0] - a[0]) * t
+                + side * ARMHOLE_BULGE_M * (std::f64::consts::PI * t).sin();
+            let z = a[2] + (b[2] - a[2]) * t;
+            let y_plane = a[1] + (b[1] - a[1]) * t;
+            let cap = floor_y + (h - floor_y) * (2.0 * t - 1.0).abs().powi(4);
+            let mut y = match arm_low_y(body, arm, x, z, h) {
+                Some(low) => (low - ARMHOLE_CLEAR_M).min(y_plane),
+                None => y_plane,
+            };
+            y = y.min(cap);
+            if y < h - ARMHOLE_MAX_DROP_M {
+                y = h - ARMHOLE_MAX_DROP_M;
+            }
+            let mut p = [x, y, z];
+            project_to_clearance(body, shells, &mut p, ARMHOLE_CLEAR_M);
+            // Parity fallback (torso only): a point the
+            // normal pushes left inside the torso (the
+            // crease case — signed distance is a local
+            // measure and can read clear inside a concave
+            // solid) walks radially outward until the
+            // vertical-ray parity says it is truly outside,
+            // then re-projects to restore the clearance.
+            // The arm shells are excluded: their parts are
+            // open at the root, so column parity is not a
+            // sound inside test for them (iteration 2 let
+            // the arm walk push dip verts ~36 mm out beside
+            // the arm, where they took arm weights and swung
+            // with the arm in pose — census bbox drift
+            // 8.3 mm; the torso walk alone exits at the
+            // torso's side surface).
+            if column_inside(body, &shells.torso, p) {
+                let mut guard = 0;
+                while column_inside(body, &shells.torso, p) && guard < 20 {
+                    let len = (p[0] * p[0] + p[2] * p[2]).sqrt().max(1e-6);
+                    p[0] += p[0] / len * 0.001;
+                    p[2] += p[2] / len * 0.001;
+                    guard += 1;
+                }
+                project_to_clearance(body, shells, &mut p, ARMHOLE_CLEAR_M);
+            }
+            points[k0 + j] = p;
+            dipped += 1;
+        }
+    }
+    dipped
+}
+
 impl Draft {
     /// Emit the draft as a `garment-draft/1` document.
     pub fn to_doc(
@@ -743,19 +1164,29 @@ impl Draft {
                     "aspect_rad": p.aspect_rad,
                     "target_m": p.target_m,
                     "sleeve": p.sleeve,
-                    "rings": p.rings.iter().map(|r| json!({
-                        "z_m": r.z,
-                        "closure": r.closure.as_str(),
-                        "frame": {
-                            "centre": r.frame.centre,
-                            "u": r.frame.u,
-                            "v": r.frame.v,
-                        },
-                        "points_uv": r.points_uv,
-                        "body_perimeter_m": r.body_perimeter,
-                        "scaled_perimeter_m": r.scaled_perimeter,
-                        "final_perimeter_m": r.final_perimeter,
-                    })).collect::<Vec<_>>(),
+                    "rings": p.rings.iter().map(|r| {
+                        let mut ring = json!({
+                            "z_m": r.z,
+                            "closure": r.closure.as_str(),
+                            "frame": {
+                                "centre": r.frame.centre,
+                                "u": r.frame.u,
+                                "v": r.frame.v,
+                            },
+                            "points_uv": r.points_uv,
+                            "body_perimeter_m": r.body_perimeter,
+                            "scaled_perimeter_m": r.scaled_perimeter,
+                            "final_perimeter_m": r.final_perimeter,
+                        });
+                        if r.armhole {
+                            // The dip leaves the ring plane;
+                            // carry the true 3D points so a
+                            // draft read back for lofting
+                            // keeps the armhole.
+                            ring["points_3d"] = json!(r.points);
+                        }
+                        ring
+                    }).collect::<Vec<_>>(),
                 })
             })
             .collect();
@@ -856,11 +1287,33 @@ impl Draft {
                     Some("hull") => Closure::Hull,
                     Some("hull-contained") => Closure::HullContained,
                     Some("chord") => Closure::Chord,
+                    Some("armhole") => Closure::Armhole,
                     _ => Closure::Single,
                 };
+                // A dipped ring carries its true 3D points;
+                // they govern over the planar projection.
+                let points_3d: Option<Vec<[f64; 3]>> = r
+                    .get("points_3d")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .map(|pt| {
+                                let a = pt.as_array().unwrap();
+                                [
+                                    a[0].as_f64().unwrap_or(0.0),
+                                    a[1].as_f64().unwrap_or(0.0),
+                                    a[2].as_f64().unwrap_or(0.0),
+                                ]
+                            })
+                            .collect()
+                    });
+                let armhole = points_3d.is_some();
+                let points = points_3d.unwrap_or_else(|| {
+                    points_uv.iter().map(|pt| frame.to_3d(*pt)).collect()
+                });
                 rings.push(DraftRing {
                     frame,
-                    points: points_uv.iter().map(|pt| frame.to_3d(*pt)).collect(),
+                    points,
                     points_uv,
                     body_perimeter: r
                         .get("body_perimeter_m")
@@ -876,6 +1329,7 @@ impl Draft {
                         .unwrap_or(0.0),
                     closure,
                     z: r.get("z_m").and_then(Value::as_f64).unwrap_or(0.0),
+                    armhole,
                 });
             }
             panels.push(DraftPanel {
