@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lumen-canon", "crates/lumen-canon-editor", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-editor-core", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-garment-build", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-loadout", "crates/lumen-loops", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-staging-editor", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
+members = ["crates/canon-core", "crates/lumen-canon", "crates/lumen-canon-editor", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-editor-core", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-garment-build", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-loadout", "crates/lumen-loops", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-staging-editor", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
 resolver = "2"
 
 [package]
@@ -73,6 +73,14 @@ overflow-checks = true
 unsafe_code = "forbid"
 [dev-dependencies]
 tempfile = "3"
+# Canon-Lock fleet core (bundled copy, landed 2026-12-02): wired as
+# a dev-dependency so the parity gates in tests/canon_parity.rs run
+# in this suite without entering the published artefact (the root
+# package stays self-contained per the 2026-12-02 vendor ruling).
+# The mechanism contract is crates/canon-core/PARITY.md; canon data
+# is lane-local (see canon/README.md). Distinct from lumen-canon,
+# which is lumen's own canon-record/1 machinery.
+canon-core = { version = "0.1.0", path = "crates/canon-core" }
 
 # The installed binary stays `lumen` (package renamed to lumen-mcp
 # for crates.io, whose bare `lumen` belongs to a third party).
