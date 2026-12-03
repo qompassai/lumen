@@ -1,0 +1,316 @@
+{
+  "mappings": [
+    {
+      "id": "Fac_Eye_Close",
+      "track": "face",
+      "terms": [
+        {
+          "source": "blink",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_L_Open",
+      "track": "face",
+      "terms": [
+        {
+          "source": "blink",
+          "scale": -1.0
+        },
+        {
+          "source": "eye_wide",
+          "scale": 0.12
+        }
+      ],
+      "offset": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_R_Open",
+      "track": "face",
+      "terms": [
+        {
+          "source": "blink",
+          "scale": -1.0
+        },
+        {
+          "source": "eye_wide",
+          "scale": 0.12
+        }
+      ],
+      "offset": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_L_Wink",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_R_Wink",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_HalfClose",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_Sad",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_Angry",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_MidUp",
+      "track": "face",
+      "terms": [
+        {
+          "source": "eye_wide",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_MidDown",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_LowlidUp",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Aa",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "a",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Ii",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "i",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Uu",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "u",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Ee",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "e",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Oo",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "o",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Up",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "smile",
+          "scale": 0.8
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Up",
+      "track": "mouth",
+      "terms": [
+        {
+          "source": "smile",
+          "scale": 0.8
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Down",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Down",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_In",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_In",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Out",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Out",
+      "track": "mouth",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Up",
+      "track": "face",
+      "terms": [
+        {
+          "source": "brow_raise",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Down",
+      "track": "face",
+      "terms": [
+        {
+          "source": "brow_furrow",
+          "scale": 0.6
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Angry",
+      "track": "face",
+      "terms": [
+        {
+          "source": "brow_furrow",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Sad",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Relax",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    }
+  ],
+  "couplings": [],
+  "sum_limits": []
+}

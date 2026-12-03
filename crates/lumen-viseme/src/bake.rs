@@ -86,39 +86,39 @@ impl BakedTrack {
 }
 
 #[derive(Serialize)]
-struct TrackDocument {
-    format: &'static str,
-    frames: u32,
-    group: GroupDocument,
-    provenance: ProvenanceDocument,
+pub(crate) struct TrackDocument {
+    pub(crate) format: &'static str,
+    pub(crate) frames: u32,
+    pub(crate) group: GroupDocument,
+    pub(crate) provenance: ProvenanceDocument,
 }
 
 #[derive(Serialize)]
-struct GroupDocument {
-    kind: &'static str,
-    tracks: Vec<ChannelTrack>,
+pub(crate) struct GroupDocument {
+    pub(crate) kind: &'static str,
+    pub(crate) tracks: Vec<ChannelTrack>,
 }
 
 #[derive(Serialize)]
-struct ChannelTrack {
-    channel: &'static str,
-    keys: Vec<ScalarKey>,
+pub(crate) struct ChannelTrack {
+    pub(crate) channel: &'static str,
+    pub(crate) keys: Vec<ScalarKey>,
 }
 
 #[derive(Serialize)]
-struct ScalarKey {
-    frame: u32,
-    value: f64,
-    interpolation: &'static str,
+pub(crate) struct ScalarKey {
+    pub(crate) frame: u32,
+    pub(crate) value: f64,
+    pub(crate) interpolation: &'static str,
 }
 
 #[derive(Serialize)]
-struct ProvenanceDocument {
-    group: &'static str,
-    source_class: &'static str,
-    converter: &'static str,
-    converter_version: &'static str,
-    source_sha256: String,
+pub(crate) struct ProvenanceDocument {
+    pub(crate) group: &'static str,
+    pub(crate) source_class: &'static str,
+    pub(crate) converter: &'static str,
+    pub(crate) converter_version: &'static str,
+    pub(crate) source_sha256: String,
 }
 
 fn frame_of(seconds: f64, frames: u32) -> u32 {

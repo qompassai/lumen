@@ -133,7 +133,7 @@ and the recorded hashes together.
 ## Dual surface
 
 - **Code surface:** the library API plus the
-  `viseme-bake` CLI — every input is data (the cue file,
+  `viseme-bake` and `pyoko-bake` CLIs — every input is data (the cue file,
   the table document, the optional duration), every
   parameter exact, the output byte-reproducible. This is
   the surgical surface, model-agnostic.
@@ -151,5 +151,70 @@ Input bounds are named constants (`INPUT_BYTES_MAX`,
 `CUES_MAX`, `TIMELINE_SECONDS_MAX`, `FRAMES_MAX`).
 Failures are typed `TV-` errors (`src/error.rs`): cue
 malformation, overlap, unmapped shape, invalid map,
-invalid duration, I/O. Nothing panics on untrusted
+invalid duration, I/O. The pyoko converter's failures
+are typed `TP-` errors on the same discipline: IR
+malformation, out-of-range values, unmapped
+parameters, invalid mapping table, I/O. Nothing panics on untrusted
 input, and nothing degrades silently.
+## The pyoko converter (`torogao-pyoko/1`)
+
+Adopted 2026-12-03 as the estate's second lip-sync
+route (spike + adoption record:
+`~/workspace/pyoko-spike-20261203/`), and bundled into
+this crate the same day under the independence ruling —
+carried identically here and in torogao's
+`torogao-viseme`, never imported across the repo
+boundary. `pyoko-bake` converts a pyoko IR document —
+the offline export of pyoko 0.5.0 (pin `137bc0ab`,
+MIT OR Apache-2.0) — into the same
+`torogao-viseme-track/1` document the Rhubarb route
+emits:
+
+```
+pyoko-bake <ir-file> <track-file> [--duration <seconds>]
+```
+
+The conversion law (normative, in `src/pyoko.rs`):
+
+- Input is validated totally: IR version 1, 100 ticks
+  per second, exactly pyoko's fifteen canonical
+  parameters (resolved by name, any order), strictly
+  increasing keyframe ticks from 0, finite values, and
+  per-parameter ranges (unit parameters [0, 1], head
+  pitch/yaw [-1, 1]). Every violation is a typed `TP-`
+  refusal — nothing is clamped, substituted, or
+  defaulted.
+- The IR's keyframes are a thinning of the dense
+  100 Hz signal (linear-interpolation error at most the
+  export tolerance, 0.012 at the pyoko CLI default).
+  The converter reconstructs by linear interpolation
+  between keyframes, holding the last keyframe's values
+  to the document's end — so a carried channel
+  reproduces pyoko's dense signal within the export
+  tolerance by construction.
+- Sampling is this crate's canonical 60 Hz bake law.
+- Channel weights come from the mapping table
+  `torogao-pyoko-map/1` (`data/pyoko-map-1.json`,
+  byte-identical in both crates; both suites assert the
+  recorded canonical hash, `PYOKO_MAP_JSON_SHA256` in
+  `src/pyoko_map.rs`): carriage, not retargeting —
+  every non-zero weight is 1.0. Nine channels are
+  carried (five vowels, blink, eye-wide, two brow
+  channels); six parameters have no governed Fac_ home
+  and are ledgered in the table with reasons (jaw_open,
+  lip_seal, smile, breath, head_pitch, head_yaw) and
+  named in every conversion report.
+- Retargeting judgement lives one layer up, in the
+  pyoko profile `data/pyoko-fac-profile-1.json`
+  (byte-identical in both crates), which drives the
+  full 29-channel Fac_ panel from pyoko's parameters
+  at runtime (smile onto the lip corners, blink
+  complement onto eye-open, and so on). The profile is
+  data for pyoko's own profile engine; the converter
+  never reads it.
+
+One governing converter, in fact as well as in name:
+both crates' `pyoko-bake` binaries convert the shared
+Wrenna reference IR to the same recorded track hash,
+and the bundled copy's suite carries the same planted
+controls (`TP-` refusals) as the crate of record.
