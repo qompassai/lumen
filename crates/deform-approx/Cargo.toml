@@ -1,0 +1,13 @@
+[package]
+name = "deform-approx"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Bundled copy: deterministic runtime evaluator for deformer-approx/1 frozen artefacts (clean-room ML-Deformer analogue: SVD basis morphs + tiny MLP pose->weights). MECHANISM ONLY - this crate contains no character data; its fixtures are synthetic test vectors. Parity-locked to the deformer programme's crate of record (see PARITY.md)."
+
+[[bin]]
+name = "deform-eval"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3

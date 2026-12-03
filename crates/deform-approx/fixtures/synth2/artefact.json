@@ -1,0 +1,34 @@
+{
+ "basis_sha256": "b1ed45d0b74f8f678008efeba44517a59f8baa1cf31c840d9a71f28019076fb4",
+ "coupled_envelope": {
+  "ext_knee": 15.0,
+  "ext_slope": 0.9,
+  "flex_knee": 105.0,
+  "flex_slope": 0.45
+ },
+ "feature_dim": 8,
+ "format": "deformer-approx/1",
+ "generator": "tools/make_fixtures.py seed 1397",
+ "hidden": 4,
+ "model_sha256": "8369e8f55a2b4e67a69a7d64797a1bc4a9f1966b2939883085d4d02ab3230dda",
+ "payload": "DFA2",
+ "phi_range_deg": [
+  -45.0,
+  135.0
+ ],
+ "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+ "regions": [
+  {
+   "basis_k": 2,
+   "verts": 4
+  },
+  {
+   "basis_k": 3,
+   "verts": 3
+  }
+ ],
+ "theta_range_deg": [
+  0.0,
+  145.0
+ ]
+}

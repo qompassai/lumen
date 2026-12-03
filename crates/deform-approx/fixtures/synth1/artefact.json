@@ -1,0 +1,15 @@
+{
+ "basis_k": 2,
+ "basis_sha256": "ccb8cfba9083017ffea8a81cc2b5b15c5b7774922256663bdacd58659061c558",
+ "format": "deformer-approx/1",
+ "generator": "tools/make_fixtures.py seed 1397",
+ "hidden": 4,
+ "model_sha256": "d2fc720863a89c146d4e18febb2ebe57571d87820505a8e11f0f729be8d73150",
+ "payload": "DFA1",
+ "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+ "region_verts": 5,
+ "theta_range_deg": [
+  0.0,
+  120.0
+ ]
+}

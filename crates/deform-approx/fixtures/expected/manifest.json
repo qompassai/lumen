@@ -1,0 +1,18 @@
+{
+ "files_sha256": {
+  "expected/eval1-45.f64le": "1ac68d45604495b033e4bf32aa8a398deeeb3b52f8cd99c829e5c3fa6522ca1b",
+  "expected/eval2-90-30.f64le": "0e8402605c25c6025113c29e3ebb0dabeadb8eede81332f864c5eabcb60ae1ac",
+  "expected/sweep1.f64le": "ca203230dcca2a277ecc400ad6dd6a77d0acf20edf6a4f48855e88fc0d0ed746",
+  "expected/sweep2.f64le": "26f9947caeb49a43d87419cfc8df35b53628e76ceee5ae7a6125e3d908e8b916",
+  "grid1.txt": "da7f7360e95f5447537c4eb7e34199727a77eed581c854e0d4c064b72aba3a9b",
+  "grid2.txt": "92bd62503015d00768d0f26c296673618f33ee808532ab443106440774dc33d3",
+  "synth1/artefact.json": "9fe8edbde418b01586571a5ef10963a31efc80d206270667e71d4acab7c3991f",
+  "synth1/basis.f64le": "ccb8cfba9083017ffea8a81cc2b5b15c5b7774922256663bdacd58659061c558",
+  "synth1/model.bin": "d2fc720863a89c146d4e18febb2ebe57571d87820505a8e11f0f729be8d73150",
+  "synth2/artefact.json": "d58c35e7c81ff57cd95ed751a8686081413aba6702d00e0b35594ca82df10d63",
+  "synth2/basis.f64le": "b1ed45d0b74f8f678008efeba44517a59f8baa1cf31c840d9a71f28019076fb4",
+  "synth2/model.bin": "8369e8f55a2b4e67a69a7d64797a1bc4a9f1966b2939883085d4d02ab3230dda"
+ },
+ "provenance": "expected outputs recorded from the crate of record's deform-eval binary over the synthetic fixtures",
+ "seed": 1397
+}
