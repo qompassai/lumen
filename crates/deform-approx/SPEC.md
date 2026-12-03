@@ -54,6 +54,44 @@ contract sums the fields.
 Poses inside both per-joint ranges but above the coupled limit are refused
 (biarticular envelope); poses exactly on the limit evaluate.
 
+## Payload DFA3 (two inputs: pose angle + contact phase; Tranche 4a)
+
+```
+magic "DFA3" | u32 version (=3) | u32 n_inputs (=2)
+f64 theta_min | f64 theta_max | f64 contact_min | f64 contact_max
+u32 feature_dim F (=8) | u32 hidden | u32 n_regions
+per region: u32 R | u32 k | f64 cmean[k] | f64 cstd[k]
+            f64 W1[F*hidden] | f64 b1[hidden] | f64 W2[hidden*k] | f64 b2[k]
+u8 basis_sha256[32]   (over basis.f64le: per-region blocks concatenated)
+```
+
+Contact-phase deformation (two-body touch: indentation + volume-
+preserving rim bulge) is carried **only** because the contact phase is
+an explicit declared input — the physiology carriage rule. Features are
+the DFA2 8-feature shape with x2 = normalised contact phase. No coupled
+envelope: the contact input is independent, bounded by its own declared
+range, refused by name (`contact_phase`) outside it.
+
+## Payload DFA4 (exemplar retrieval; Tranche 4b)
+
+```
+magic "DFA4" | u32 version (=4) | u32 n_inputs (1|2)
+per input: f64 min | f64 max | f64 dist_scale
+u32 n_exemplars E | u32 n_regions
+per region: u32 R
+f64 poses[E * n_inputs]        (exemplar-major)
+u8 basis_sha256[32]   (over basis.f64le: for e in E, for each region,
+                       that region's R*3 field for exemplar e)
+```
+
+The Nearest-Neighbor-model analogue for deformation classes a smooth
+basis represents badly (high-frequency folds): evaluation returns the
+frozen field of the nearest exemplar in weighted normalised pose
+distance (`sum_i ((q_i − p_i)·scale_i)²`), ties broken by lowest
+exemplar index. No MLP, no blending — the returned field is one of the
+frozen exemplar fields verbatim. Range refusal names the input
+(`input_0`, `input_1`, …).
+
 ## Refusals (fail-closed, by name)
 
 | code | condition |
@@ -81,7 +119,62 @@ deform-eval sweep  <artefact-dir> <grid.txt> <out.f64le>   DFA1 pose list (one t
 deform-eval info2  <artefact-dir>                          DFA2 summary
 deform-eval eval2  <artefact-dir> <theta> <phi> <out.f64le>
 deform-eval sweep2 <artefact-dir> <grid.txt> <out.f64le>   DFA2 pose list ("theta phi" per line)
+deform-eval info3  <artefact-dir>                          DFA3 summary
+deform-eval eval3  <artefact-dir> <theta> <contact> <out.f64le>
+deform-eval sweep3 <artefact-dir> <grid.txt> <out.f64le>   DFA3 pose list ("theta contact" per line)
+deform-eval info4  <artefact-dir>                          DFA4 summary
+deform-eval eval4  <artefact-dir> <input...> <out.f64le>   DFA4 nearest-exemplar field
+deform-eval sweep4 <artefact-dir> <grid.txt> <out.f64le>   DFA4 pose list (one query per line)
 ```
+
+## The trainer: `deform-train` (second binary in this crate)
+
+Training is offline and lives in the same crate so the frozen artefact
+and its producer can never drift apart (the dual-usability pair: the
+evaluator is the runtime surface, the trainer the authoring surface;
+both are code surfaces, deterministic and inspectable).
+
+```
+deform-train <package-dir> <out-artefact-dir>
+```
+
+A **training package** is a directory: `train.json` (the spec) plus
+`poses.f64le`, `samples.f64le`, `validation_poses.f64le`,
+`validation.f64le` (f64 little-endian; samples are per-region blocks).
+Every data file is sha256-pinned inside `train.json` and verified
+before any use. The spec declares: format (`deformer-approx/1`), class
+(DFA1|DFA2|DFA3|DFA4), inputs (names + ranges; DFA2 adds the coupled
+envelope), regions (explicit vertex indices), seed, epochs, hidden
+size, the basis-count ladder, the gate bars
+(`gate.max_m / rms_m / rel`), and — required for the MLP classes,
+with no default — `rest_anchor_copies` and `rest_pose` (the rest
+anchor is load-bearing for the rest-pose gate; a missing field
+refuses `TRAIN-FORMAT` rather than silently training unanchored).
+
+The trainer fits each region by SVD of the training delta fields
+(covariance eigendecomposition) + the format's tiny MLP (full-batch
+Adam), tries ladder entries in ascending order, and freezes the first
+artefact whose **validation** measurement passes the declared gate —
+or refuses and freezes nothing. DFA4 freezes the exemplar set verbatim
+after the same validation. Fitting is deterministic: fixed seed,
+fixed iteration order, no wall-clock or thread nondeterminism; a twin
+run over the same package produces byte-identical artefact files.
+
+Trainer refusals (stderr `CODE: message`, exit 2, nothing frozen):
+
+| code | condition |
+|---|---|
+| `TRAIN-FORMAT` | spec unreadable / not JSON / a required field missing or mistyped |
+| `TRAIN-SPEC` | format or class unknown; an input range empty (min ≥ max); empty ladder; epochs/hidden ≤ 0; rest-pose width ≠ input count; DFA2 envelope missing; a ladder k above the region dimension |
+| `TRAIN-HASH` | a package file's sha256 ≠ its pin in the spec |
+| `TRAIN-SHAPE` | a data file's byte length ≠ the declared layout (poses, samples, validation) |
+| `TRAIN-NONFINITE` | a non-finite value in poses or samples (file, region and flat index named) |
+| `TRAIN-RANGE` | a train/validation pose outside the declared ranges or the DFA2 coupled envelope (input and pose index named) |
+| `TRAIN-EMPTY` | zero training or zero validation samples |
+| `TRAIN-DEGENERATE` | a region's training field is identically zero (nothing to fit); DFA4 with fewer than 2 exemplars |
+| `TRAIN-DUPPOSE` | DFA4 exemplar poses coincide (normalised distance < 1e-12) |
+| `TRAIN-GATE` | no ladder entry passes the validation gate; `ladder-results.json` is written to the output dir as evidence, no artefact is frozen |
+| `TRAIN-IO` | package read / artefact write failure |
 
 ## Admission discipline (programme-level, stated for consumers)
 

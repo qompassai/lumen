@@ -9,5 +9,9 @@ description = "Bundled copy: deterministic runtime evaluator for deformer-approx
 name = "deform-eval"
 path = "src/main.rs"
 
+[[bin]]
+name = "deform-train"
+path = "src/bin/deform-train.rs"
+
 [profile.release]
 opt-level = 3

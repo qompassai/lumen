@@ -8,10 +8,11 @@ data and never enter this crate.
 
 Usage: make_fixtures.py <deform-eval-reference-binary> <fixtures-dir>
 
-Writes synth1/ (DFA1) and synth2/ (DFA2) artefact dirs, grid1.txt /
-grid2.txt pose lists, and expected/ outputs produced by the reference
-binary (the crate of record's evaluator), plus expected/manifest.json
-pinning every generated file by sha256. Deterministic: Python's
+Writes synth1/ (DFA1), synth2/ (DFA2), synth3/ (DFA3, contact-phase)
+and synth4/ (DFA4, exemplar retrieval) artefact dirs, grid*.txt pose
+lists, and expected/ outputs produced by the reference binary (the
+crate of record's evaluator), plus expected/manifest.json pinning
+every generated file by sha256. Deterministic: Python's
 random.Random(1397) stream and fixed evaluation poses.
 """
 import hashlib, json, os, random, struct, subprocess, sys
@@ -119,6 +120,83 @@ def gen_dfa2(rng, outdir):
     return {"regions": regions}
 
 
+def gen_dfa3(rng, outdir):
+    R, K, F, H = 5, 2, 8, 4
+    tmin, tmax, cmin, cmax = 0.0, 145.0, 0.0, 1.0
+    basis = [rng.uniform(-0.01, 0.01) for _ in range(K * R * 3)]
+    basis_bytes = struct.pack(f"<{len(basis)}d", *basis)
+    cmean = [rng.uniform(-0.5, 0.5) for _ in range(K)]
+    cstd = [rng.uniform(0.5, 1.5) for _ in range(K)]
+    w1 = [rng.uniform(-1.0, 1.0) for _ in range(F * H)]
+    b1 = [rng.uniform(-0.5, 0.5) for _ in range(H)]
+    w2 = [rng.uniform(-1.0, 1.0) for _ in range(H * K)]
+    b2 = [rng.uniform(-0.5, 0.5) for _ in range(K)]
+    mb = bytearray()
+    mb += b"DFA3"
+    mb += struct.pack("<II", 3, 2)
+    mb += struct.pack("<dddd", tmin, tmax, cmin, cmax)
+    mb += struct.pack("<III", F, H, 1)
+    mb += struct.pack("<II", R, K)
+    mb += struct.pack(f"<{K}d", *cmean)
+    mb += struct.pack(f"<{K}d", *cstd)
+    mb += struct.pack(f"<{F * H}d", *w1)
+    mb += struct.pack(f"<{H}d", *b1)
+    mb += struct.pack(f"<{H * K}d", *w2)
+    mb += struct.pack(f"<{K}d", *b2)
+    mb += hashlib.sha256(basis_bytes).digest()
+    os.makedirs(outdir, exist_ok=True)
+    open(os.path.join(outdir, "basis.f64le"), "wb").write(basis_bytes)
+    open(os.path.join(outdir, "model.bin"), "wb").write(bytes(mb))
+    write_artefact_json(os.path.join(outdir, "artefact.json"), {
+        "format": "deformer-approx/1",
+        "payload": "DFA3",
+        "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+        "generator": "tools/make_fixtures.py seed 1397",
+        "region_verts": R, "basis_k": K, "hidden": H,
+        "theta_range_deg": [tmin, tmax], "contact_range": [cmin, cmax],
+        "basis_sha256": sha256(basis_bytes),
+        "model_sha256": sha256(bytes(mb)),
+    })
+    return {"R": R, "K": K}
+
+
+def gen_dfa4(rng, outdir):
+    # Two inputs, six exemplars, two regions (R=4, R=3).
+    inputs = [(0.0, 145.0, 1.0 / 145.0), (-90.0, 135.0, 1.0 / 225.0)]
+    poses = [(0.0, -90.0), (30.0, -30.0), (60.0, 30.0),
+             (90.0, 60.0), (120.0, 100.0), (145.0, 135.0)]
+    regions = [4, 3]
+    per_exemplar = sum(r * 3 for r in regions)
+    basis = [rng.uniform(-0.01, 0.01)
+             for _ in range(len(poses) * per_exemplar)]
+    basis_bytes = struct.pack(f"<{len(basis)}d", *basis)
+    mb = bytearray()
+    mb += b"DFA4"
+    mb += struct.pack("<II", 4, len(inputs))
+    for (lo, hi, sc) in inputs:
+        mb += struct.pack("<ddd", lo, hi, sc)
+    mb += struct.pack("<II", len(poses), len(regions))
+    for r in regions:
+        mb += struct.pack("<I", r)
+    mb += struct.pack(f"<{len(poses) * len(inputs)}d",
+                      *[v for p in poses for v in p])
+    mb += hashlib.sha256(basis_bytes).digest()
+    os.makedirs(outdir, exist_ok=True)
+    open(os.path.join(outdir, "basis.f64le"), "wb").write(basis_bytes)
+    open(os.path.join(outdir, "model.bin"), "wb").write(bytes(mb))
+    write_artefact_json(os.path.join(outdir, "artefact.json"), {
+        "format": "deformer-approx/1",
+        "payload": "DFA4",
+        "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+        "generator": "tools/make_fixtures.py seed 1397",
+        "exemplars": len(poses), "regions": regions,
+        "input_ranges": [[lo, hi] for (lo, hi, _s) in inputs],
+        "basis_sha256": sha256(basis_bytes),
+        "model_sha256": sha256(bytes(mb)),
+    })
+    return {"exemplars": len(poses), "regions": regions}
+
+
 def run(exe, args):
     p = subprocess.run([exe] + args, capture_output=True, text=True)
     assert p.returncode == 0, f"{args[0]} failed: {p.stderr}"
@@ -131,6 +209,8 @@ def main():
     os.makedirs(fx, exist_ok=True)
     gen_dfa1(rng, os.path.join(fx, "synth1"))
     gen_dfa2(rng, os.path.join(fx, "synth2"))
+    gen_dfa3(rng, os.path.join(fx, "synth3"))
+    gen_dfa4(rng, os.path.join(fx, "synth4"))
 
     grid1 = [0, 15, 30, 45, 60, 90, 120]
     with open(os.path.join(fx, "grid1.txt"), "w") as f:
@@ -141,6 +221,13 @@ def main():
              (118, -45), (131.5, 135)]
     with open(os.path.join(fx, "grid2.txt"), "w") as f:
         f.write("\n".join(f"{t} {p}" for t, p in grid2) + "\n")
+
+    grid3 = [(0, 0), (45, 0.5), (90, 1), (145, 0.25)]
+    with open(os.path.join(fx, "grid3.txt"), "w") as f:
+        f.write("\n".join(f"{t} {c}" for t, c in grid3) + "\n")
+    grid4 = [(0, -90), (60, 30), (145, 135), (30, -30)]
+    with open(os.path.join(fx, "grid4.txt"), "w") as f:
+        f.write("\n".join(f"{t} {p}" for t, p in grid4) + "\n")
 
     exp = os.path.join(fx, "expected")
     os.makedirs(exp, exist_ok=True)
@@ -153,6 +240,14 @@ def main():
                    os.path.join(exp, "eval2-90-30.f64le")]),
         ("sweep2", [os.path.join(fx, "synth2"), os.path.join(fx, "grid2.txt"),
                     os.path.join(exp, "sweep2.f64le")]),
+        ("eval3", [os.path.join(fx, "synth3"), "45", "0.5",
+                   os.path.join(exp, "eval3-45-05.f64le")]),
+        ("sweep3", [os.path.join(fx, "synth3"), os.path.join(fx, "grid3.txt"),
+                    os.path.join(exp, "sweep3.f64le")]),
+        ("eval4", [os.path.join(fx, "synth4"), "60", "30",
+                   os.path.join(exp, "eval4-60-30.f64le")]),
+        ("sweep4", [os.path.join(fx, "synth4"), os.path.join(fx, "grid4.txt"),
+                    os.path.join(exp, "sweep4.f64le")]),
     ]
     for cmd, args in jobs:
         run(exe, [cmd] + args)

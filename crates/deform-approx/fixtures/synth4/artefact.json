@@ -1,0 +1,23 @@
+{
+ "basis_sha256": "97bdbe82301e5afc8043c6357e6058556981ce4688f404109ab895ccc4c59739",
+ "exemplars": 6,
+ "format": "deformer-approx/1",
+ "generator": "tools/make_fixtures.py seed 1397",
+ "input_ranges": [
+  [
+   0.0,
+   145.0
+  ],
+  [
+   -90.0,
+   135.0
+  ]
+ ],
+ "model_sha256": "b87112745a5e4bf7e4622c76c7044eba2fc3f8f13291c9158feaedfd39be5b9e",
+ "payload": "DFA4",
+ "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+ "regions": [
+  4,
+  3
+ ]
+}

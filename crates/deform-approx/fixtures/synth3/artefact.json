@@ -1,0 +1,19 @@
+{
+ "basis_k": 2,
+ "basis_sha256": "8b198d5af1c992e62566dc1cde344a281d3ba5319adcd5857c069322e47fe92a",
+ "contact_range": [
+  0.0,
+  1.0
+ ],
+ "format": "deformer-approx/1",
+ "generator": "tools/make_fixtures.py seed 1397",
+ "hidden": 4,
+ "model_sha256": "597a04d70b954a0c4d9df142c55d216e27134c1c65be3a8ae6d5f80f415e45a7",
+ "payload": "DFA3",
+ "provenance": "SYNTHETIC TEST VECTOR - mechanism only, no character data",
+ "region_verts": 5,
+ "theta_range_deg": [
+  0.0,
+  145.0
+ ]
+}
