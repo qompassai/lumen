@@ -501,11 +501,14 @@ fn cmd_build(
 ///       in the document and carries baseColorTexture
 ///   G4  with --body-glb: the densified census (every
 ///       triangle sampled at its edge midpoints and
-///       centroid, signed under the builder's merged-soup
-///       measure, M0) reads worst-sample >= 0, with the
-///       negative-sample count always reported beside the
-///       vertex census. Without --body-glb the bar is
-///       reported NOT RUN, never silently passed.
+///       centroid, signed PER SHELL -- a sample counts
+///       only when it reads inside a named body shell)
+///       reads worst-sample >= 0, with the negative-sample
+///       count always reported beside the vertex census.
+///       The merged-soup M0 and union ray-parity readings
+///       print as diagnostics, never as the verdict.
+///       Without --body-glb the bar is reported NOT RUN,
+///       never silently passed.
 /// A clean result is meaningful only with its planted
 /// controls in the same session (the verifier clause):
 /// pre-change outputs and --no-uv builds must FAIL.
@@ -602,8 +605,11 @@ fn cmd_check(
     }
     // Bar G4 (densified census, AUTHORING-SPEC §2): with
     // --body-glb, the garment's surface -- not just its
-    // vertices -- is censused against the body under the
-    // builder's own merged-soup measure (M0 semantics).
+    // vertices -- is censused against the body PER SHELL:
+    // a sample counts only when it reads inside a named
+    // body shell, and the shell is named in the report.
+    // The merged-soup M0 and union ray-parity readings
+    // print below as diagnostics, never as the verdict.
     if let Some(body_path) = &body_glb {
         let body_bytes = read_file(body_path)?;
         let body_mesh_list: Option<Vec<String>> = body_meshes
@@ -612,27 +618,62 @@ fn cmd_check(
         let body = BodySurface::load(&body_bytes, body_mesh_list.as_deref())?;
         let (verts, tris) = garment_triangles(&doc)?;
         let census = build::densified_census(&verts, &tris, &body);
+        let shell_suffix = |s: &Option<String>| match s {
+            Some(name) => format!(" (shell `{name}`)"),
+            None => String::new(),
+        };
         println!(
-            "check: vertex census (M0): {} vertices, {} negative, worst {:+.3} mm",
+            "check: vertex census (per-shell): {} vertices, {} negative, worst {:+.3} mm{}",
             verts.len(),
             census.vertex_negative,
-            census.vertex_worst_m * 1000.0
+            census.vertex_worst_m * 1000.0,
+            shell_suffix(&census.vertex_worst_shell)
         );
         println!(
-            "check: densified census (bar G4): {} samples, {} negative, worst {:+.3} mm",
+            "check: densified census (bar G4, per-shell): {} samples, {} negative, worst {:+.3} mm{}",
             census.samples,
             census.negative,
-            census.worst_m * 1000.0
+            census.worst_m * 1000.0,
+            shell_suffix(&census.worst_shell)
         );
+        if !census.shell_negatives.is_empty() {
+            let parts: Vec<String> = census
+                .shell_negatives
+                .iter()
+                .map(|(name, n)| format!("{name} {n}"))
+                .collect();
+            println!(
+                "check: densified per-shell negatives: {}",
+                parts.join(", ")
+            );
+        }
+        println!(
+            "check: diagnostic (merged-soup M0, not the verdict): {} samples, {} negative, worst {:+.3} mm",
+            census.samples,
+            census.m0_negative,
+            census.m0_worst_m * 1000.0
+        );
+        match census.union_worst_m {
+            Some(w) => println!(
+                "check: diagnostic (union ray-parity, not the verdict): {} samples inside, worst {:+.3} mm",
+                census.union_negative,
+                w * 1000.0
+            ),
+            None => println!(
+                "check: diagnostic (union ray-parity, not the verdict): 0 samples inside"
+            ),
+        }
         if census.worst_m < 0.0 {
             failures.push(format!(
-                "GWB-CHECK-DENSIFIED: densified census worst {:+.3} mm over {} samples \
+                "GWB-CHECK-DENSIFIED: densified census worst {:+.3} mm{} over {} samples \
                  ({} negative) against body GLB {} (bar G4)",
                 census.worst_m * 1000.0,
+                shell_suffix(&census.worst_shell),
                 census.samples,
                 census.negative,
                 body.file_sha256
             ));
+
         }
     } else {
         println!("check: bar G4 (densified census) NOT RUN -- no --body-glb given");
