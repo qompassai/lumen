@@ -369,6 +369,10 @@ pub fn build(
     );
 
     // Normals (area-weighted), then per-panel outward flip.
+    // The flip decision is recorded per panel: the strip
+    // refinement below rebuilds panel indices and re-applies
+    // it, so a flipped panel stays flipped.
+    let mut panel_flipped: Vec<bool> = vec![false; draft.panels.len()];
     let mut normals = compute_normals(&verts, &panel_geoms);
     for (pi, panel) in draft.panels.iter().enumerate() {
         let mut dot_sum = 0.0f64;
@@ -383,11 +387,45 @@ pub fn build(
             }
         }
         if dot_sum < 0.0 {
+            panel_flipped[pi] = true;
             for tri in panel_geoms[pi].indices.chunks_exact_mut(3) {
                 tri.swap(1, 2);
             }
         }
     }
+    // ---- LOFT STRIP REFINEMENT (L-212 cure) ----
+    // The loft joins consecutive rings with one ruled quad
+    // strip per segment; on a curved body the strip's
+    // interior cuts inside the offset surface between the
+    // rings while every ring vertex reads clean (the
+    // densified class, L-212). Refine each strip with
+    // intermediate rows interpolated between the rings and
+    // snapped onto the body-offset surface at the
+    // interpolated signed clearance of their parents, until
+    // the strip's densified samples clear the floor under
+    // the builder's own measure. Ring vertices are never
+    // moved: refinement only inserts vertices.
+    let wrap_flags: Vec<bool> = draft
+        .panels
+        .iter()
+        .map(|p| p.kind == "wrap")
+        .collect();
+    let strip_stats = refine_loft_strips(
+        &mut verts,
+        &mut vert_home,
+        &mut panel_geoms,
+        &wrap_flags,
+        &panel_flipped,
+        body,
+        grid,
+    );
+    eprintln!(
+        "garment-build: STRIP-REFINE subdivided {} strips (max x{}), inserted {} verts, worst strip sample {:+.4} m",
+        strip_stats.strips_refined,
+        strip_stats.max_subdiv,
+        strip_stats.inserted,
+        strip_stats.worst_sample_m
+    );
     normals = compute_normals(&verts, &panel_geoms);
     // Zero normals (degenerate neighbourhoods) fall back to
     // the radial direction of their home ring.
@@ -718,6 +756,440 @@ pub fn build(
     })
 }
 
+/// Clearance floor for strip refinement: a strip is
+/// accepted at the first subdivision whose densified
+/// samples (edge midpoints + triangle centroids — the
+/// estate densified check's sampling, L-212) AND whose
+/// inserted vertices all clear this signed distance
+/// under the builder's own measure. The floor is the
+/// builder's own clearance-gate bar, so a strip accepted
+/// here cannot trip that gate with its inserted verts.
+const STRIP_SAMPLE_FLOOR_M: f64 = 0.0005;
+
+/// Subdivision ladder per strip (sub-strips per ring gap),
+/// tried in order; bounded by construction.
+const STRIP_SUBDIVS: [usize; 7] = [1, 2, 4, 8, 16, 32, 64];
+
+struct StripRefineStats {
+    strips_refined: usize,
+    max_subdiv: usize,
+    inserted: usize,
+    worst_sample_m: f64,
+}
+
+fn weld_key(p: &[f32; 3], grid: f64) -> (i64, i64, i64) {
+    (
+        (p[0] as f64 / grid).round() as i64,
+        (p[1] as f64 / grid).round() as i64,
+        (p[2] as f64 / grid).round() as i64,
+    )
+}
+
+/// Intermediate rows between ring rows `ra` and `rb` at
+/// subdivision `n`: each point is the linear interpolation
+/// of its two parents, snapped onto the body-offset
+/// surface at the interpolated signed clearance
+/// tau(t) = ca + (cb - ca) * t of the parents (surface-
+/// snapped interpolation). The snap projects along the
+/// closest body triangle's normal from its closest point,
+/// using the builder's own clearance sample.
+fn snapped_rows(
+    verts: &[[f32; 3]],
+    body: &BodySurface,
+    ra: &[usize],
+    rb: &[usize],
+    ca: &[f64],
+    cb: &[f64],
+    n: usize,
+) -> Vec<Vec<[f32; 3]>> {
+    let mut raw: Vec<[f32; 3]> = Vec::new();
+    for s in 1..n {
+        let t = s as f64 / n as f64;
+        for j in 0..ra.len() {
+            let a = verts[ra[j]];
+            let b = verts[rb[j]];
+            raw.push([
+                (a[0] as f64 + (b[0] as f64 - a[0] as f64) * t) as f32,
+                (a[1] as f64 + (b[1] as f64 - a[1] as f64) * t) as f32,
+                (a[2] as f64 + (b[2] as f64 - a[2] as f64) * t) as f32,
+            ]);
+        }
+    }
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    let samples = measure_signed_clearance(&raw, body);
+    let count = ra.len();
+    let mut rows: Vec<Vec<[f32; 3]>> = Vec::new();
+    for s in 1..n {
+        let t = s as f64 / n as f64;
+        let mut row: Vec<[f32; 3]> = Vec::with_capacity(count);
+        for j in 0..count {
+            let p = raw[(s - 1) * count + j];
+            let smp = &samples[(s - 1) * count + j];
+            let tau = ca[j] + (cb[j] - ca[j]) * t;
+            let nl = (smp.normal[0].powi(2)
+                + smp.normal[1].powi(2)
+                + smp.normal[2].powi(2))
+            .sqrt();
+            if nl < 1e-12 {
+                row.push(p);
+            } else {
+                row.push([
+                    (smp.closest[0] + smp.normal[0] / nl * tau) as f32,
+                    (smp.closest[1] + smp.normal[1] / nl * tau) as f32,
+                    (smp.closest[2] + smp.normal[2] / nl * tau) as f32,
+                ]);
+            }
+        }
+        rows.push(row);
+    }
+    rows
+}
+
+
+
+/// Rounds of offset-surface relaxation for one strip's
+/// intermediate rows.
+const STRIP_RELAX_ROUNDS: usize = 24;
+
+/// Offset-surface relaxation of a strip's intermediate
+/// rows (positions; the parent rows are fixed). Plain
+/// snapping projects each interpolated point to its
+/// closest body triangle independently; where a strip
+/// crosses a section-character transition (an armhole
+/// span ring to a torso-only ring), neighbouring columns
+/// land on opposite branches of the body (front and back
+/// of the arm mass) and the sheet spears through the mass
+/// between them — no per-point projection can cure that,
+/// because the intermediate outline is a different
+/// outline, not a blend of the two parameterizations.
+/// Relaxation lets the sheet flow on the offset surface:
+/// each interior point is repeatedly replaced by the mean
+/// of its grid neighbours, re-snapped to its own target
+/// clearance tau(t). Neighbour attraction pulls stray
+/// points back onto their neighbours' branch and evens
+/// the sheet out along the surface; the parent rings
+/// never move. Jacobi updates (double-buffered) keep the
+/// result deterministic.
+fn relax_strip_rows(
+    mids: &[Vec<[f32; 3]>],
+    pa: &[[f32; 3]],
+    pb: &[[f32; 3]],
+    ca: &[f64],
+    cb: &[f64],
+    n: usize,
+    wrap: bool,
+    body: &BodySurface,
+) -> Vec<Vec<[f32; 3]>> {
+    if mids.is_empty() {
+        return Vec::new();
+    }
+    let count = pa.len();
+    let mut grid: Vec<Vec<[f32; 3]>> = Vec::with_capacity(n + 1);
+    grid.push(pa.to_vec());
+    grid.extend(mids.iter().cloned());
+    grid.push(pb.to_vec());
+    for _round in 0..STRIP_RELAX_ROUNDS {
+        // Jacobi neighbour means for interior points.
+        let mut next: Vec<Vec<[f32; 3]>> = grid.clone();
+        for s in 1..n {
+            for j in 0..count {
+                let mut acc = [0.0f64; 3];
+                let mut k = 0.0f64;
+                let mut add = |p: [f32; 3]| {
+                    acc[0] += p[0] as f64;
+                    acc[1] += p[1] as f64;
+                    acc[2] += p[2] as f64;
+                    k += 1.0;
+                };
+                add(grid[s - 1][j]);
+                add(grid[s + 1][j]);
+                if wrap {
+                    add(grid[s][(j + count - 1) % count]);
+                    add(grid[s][(j + 1) % count]);
+                } else {
+                    if j > 0 {
+                        add(grid[s][j - 1]);
+                    }
+                    if j + 1 < count {
+                        add(grid[s][j + 1]);
+                    }
+                }
+                next[s][j] = [
+                    (acc[0] / k) as f32,
+                    (acc[1] / k) as f32,
+                    (acc[2] / k) as f32,
+                ];
+            }
+        }
+        // Re-snap every interior point to its target
+        // clearance, one batched measure per round.
+        let mut flat: Vec<[f32; 3]> = Vec::with_capacity((n - 1) * count);
+        for s in 1..n {
+            flat.extend_from_slice(&next[s]);
+        }
+        let samples = measure_signed_clearance(&flat, body);
+        for s in 1..n {
+            let t = s as f64 / n as f64;
+            for j in 0..count {
+                let smp = &samples[(s - 1) * count + j];
+                let tau = ca[j] + (cb[j] - ca[j]) * t;
+                let nl = (smp.normal[0].powi(2)
+                    + smp.normal[1].powi(2)
+                    + smp.normal[2].powi(2))
+                .sqrt();
+                if nl >= 1e-12 {
+                    next[s][j] = [
+                        (smp.closest[0] + smp.normal[0] / nl * tau) as f32,
+                        (smp.closest[1] + smp.normal[1] / nl * tau) as f32,
+                        (smp.closest[2] + smp.normal[2] / nl * tau) as f32,
+                    ];
+                }
+            }
+        }
+        grid = next;
+    }
+    grid[1..n].to_vec()
+}
+
+/// Signed clearances of one candidate strip sheet,
+/// under the builder's own measure: (minimum over the
+/// inserted (interior) vertices, minimum over the
+/// densified samples — edge midpoints + triangle
+/// centroids of every sub-strip triangle, the sampling
+/// the estate's densified check reads). The vertex
+/// minimum is what the builder's clearance gate will
+/// read; the sample minimum is the densified verdict.
+fn strip_mins(rows: &[Vec<[f32; 3]>], wrap: bool, body: &BodySurface) -> (f64, f64) {
+    let mut pts: Vec<[f32; 3]> = Vec::new();
+    for row in rows.iter().skip(1).take(rows.len().saturating_sub(2)) {
+        pts.extend_from_slice(row);
+    }
+    let nverts = pts.len();
+    for k in 0..rows.len().saturating_sub(1) {
+        let count = rows[k].len();
+        let top_i = if wrap { count } else { count - 1 };
+        for i in 0..top_i {
+            let i2 = if wrap { (i + 1) % count } else { i + 1 };
+            let a = rows[k][i];
+            let b = rows[k][i2];
+            let c = rows[k + 1][i2];
+            let d = rows[k + 1][i];
+            for tri in [[a, b, c], [a, c, d]] {
+                let [p, q, r] = tri;
+                pts.push([
+                    (p[0] + q[0]) / 2.0,
+                    (p[1] + q[1]) / 2.0,
+                    (p[2] + q[2]) / 2.0,
+                ]);
+                pts.push([
+                    (q[0] + r[0]) / 2.0,
+                    (q[1] + r[1]) / 2.0,
+                    (q[2] + r[2]) / 2.0,
+                ]);
+                pts.push([
+                    (r[0] + p[0]) / 2.0,
+                    (r[1] + p[1]) / 2.0,
+                    (r[2] + p[2]) / 2.0,
+                ]);
+                pts.push([
+                    (p[0] + q[0] + r[0]) / 3.0,
+                    (p[1] + q[1] + r[1]) / 3.0,
+                    (p[2] + q[2] + r[2]) / 3.0,
+                ]);
+            }
+        }
+    }
+    if pts.is_empty() {
+        return (f64::MAX, f64::MAX);
+    }
+    let ms = measure_signed_clearance(&pts, body);
+    let vmin = ms[..nverts]
+        .iter()
+        .map(|s| s.signed_m)
+        .fold(f64::MAX, f64::min);
+    let smin = ms[nverts..]
+        .iter()
+        .map(|s| s.signed_m)
+        .fold(f64::MAX, f64::min);
+    (vmin, smin)
+}
+
+/// Refine every panel's loft strips in place. Ring rows
+/// keep their vertex indices (drift 0 at ring verts by
+/// construction); accepted intermediate rows are appended
+/// through the same weld grid the loft uses, homed to
+/// (panel, the strip's lower ring) so the clearance
+/// buckets and the normal fallback treat them as members
+/// of that ring's span. Panel indices are rebuilt with
+/// the loft's own triangulation rule, re-applying the
+/// recorded outward-flip decision per panel.
+fn refine_loft_strips(
+    verts: &mut Vec<[f32; 3]>,
+    vert_home: &mut Vec<(usize, usize)>,
+    panel_geoms: &mut Vec<PanelGeometry>,
+    wrap_flags: &[bool],
+    panel_flipped: &[bool],
+    body: &BodySurface,
+    grid: f64,
+) -> StripRefineStats {
+    let mut stats = StripRefineStats {
+        strips_refined: 0,
+        max_subdiv: 1,
+        inserted: 0,
+        worst_sample_m: f64::MAX,
+    };
+    // The loft's weld map, rebuilt from the welded vertex
+    // list (first index wins, as in the loft).
+    let mut weld: std::collections::HashMap<(i64, i64, i64), usize> =
+        std::collections::HashMap::new();
+    for (i, p) in verts.iter().enumerate() {
+        weld.entry(weld_key(p, grid)).or_insert(i);
+    }
+    for (pi, geom) in panel_geoms.iter_mut().enumerate() {
+        let wrap = wrap_flags[pi];
+        let rows = geom.rings.clone();
+        if rows.len() < 2 {
+            continue;
+        }
+        // Signed clearance of every ring vertex, per row.
+        let flat: Vec<[f32; 3]> = rows
+            .iter()
+            .flat_map(|r| r.iter().map(|&i| verts[i]))
+            .collect();
+        let smp = measure_signed_clearance(&flat, body);
+        let mut row_clear: Vec<Vec<f64>> = Vec::with_capacity(rows.len());
+        let mut off = 0usize;
+        for r in &rows {
+            row_clear.push(
+                smp[off..off + r.len()]
+                    .iter()
+                    .map(|s| s.signed_m)
+                    .collect(),
+            );
+            off += r.len();
+        }
+        let mut new_rows: Vec<Vec<usize>> = vec![rows[0].clone()];
+        for k in 0..rows.len() - 1 {
+            let (ra, rb) = (&rows[k], &rows[k + 1]);
+            let (ca, cb) = (&row_clear[k], &row_clear[k + 1]);
+            let pa: Vec<[f32; 3]> = ra.iter().map(|&i| verts[i]).collect();
+            let pb: Vec<[f32; 3]> = rb.iter().map(|&i| verts[i]).collect();
+            // Candidate sheets for this strip. A sheet is
+            // committable only when every inserted vertex
+            // clears the clearance floor (the gate bar):
+            // refinement must never make a passing build
+            // fail its own gate. Among committable sheets
+            // the best densified-sample minimum wins, and
+            // the first sheet reaching the floor on both
+            // readings is accepted outright. The ruled
+            // strip (n = 1, no inserted vertices) is the
+            // initial incumbent, so a strip whose class
+            // resists refinement keeps its baseline
+            // geometry and is reported, never worsened.
+            let mut chosen: Vec<Vec<[f32; 3]>> = Vec::new();
+            let mut chosen_n = 1usize;
+            let mut chosen_min = f64::MIN;
+            'ladder: for &n in &STRIP_SUBDIVS {
+                let mids = snapped_rows(verts, body, ra, rb, ca, cb, n);
+                let mut cand: Vec<Vec<[f32; 3]>> = vec![pa.clone()];
+                cand.extend(mids.iter().cloned());
+                cand.push(pb.clone());
+                let (vmin, smin) = strip_mins(&cand, wrap, body);
+                if vmin >= STRIP_SAMPLE_FLOOR_M {
+                    if smin >= STRIP_SAMPLE_FLOOR_M {
+                        chosen = mids;
+                        chosen_n = n;
+                        chosen_min = smin;
+                        break 'ladder;
+                    }
+                    if smin > chosen_min {
+                        chosen = mids.clone();
+                        chosen_n = n;
+                        chosen_min = smin;
+                    }
+                }
+                if n >= 2 {
+                    // The strip may cross a section-
+                    // character transition where
+                    // independent per-column snaps land on
+                    // opposite branches of the body
+                    // (L-212): try offset-surface
+                    // relaxation at the same subdivision.
+                    let relaxed =
+                        relax_strip_rows(&mids, &pa, &pb, ca, cb, n, wrap, body);
+                    let mut cand2: Vec<Vec<[f32; 3]>> = vec![pa.clone()];
+                    cand2.extend(relaxed.iter().cloned());
+                    cand2.push(pb.clone());
+                    let (vmin2, smin2) = strip_mins(&cand2, wrap, body);
+                    if vmin2 >= STRIP_SAMPLE_FLOOR_M {
+                        if smin2 >= STRIP_SAMPLE_FLOOR_M {
+                            chosen = relaxed;
+                            chosen_n = n;
+                            chosen_min = smin2;
+                            break 'ladder;
+                        }
+                        if smin2 > chosen_min {
+                            chosen = relaxed;
+                            chosen_n = n;
+                            chosen_min = smin2;
+                        }
+                    }
+                }
+            }
+            stats.worst_sample_m = stats.worst_sample_m.min(chosen_min);
+            if chosen_n > 1 || chosen_min < STRIP_SAMPLE_FLOOR_M {
+                eprintln!(
+                    "garment-build: STRIP-REFINE panel {} strip {} -> x{}, sample min {:+.4} m",
+                    pi, k, chosen_n, chosen_min
+                );
+            }
+            if chosen_n > 1 {
+                stats.strips_refined += 1;
+                stats.max_subdiv = stats.max_subdiv.max(chosen_n);
+            }
+            for row_pos in &chosen {
+                let mut row_idx: Vec<usize> = Vec::with_capacity(row_pos.len());
+                for p in row_pos {
+                    let key = weld_key(p, grid);
+                    let idx = *weld.entry(key).or_insert_with(|| {
+                        verts.push(*p);
+                        vert_home.push((pi, k));
+                        stats.inserted += 1;
+                        verts.len() - 1
+                    });
+                    row_idx.push(idx);
+                }
+                new_rows.push(row_idx);
+            }
+            new_rows.push(rows[k + 1].clone());
+        }
+        // Rebuild indices with the loft's triangulation
+        // rule, re-applying the panel's flip decision.
+        let mut indices: Vec<u32> = Vec::new();
+        for k in 0..new_rows.len() - 1 {
+            let count = new_rows[k].len();
+            let top_i = if wrap { count } else { count - 1 };
+            for i in 0..top_i {
+                let i2 = if wrap { (i + 1) % count } else { i + 1 };
+                let a = new_rows[k][i] as u32;
+                let b = new_rows[k][i2] as u32;
+                let c = new_rows[k + 1][i2] as u32;
+                let d = new_rows[k + 1][i] as u32;
+                if panel_flipped[pi] {
+                    indices.extend_from_slice(&[a, c, b, a, d, c]);
+                } else {
+                    indices.extend_from_slice(&[a, b, c, a, c, d]);
+                }
+            }
+        }
+        geom.rings = new_rows;
+        geom.indices = indices;
+    }
+    stats
+}
+
 fn compute_normals(verts: &[[f32; 3]], geoms: &[PanelGeometry]) -> Vec<[f32; 3]> {
     let mut normals = vec![[0.0f32; 3]; verts.len()];
     for geom in geoms {
@@ -811,7 +1283,7 @@ pub struct ClearanceSample {
 /// the signed form is the volumetric truth the census
 /// measures, and it gates every panel (see the clearance
 /// gate in `build`).
-fn measure_signed_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<ClearanceSample> {
+pub fn measure_signed_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<ClearanceSample> {
     let cell = 0.05f64;
     let key = |p: [f64; 3]| -> (i64, i64, i64) {
         (
@@ -940,6 +1412,71 @@ fn measure_clearance(verts: &[[f32; 3]], body: &BodySurface) -> Vec<f64> {
         .iter()
         .map(|s| s.signed_m)
         .collect()
+}
+
+/// The densified census of record (bar G4, clothing-harvest
+/// AUTHORING-SPEC §2): every garment triangle is sampled at
+/// its three edge midpoints and its centroid -- four samples
+/// per triangle -- and every sample's signed clearance is
+/// read under the builder's own measure (M0 semantics: the
+/// merged body triangle soup, the sign from the single
+/// closest triangle's outward normal; per-shell M1 readings
+/// are invalid on multi-shell bodies). The vertex census is
+/// reported beside it from the same measure. A garment can
+/// pass the vertex census while its surface cuts inside the
+/// body between vertices (the loft-strip class, L-212); the
+/// densified census is the bar that sees it. Pass bar:
+/// worst sample >= 0; the negative-sample count is always
+/// reported alongside.
+pub struct DensifiedCensus {
+    /// Densified samples taken (4 per triangle).
+    pub samples: usize,
+    /// Samples reading inside the body (signed < 0).
+    pub negative: usize,
+    /// Worst (minimum) densified sample, metres.
+    pub worst_m: f64,
+    /// Vertex-census negatives beside the densified count.
+    pub vertex_negative: usize,
+    /// Vertex-census worst (minimum), metres.
+    pub vertex_worst_m: f64,
+}
+
+/// Signed censuses (vertex + densified, bar G4) of a garment
+/// given as unique vertices and triangles, under the
+/// builder's own signed measure.
+pub fn densified_census(
+    verts: &[[f32; 3]],
+    tris: &[[[f32; 3]; 3]],
+    body: &BodySurface,
+) -> DensifiedCensus {
+    let v = measure_signed_clearance(verts, body);
+    let vertex_negative = v.iter().filter(|s| s.signed_m < 0.0).count();
+    let vertex_worst_m = v
+        .iter()
+        .map(|s| s.signed_m)
+        .fold(f64::MAX, f64::min);
+    let mut samples: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 4);
+    for [a, b, c] in tris {
+        let mid = |p: [f32; 3], q: [f32; 3]| {
+            [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0, (p[2] + q[2]) / 2.0]
+        };
+        samples.push(mid(*a, *b));
+        samples.push(mid(*b, *c));
+        samples.push(mid(*c, *a));
+        samples.push([
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        ]);
+    }
+    let s = measure_signed_clearance(&samples, body);
+    DensifiedCensus {
+        samples: samples.len(),
+        negative: s.iter().filter(|x| x.signed_m < 0.0).count(),
+        worst_m: s.iter().map(|x| x.signed_m).fold(f64::MAX, f64::min),
+        vertex_negative,
+        vertex_worst_m,
+    }
 }
 
 /// Closest point on a triangle to a point, and the distance
@@ -2448,5 +2985,76 @@ mod uv_tangent_tests {
         assert_eq!(piece_name(&panel), "tube__down");
         panel.state = None;
         assert_eq!(piece_name(&panel), "tube__variant");
+    }
+}
+
+#[cfg(test)]
+mod densified_census_tests {
+    use super::*;
+
+    fn pyramid_body() -> BodySurface {
+        // A square base in the z=0 plane with an apex at
+        // z = +0.0035 over the centre: the local model of a
+        // body bulge rising between garment vertices (the
+        // loft-strip class in miniature). Wound so every
+        // face normal points outward (+z hemisphere).
+        BodySurface {
+            positions: vec![
+                [-1.0, -1.0, 0.0],
+                [1.0, -1.0, 0.0],
+                [1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0035],
+            ],
+            indices: vec![0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4],
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: Vec::new(),
+            vertex_part: Vec::new(),
+            part_index_ranges: Vec::new(),
+            vertex_count_total: 5,
+        }
+    }
+
+    #[test]
+    fn densified_census_sees_between_vertices() {
+        // The asymmetry that is bar G4's whole point: every
+        // vertex of this garment triangle clears the bulge,
+        // but the triangle's interior cuts inside it.
+        let body = pyramid_body();
+        let verts = vec![
+            [-0.64f32, -0.64, 0.002],
+            [0.64, -0.64, 0.002],
+            [0.0, 0.78, 0.002],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(c.vertex_negative, 0, "vertex census must be clean");
+        assert!(c.vertex_worst_m > 0.0, "vertex worst {}", c.vertex_worst_m);
+        assert_eq!(c.samples, 4);
+        assert!(c.negative >= 1, "densified census must see the cut");
+        assert!(c.worst_m < 0.0, "densified worst {}", c.worst_m);
+    }
+
+    #[test]
+    fn densified_census_clean_when_clear() {
+        let body = pyramid_body();
+        let verts = vec![
+            [-0.64f32, -0.64, 0.006],
+            [0.64, -0.64, 0.006],
+            [0.0, 0.78, 0.006],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(c.negative, 0);
+        assert!(c.worst_m > 0.0, "worst {}", c.worst_m);
+        assert_eq!(c.vertex_negative, 0);
     }
 }

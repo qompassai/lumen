@@ -71,6 +71,7 @@
 //!   --file <path>             JSON document to freeze (required)
 //!   --dialect <a|b>           freeze dialect (default a)
 
+use std::collections::HashMap;
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
@@ -144,7 +145,7 @@ enum Command {
         no_uv: bool,
     },
     /// Check a built GLB against the authoring-spec
-    /// acceptance bars (U1/G3/M1).
+    /// acceptance bars (U1/G3/M1, and G4 with --body-glb).
     Check {
         /// Built garment GLB.
         #[arg(long)]
@@ -153,6 +154,15 @@ enum Command {
         /// (material resolution) is checked too.
         #[arg(long)]
         materials: Option<String>,
+        /// Body surface GLB; when given, bar G4 (the
+        /// densified census) is checked too.
+        #[arg(long)]
+        body_glb: Option<String>,
+        /// Restrict the body surface to these mesh names
+        /// (comma-separated); only meaningful with
+        /// --body-glb.
+        #[arg(long)]
+        body_meshes: Option<String>,
     },
     /// Verify a built GLB against its fit report.
     Verify {
@@ -241,7 +251,9 @@ fn run(cli: Cli) -> GwbResult<()> {
             materials,
             no_uv,
         ),
-        Command::Check { glb, materials } => cmd_check(&glb, materials),
+        Command::Check { glb, materials, body_glb, body_meshes } => {
+            cmd_check(&glb, materials, body_glb, body_meshes)
+        }
         Command::Verify { glb, report } => cmd_verify(&glb, &report),
         Command::Hash { file, dialect } => cmd_hash(&file, &dialect),
     }
@@ -487,10 +499,22 @@ fn cmd_build(
 ///       normal map carries TANGENT
 ///   M1  with --materials: every GLB material resolves
 ///       in the document and carries baseColorTexture
+///   G4  with --body-glb: the densified census (every
+///       triangle sampled at its edge midpoints and
+///       centroid, signed under the builder's merged-soup
+///       measure, M0) reads worst-sample >= 0, with the
+///       negative-sample count always reported beside the
+///       vertex census. Without --body-glb the bar is
+///       reported NOT RUN, never silently passed.
 /// A clean result is meaningful only with its planted
 /// controls in the same session (the verifier clause):
 /// pre-change outputs and --no-uv builds must FAIL.
-fn cmd_check(glb_path: &str, materials: Option<String>) -> GwbResult<()> {
+fn cmd_check(
+    glb_path: &str,
+    materials: Option<String>,
+    body_glb: Option<String>,
+    body_meshes: Option<String>,
+) -> GwbResult<()> {
     let bytes = read_file(glb_path)?;
     let doc = lumen_garment_build::mesh::glb::GlbDocument::parse(&bytes)
         .map_err(|e| GwbError::field(format!("GLB parse: {e}")))?;
@@ -576,6 +600,43 @@ fn cmd_check(glb_path: &str, materials: Option<String>) -> GwbResult<()> {
             }
         }
     }
+    // Bar G4 (densified census, AUTHORING-SPEC §2): with
+    // --body-glb, the garment's surface -- not just its
+    // vertices -- is censused against the body under the
+    // builder's own merged-soup measure (M0 semantics).
+    if let Some(body_path) = &body_glb {
+        let body_bytes = read_file(body_path)?;
+        let body_mesh_list: Option<Vec<String>> = body_meshes
+            .as_ref()
+            .map(|s| s.split(',').map(|x| x.trim().to_string()).collect());
+        let body = BodySurface::load(&body_bytes, body_mesh_list.as_deref())?;
+        let (verts, tris) = garment_triangles(&doc)?;
+        let census = build::densified_census(&verts, &tris, &body);
+        println!(
+            "check: vertex census (M0): {} vertices, {} negative, worst {:+.3} mm",
+            verts.len(),
+            census.vertex_negative,
+            census.vertex_worst_m * 1000.0
+        );
+        println!(
+            "check: densified census (bar G4): {} samples, {} negative, worst {:+.3} mm",
+            census.samples,
+            census.negative,
+            census.worst_m * 1000.0
+        );
+        if census.worst_m < 0.0 {
+            failures.push(format!(
+                "GWB-CHECK-DENSIFIED: densified census worst {:+.3} mm over {} samples \
+                 ({} negative) against body GLB {} (bar G4)",
+                census.worst_m * 1000.0,
+                census.samples,
+                census.negative,
+                body.file_sha256
+            ));
+        }
+    } else {
+        println!("check: bar G4 (densified census) NOT RUN -- no --body-glb given");
+    }
     if failures.is_empty() {
         println!("check: PASS ({} meshes)", meshes.len());
         Ok(())
@@ -642,4 +703,72 @@ fn cmd_hash(file: &str, dialect: &str) -> GwbResult<()> {
     };
     println!("{freeze}");
     Ok(())
+}
+
+/// Garment triangles in world space for the densified
+/// census (bar G4): every primitive of every mesh, with
+/// positions taken through the node world transforms --
+/// the same treatment BodySurface::load gives the body.
+/// Vertices are deduplicated by exact position so the
+/// vertex census counts the garment's unique vertices
+/// (builder GLBs share one POSITION accessor across
+/// primitives).
+fn garment_triangles(
+    doc: &lumen_garment_build::mesh::glb::GlbDocument,
+) -> GwbResult<(Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>)> {
+    use lumen_garment_build::mesh::geom;
+    let parts = geom::extract_parts(doc)
+        .map_err(|e| GwbError::field(format!("garment part extract: {e}")))?;
+    let node_world = geom::node_world_transforms(doc)
+        .map_err(|e| GwbError::field(format!("garment node transforms: {e}")))?;
+    let nodes = doc
+        .json
+        .get("nodes")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut mesh_world: HashMap<usize, [f32; 16]> = HashMap::new();
+    for (ni, node) in nodes.iter().enumerate() {
+        if let Some(mesh_idx) = node.get("mesh").and_then(Value::as_u64) {
+            if let Some(info) = node_world.get(ni) {
+                mesh_world.entry(mesh_idx as usize).or_insert(info.world);
+            }
+        }
+    }
+    const IDENTITY16: [f32; 16] = [
+        1.0, 0.0, 0.0, 0.0, //
+        0.0, 1.0, 0.0, 0.0, //
+        0.0, 0.0, 1.0, 0.0, //
+        0.0, 0.0, 0.0, 1.0,
+    ];
+    let mut verts: Vec<[f32; 3]> = Vec::new();
+    let mut seen: HashMap<(u32, u32, u32), usize> = HashMap::new();
+    let mut tris: Vec<[[f32; 3]; 3]> = Vec::new();
+    for part in &parts {
+        let world = mesh_world
+            .get(&part.mesh_index)
+            .copied()
+            .unwrap_or(IDENTITY16);
+        let wp: Vec<[f32; 3]> = part
+            .data
+            .positions
+            .iter()
+            .map(|p| geom::transform_point(&world, *p))
+            .collect();
+        for p in &wp {
+            let key = (p[0].to_bits(), p[1].to_bits(), p[2].to_bits());
+            if !seen.contains_key(&key) {
+                seen.insert(key, verts.len());
+                verts.push(*p);
+            }
+        }
+        for tri in part.data.indices.chunks_exact(3) {
+            tris.push([
+                wp[tri[0] as usize],
+                wp[tri[1] as usize],
+                wp[tri[2] as usize],
+            ]);
+        }
+    }
+    Ok((verts, tris))
 }
