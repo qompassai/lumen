@@ -15,6 +15,11 @@ pub struct Constants {
     pub doc: Value,
     pub freeze: String,
     pub ring_vertices: usize,
+    /// Per-class ring-vertex budgets (`ring_budgets` table,
+    /// AUTHORING-SPEC §4 change 2): panel budget class ->
+    /// ring vertex count. Classes the table does not name
+    /// fall back to the flat `ring_vertices`.
+    pub ring_budgets: Vec<(String, usize)>,
     pub ring_spacing_max_m: f64,
     pub clearance_m: f64,
     pub weld_tolerance_m: f64,
@@ -38,6 +43,18 @@ pub fn load_constants() -> GwbResult<Constants> {
     let bisection = doc
         .get("scale_bisection")
         .ok_or_else(|| GwbError::field("draft-constants/1: missing scale_bisection".into()))?;
+    let mut ring_budgets: Vec<(String, usize)> = Vec::new();
+    if let Some(table) = doc.get("ring_budgets").and_then(Value::as_object) {
+        for (class, n) in table {
+            let n = n.as_f64().ok_or_else(|| {
+                GwbError::field(format!(
+                    "draft-constants/1 ring_budgets: `{class}` is not a number"
+                ))
+            })?;
+            ring_budgets.push((class.clone(), n as usize));
+        }
+        ring_budgets.sort();
+    }
     let mut aspect_keywords = Vec::new();
     for entry in arr_field(&doc, "aspect_keywords", "draft-constants/1")? {
         let m = str_field(entry, "match", "draft-constants/1 aspect_keywords")?;
@@ -47,6 +64,7 @@ pub fn load_constants() -> GwbResult<Constants> {
     Ok(Constants {
         freeze,
         ring_vertices: get("ring_vertices")? as usize,
+        ring_budgets,
         ring_spacing_max_m: get("ring_spacing_max_m")?,
         clearance_m: get("clearance_m")?,
         weld_tolerance_m: get("weld_tolerance_m")?,
@@ -65,6 +83,20 @@ pub fn load_constants() -> GwbResult<Constants> {
         aspect_keywords,
         doc,
     })
+}
+
+impl Constants {
+    /// Ring vertex budget for a panel budget class (see
+    /// `crate::draft::budget_class`); classes the constants
+    /// table does not name fall back to the flat
+    /// `ring_vertices` — the pre-budget behaviour.
+    pub fn ring_budget(&self, class: &str) -> usize {
+        self.ring_budgets
+            .iter()
+            .find(|(k, _)| k == class)
+            .map(|(_, n)| *n)
+            .unwrap_or(self.ring_vertices)
+    }
 }
 
 /// A JSON document read from disk, with its file bytes' hash
@@ -152,6 +184,14 @@ pub struct PanelSheet {
     pub circumference_m: Option<f64>,
     pub width_m: Option<f64>,
     pub height_m: f64,
+    /// State-variant carriage (AUTHORING-SPEC A2): a panel
+    /// naming a `variant_of` base panel is an alternative
+    /// state of that piece (its own sheet values describe
+    /// the state's geometry), not a co-worn piece. `state`
+    /// names the state (`worn` is the base panel's implicit
+    /// state). Both absent = an ordinary panel.
+    pub state: Option<String>,
+    pub variant_of: Option<String>,
 }
 
 /// A verified `resolved-garment/1` document.
@@ -203,6 +243,14 @@ impl ResolvedDoc {
                 circumference_m: entry.get("circumference_m").and_then(Value::as_f64),
                 width_m: entry.get("width_m").and_then(Value::as_f64),
                 height_m: f64_field(entry, "height_m", "resolved panel")?,
+                state: entry
+                    .get("state")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string()),
+                variant_of: entry
+                    .get("variant_of")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string()),
                 name,
             });
         }
@@ -320,5 +368,83 @@ impl AnchorsDoc {
             .iter()
             .find(|(n, _, _)| n == panel)
             .and_then(|(_, _, a)| *a)
+    }
+}
+
+/// One style's resolved material (`garment-materials/1`):
+/// the texture set a style id resolves to at export
+/// (AUTHORING-SPEC §4 change 5, bars M1/G3).
+#[derive(Debug, Clone)]
+pub struct MaterialStyle {
+    /// Albedo (base colour) texture image URI. A style
+    /// entry without one does not resolve: publish-grade
+    /// export refuses it by name.
+    pub albedo: Option<String>,
+    /// Normal-map texture image URI; its presence puts the
+    /// style's primitives under the G3 tangent bar.
+    pub normal: Option<String>,
+    pub metallic: f64,
+    pub roughness: f64,
+}
+
+/// A `garment-materials/1` document: style id -> texture
+/// set, the export-time material resolution table. Loaded
+/// unpinned (like the anchors adapter without a pin); its
+/// computed freeze is recorded in the fit report and the
+/// GLB extras so a resolved build is reproducible.
+pub struct MaterialsDoc {
+    pub loaded: LoadedDoc,
+    /// Style id -> material, sorted by style id.
+    pub styles: Vec<(String, MaterialStyle)>,
+}
+
+impl MaterialsDoc {
+    pub fn parse(loaded: LoadedDoc) -> GwbResult<MaterialsDoc> {
+        let doc = &loaded.value;
+        let format = str_field(doc, "format", "materials document")?;
+        if format != "garment-materials/1" {
+            return Err(GwbError::new(
+                "GWB-INPUT-KIND",
+                format!("expected garment-materials/1; got `{format}`"),
+            ));
+        }
+        let table = doc
+            .get("styles")
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                GwbError::field("materials document: missing `styles` object".into())
+            })?;
+        let mut styles: Vec<(String, MaterialStyle)> = Vec::new();
+        for (id, entry) in table {
+            styles.push((
+                id.clone(),
+                MaterialStyle {
+                    albedo: entry
+                        .get("albedo")
+                        .and_then(Value::as_str)
+                        .map(|s| s.to_string()),
+                    normal: entry
+                        .get("normal")
+                        .and_then(Value::as_str)
+                        .map(|s| s.to_string()),
+                    metallic: entry.get("metallic").and_then(Value::as_f64).unwrap_or(0.0),
+                    roughness: entry
+                        .get("roughness")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0),
+                },
+            ));
+        }
+        styles.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(MaterialsDoc { loaded, styles })
+    }
+
+    /// The resolution for a style id, if the document
+    /// carries one.
+    pub fn style(&self, id: &str) -> Option<&MaterialStyle> {
+        self.styles
+            .iter()
+            .find(|(k, _)| k == id)
+            .map(|(_, v)| v)
     }
 }

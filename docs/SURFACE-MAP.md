@@ -110,7 +110,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 8; A2A skills 58; distinct verbs in this map 100.
+Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 101.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -172,6 +172,7 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI ve
 | `inspect_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `inspect_sprite` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `lumen-garment-build build` | -- | `lumen-garment-build build` | -- | standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing) |
+| `lumen-garment-build check` | -- | `lumen-garment-build check` | -- | standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing) |
 | `lumen-garment-build draft` | -- | `lumen-garment-build draft` | -- | standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing) |
 | `lumen-garment-build hash` | -- | `lumen-garment-build hash` | -- | standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing) |
 | `lumen-garment-build verify` | -- | `lumen-garment-build verify` | -- | standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing) |

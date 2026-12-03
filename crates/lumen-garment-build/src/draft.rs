@@ -68,6 +68,17 @@ pub struct DraftPanel {
     /// ring perimeters are recorded as fused-arm deviations,
     /// not gated against the sheet's tube circumference.
     pub sleeve: bool,
+    /// Ring-budget class (see `budget_class`): the class
+    /// whose `ring_budgets` entry set this panel's ring
+    /// vertex count.
+    pub budget_class: &'static str,
+    /// State-variant carriage (AUTHORING-SPEC A2): a panel
+    /// with `variant_of` set is an alternative state of the
+    /// named base panel, never a co-worn piece; `state`
+    /// names its state. Both travel from the resolved
+    /// document's panel sheet.
+    pub state: Option<String>,
+    pub variant_of: Option<String>,
 }
 
 pub struct SewnPair {
@@ -254,6 +265,29 @@ fn body_loop_filtered(
     Ok((frame, loop2d, closure, per, joins))
 }
 
+/// The ring-budget class of a panel (AUTHORING-SPEC §4
+/// change 2): a pure function of the panel's kind, sleeve
+/// status, and body-region classes, so a draft read back
+/// from its document recomputes the identical class.
+/// Sleeve panels draft on an arm tube (`sleeve`); flat arc
+/// panels are `arc`; wrap panels whose region reaches the
+/// legs drape (`drape`); the remaining wrap panels are
+/// `torso`. The class selects the panel's ring vertex
+/// count from the constants' `ring_budgets` table — the
+/// density bar G1 scales with coverage and drape, which a
+/// single flat count cannot express.
+pub fn budget_class(kind: &str, sleeve: bool, classes: &[usize]) -> &'static str {
+    if sleeve {
+        "sleeve"
+    } else if kind == "arc" {
+        "arc"
+    } else if classes.contains(&CLASS_LEG_L) || classes.contains(&CLASS_LEG_R) {
+        "drape"
+    } else {
+        "torso"
+    }
+}
+
 /// Draft all panels. `station_check_bar_m` is applied by the
 /// caller after the residual distribution is known; drafting
 /// itself records the checks and refuses only beyond the
@@ -265,7 +299,6 @@ pub fn draft(
     body: &BodySurface,
     constants: &Constants,
 ) -> GwbResult<Draft> {
-    let n = constants.ring_vertices;
     let dip_shells = DipShells::new(body);
     let mut panels: Vec<DraftPanel> = Vec::new();
     let mut station_checks: Vec<StationCheck> = Vec::new();
@@ -332,6 +365,9 @@ pub fn draft(
                 ))
             }
         };
+        // Ring vertex budget for this panel's class
+        // (AUTHORING-SPEC §4 change 2).
+        let n = constants.ring_budget(budget_class(kind, is_sleeve, &classes));
 
         // Arm axis for sleeve panels.
         let arm_axis = if is_sleeve {
@@ -569,6 +605,7 @@ pub fn draft(
             let _ = anchor_closure;
         }
 
+        let bc = budget_class(kind, is_sleeve, &classes);
         panels.push(DraftPanel {
             name: sheet.name.clone(),
             material_slot: sheet.material_slot.clone(),
@@ -583,6 +620,9 @@ pub fn draft(
             target_m,
             rings,
             sleeve: is_sleeve,
+            budget_class: bc,
+            state: sheet.state.clone(),
+            variant_of: sheet.variant_of.clone(),
         });
     }
 
@@ -594,6 +634,12 @@ pub fn draft(
     let mut adjacencies = Vec::new();
     for i in 0..panels.len() {
         for j in (i + 1)..panels.len() {
+            // A state variant is an alternative to its base
+            // panel, never sewn to anything: the outfit
+            // system swaps states, it does not stitch them.
+            if panels[i].variant_of.is_some() || panels[j].variant_of.is_some() {
+                continue;
+            }
             if panels[i].station != panels[j].station {
                 continue;
             }
@@ -1151,7 +1197,7 @@ impl Draft {
             .panels
             .iter()
             .map(|p| {
-                json!({
+                let mut panel = json!({
                     "name": p.name,
                     "material": p.material_slot,
                     "style": p.style,
@@ -1164,6 +1210,7 @@ impl Draft {
                     "aspect_rad": p.aspect_rad,
                     "target_m": p.target_m,
                     "sleeve": p.sleeve,
+                    "budget_class": p.budget_class,
                     "rings": p.rings.iter().map(|r| {
                         let mut ring = json!({
                             "z_m": r.z,
@@ -1187,7 +1234,14 @@ impl Draft {
                         }
                         ring
                     }).collect::<Vec<_>>(),
-                })
+                });
+                if let Some(s) = &p.state {
+                    panel["state"] = json!(s);
+                }
+                if let Some(v) = &p.variant_of {
+                    panel["variant_of"] = json!(v);
+                }
+                panel
             })
             .collect();
         json!({
@@ -1332,6 +1386,22 @@ impl Draft {
                     armhole,
                 });
             }
+            let p_kind: &'static str = if p.get("kind").and_then(Value::as_str) == Some("arc") {
+                "arc"
+            } else {
+                "wrap"
+            };
+            let p_classes: Vec<usize> = p
+                .get("classes")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_u64)
+                        .map(|v| v as usize)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let p_sleeve = p.get("sleeve").and_then(Value::as_bool).unwrap_or(false);
             panels.push(DraftPanel {
                 name: p
                     .get("name")
@@ -1348,11 +1418,7 @@ impl Draft {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string(),
-                kind: if p.get("kind").and_then(Value::as_str) == Some("arc") {
-                    "arc"
-                } else {
-                    "wrap"
-                },
+                kind: p_kind,
                 rule: if p.get("placement_rule").and_then(Value::as_str) == Some("D-1") {
                     "D-1"
                 } else {
@@ -1365,20 +1431,24 @@ impl Draft {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string(),
-                classes: p
-                    .get("classes")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_u64)
-                            .map(|v| v as usize)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                classes: p_classes.clone(),
                 aspect_rad: p.get("aspect_rad").and_then(Value::as_f64),
                 target_m: getf("target_m")?,
                 rings,
-                sleeve: p.get("sleeve").and_then(Value::as_bool).unwrap_or(false),
+                sleeve: p_sleeve,
+                // Recomputed by the same pure function the
+                // drafter used, so a read-back draft carries
+                // the identical class (a `budget_class`
+                // field in the document is informational).
+                budget_class: budget_class(p_kind, p_sleeve, &p_classes),
+                state: p
+                    .get("state")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string()),
+                variant_of: p
+                    .get("variant_of")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string()),
             });
         }
         let mut sewing = Vec::new();
@@ -1419,5 +1489,40 @@ impl Draft {
             adjacencies: Vec::new(),
             station_checks,
         })
+    }
+}
+
+#[cfg(test)]
+mod budget_class_tests {
+    use super::*;
+
+    #[test]
+    fn budget_classes_follow_kind_region_and_sleeve() {
+        assert_eq!(budget_class("wrap", true, &[CLASS_ARM_L]), "sleeve");
+        assert_eq!(budget_class("arc", false, &[CLASS_TORSO]), "arc");
+        assert_eq!(
+            budget_class("wrap", false, &[CLASS_TORSO, CLASS_LEG_L]),
+            "drape"
+        );
+        assert_eq!(
+            budget_class("wrap", false, &[CLASS_TORSO, CLASS_LEG_R]),
+            "drape"
+        );
+        assert_eq!(budget_class("wrap", false, &[CLASS_TORSO]), "torso");
+        // Sleeve wins over every other signal.
+        assert_eq!(budget_class("arc", true, &[CLASS_LEG_L]), "sleeve");
+    }
+
+    #[test]
+    fn constants_budgets_resolve_by_class_with_flat_fallback() {
+        let constants = crate::inputs::load_constants().unwrap();
+        assert_eq!(constants.ring_budget("torso"), 256);
+        assert_eq!(constants.ring_budget("drape"), 256);
+        assert_eq!(constants.ring_budget("sleeve"), 128);
+        assert_eq!(constants.ring_budget("arc"), 128);
+        assert_eq!(
+            constants.ring_budget("no-such-class"),
+            constants.ring_vertices
+        );
     }
 }

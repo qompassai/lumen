@@ -13,7 +13,7 @@ use crate::body::BodySurface;
 use crate::canonical::{freeze_a, sha256_hex};
 use crate::draft::{Draft, DraftPanel};
 use crate::error::{GwbError, GwbResult};
-use crate::inputs::{AnchorsDoc, BodyDoc, Constants, ResolvedDoc};
+use crate::inputs::{AnchorsDoc, BodyDoc, Constants, MaterialsDoc, ResolvedDoc};
 
 /// Hard bound for the station check: beyond this the body
 /// GLB is simply the wrong body, whatever the re-derived
@@ -25,6 +25,58 @@ pub struct Thresholds {
     /// residual distribution (record §4).
     pub station_bar_m: f64,
     pub note: String,
+}
+
+/// Output form of a build (AUTHORING-SPEC §4 change 3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OutputForm {
+    /// One mesh whose primitives group the panels by
+    /// material — the form of record. State-variant panels
+    /// are drafted and gated with everything else but their
+    /// triangles are not sewn in: a sewn outfit is one
+    /// state of each piece.
+    Sewn,
+    /// One skinned mesh per panel (piece), state variants
+    /// as separate meshes the outfit system swaps.
+    Pieces,
+}
+
+impl OutputForm {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            OutputForm::Sewn => "sewn",
+            OutputForm::Pieces => "pieces",
+        }
+    }
+}
+
+/// Build-time options beyond the gate thresholds: the
+/// clothing-harvest implementation surface (AUTHORING-SPEC
+/// §4 changes 1, 3, 4, 5).
+pub struct BuildOptions {
+    pub form: OutputForm,
+    /// Export-time material resolution table
+    /// (`garment-materials/1`). When present, every style
+    /// the garment uses must resolve to a material with an
+    /// albedo texture, or the build refuses GWB-MATERIAL;
+    /// when absent, materials stay id-only (the draft-gate
+    /// form).
+    pub materials: Option<MaterialsDoc>,
+    /// Emit TEXCOORD_0 from the loft's ring
+    /// parameterization. The off switch exists as the
+    /// planted control for the U1 acceptance check: a
+    /// UV-less build must fail it.
+    pub uv: bool,
+}
+
+impl Default for BuildOptions {
+    fn default() -> Self {
+        BuildOptions {
+            form: OutputForm::Sewn,
+            materials: None,
+            uv: true,
+        }
+    }
 }
 
 pub struct BuildOutput {
@@ -152,6 +204,7 @@ pub fn build(
     constants: &Constants,
     thresholds: &Thresholds,
     draft_override: Option<Draft>,
+    options: &BuildOptions,
     report_sink: &mut Option<Value>,
 ) -> GwbResult<BuildOutput> {
     // Identity check: the body document must be the body
@@ -202,6 +255,62 @@ pub fn build(
         constants,
     );
     let draft_freeze = freeze_a(&draft_doc);
+
+    // State-variant sanity (AUTHORING-SPEC A2): a variant
+    // panel must name a base panel that exists and is not
+    // itself a variant.
+    for panel in &draft.panels {
+        if let Some(base) = &panel.variant_of {
+            let base_panel = draft.panels.iter().find(|p| &p.name == base);
+            match base_panel {
+                None => {
+                    return Err(GwbError::field(format!(
+                        "panel `{}` declares variant_of `{}`, which is not a panel of this draft",
+                        panel.name, base
+                    )));
+                }
+                Some(bp) if bp.variant_of.is_some() => {
+                    return Err(GwbError::field(format!(
+                        "panel `{}` declares variant_of `{}`, which is itself a variant",
+                        panel.name, base
+                    )));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // Material resolution is validated before any geometry
+    // work (AUTHORING-SPEC §4 change 5): with a materials
+    // document in hand, every style the garment uses must
+    // resolve to a textured material, by name.
+    let materials = distinct_styles(&draft.panels);
+    if let Some(doc) = &options.materials {
+        for style in &materials {
+            match doc.style(style) {
+                None => {
+                    return Err(GwbError::new(
+                        "GWB-MATERIAL",
+                        format!(
+                            "style `{style}` has no entry in the materials document \
+                             (freeze {})",
+                            doc.loaded.freeze
+                        ),
+                    ));
+                }
+                Some(ms) if ms.albedo.is_none() => {
+                    return Err(GwbError::new(
+                        "GWB-MATERIAL",
+                        format!(
+                            "style `{style}` resolves without an albedo texture; \
+                             publish-grade export requires one (AUTHORING-SPEC M1)"
+                        ),
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
 
     // ---- LOFT ----
     let grid = constants.glb_weld_grid_m;
@@ -430,8 +539,43 @@ pub fn build(
         panel_clearance.push(pc);
     }
 
+    // ---- UV generation + tangents (AUTHORING-SPEC §4
+    // changes 1 and 4) ----
+    // UVs are a function of the finished panel geometry
+    // (post-CONFORM positions): u is the arc-length
+    // fraction around each ring, v the span fraction along
+    // the panel, packed per panel into one shared atlas.
+    let panel_uvs = if options.uv {
+        Some(panel_uv_layout(&draft, &panel_geoms, &verts))
+    } else {
+        None
+    };
+    let shared_uvs: Option<Vec<[f32; 2]>> = panel_uvs
+        .as_ref()
+        .map(|pu| shared_uv_array(pu, &panel_geoms, &vert_home));
+    // Tangents ride on the material set (bar G3): they are
+    // generated when a resolved material declares a normal
+    // map — which requires UVs to derive them from.
+    let tangents_wanted = options.materials.as_ref().is_some_and(|doc| {
+        materials
+            .iter()
+            .any(|s| doc.style(s).is_some_and(|ms| ms.normal.is_some()))
+    });
+    let panel_tangents = if tangents_wanted && panel_uvs.is_some() {
+        Some(compute_panel_tangents(
+            &panel_geoms,
+            &verts,
+            &normals,
+            panel_uvs.as_ref().unwrap(),
+        ))
+    } else {
+        None
+    };
+    let shared_tangents: Option<Vec<[f32; 4]>> = panel_tangents
+        .as_ref()
+        .map(|pt| shared_tangent_array(pt, &vert_home, &normals));
+
     // ---- GLB assembly ----
-    let materials = distinct_styles(&draft.panels);
     let glb = assemble_glb(
         body,
         &draft,
@@ -441,6 +585,12 @@ pub fn build(
         &normals,
         &transferred.joints,
         &transferred.weights,
+        shared_uvs.as_deref(),
+        shared_tangents.as_deref(),
+        panel_uvs.as_deref(),
+        panel_tangents.as_deref(),
+        options.materials.as_ref(),
+        options.form,
         &draft_freeze,
         resolved,
         body_doc,
@@ -449,7 +599,7 @@ pub fn build(
     )?;
 
     // ---- CENSUS of the assembled GLB ----
-    let census = census_glb(&glb, body)?;
+    let census = census_glb(&glb, body, options.form, draft.panels.len(), options.uv)?;
     let tri_count: usize = panel_geoms.iter().map(|g| g.indices.len() / 3).sum();
 
     // ---- REPORT ----
@@ -468,6 +618,11 @@ pub fn build(
         &census,
         verts.len(),
         tri_count,
+        &panel_geoms,
+        &vert_home,
+        options,
+        panel_uvs.as_deref(),
+        panel_tangents.is_some(),
     );
     let report_freeze = freeze_a(&report);
     *report_sink = Some(report.clone());
@@ -483,13 +638,19 @@ pub fn build(
         &normals,
         &transferred.joints,
         &transferred.weights,
+        shared_uvs.as_deref(),
+        shared_tangents.as_deref(),
+        panel_uvs.as_deref(),
+        panel_tangents.as_deref(),
+        options.materials.as_ref(),
+        options.form,
         &draft_freeze,
         resolved,
         body_doc,
         constants,
         Some(&report_freeze),
     )?;
-    let census2 = census_glb(&glb, body)?;
+    let census2 = census_glb(&glb, body, options.form, draft.panels.len(), options.uv)?;
     if census2 != census {
         return Err(GwbError::new(
             "GWB-CENSUS",
@@ -972,6 +1133,423 @@ fn distinct_styles(panels: &[DraftPanel]) -> Vec<String> {
     out
 }
 
+/// The mesh/node name a panel exports under in the pieces
+/// form: its own name, or `<base>__<state>` for a state
+/// variant (AUTHORING-SPEC A2).
+fn piece_name(panel: &DraftPanel) -> String {
+    match &panel.variant_of {
+        Some(base) => format!(
+            "{}__{}",
+            base,
+            panel.state.as_deref().unwrap_or("variant")
+        ),
+        None => panel.name.clone(),
+    }
+}
+
+fn p3(p: [f32; 3]) -> [f64; 3] {
+    [p[0] as f64, p[1] as f64, p[2] as f64]
+}
+
+fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = crate::body::sub(a, b);
+    crate::body::dot(d, d).sqrt()
+}
+
+/// One panel's UV layout: per-vertex UVs in (ring, point)
+/// order — the iteration order of `PanelGeometry.rings` —
+/// already packed into the shared atlas rectangle.
+pub struct PanelUv {
+    pub local: Vec<[f32; 2]>,
+    /// Atlas rectangle [x, y, width, height].
+    pub rect: [f64; 4],
+}
+
+/// UV generation (AUTHORING-SPEC §4 change 1, bars
+/// U1/U2). The station-ring loft has a natural
+/// parameterization: u is the arc-length fraction around
+/// each ring (cumulative chord length over the ring's
+/// closed length), v is the span fraction along the panel
+/// (cumulative ring-centroid distance over the panel's
+/// span). Each panel's unit square is scaled by its
+/// physical area share and shelf-packed into one shared
+/// atlas, so pieces pack into an atlas instead of each
+/// owning a full texture — the shipped population's
+/// pattern (median UV-area coverage 0.116 per piece over
+/// shared atlases; the atlas here is per outfit, so the
+/// fill target is the outfit's total). Deterministic:
+/// packing order is (height desc, panel index asc) and
+/// every reduction is in fixed index order.
+fn panel_uv_layout(
+    draft: &Draft,
+    panel_geoms: &[PanelGeometry],
+    verts: &[[f32; 3]],
+) -> Vec<PanelUv> {
+    struct Raw {
+        uv: Vec<[f64; 2]>,
+        mean_ring_len: f64,
+        span: f64,
+    }
+    let mut raws: Vec<Raw> = Vec::new();
+    for (pi, panel) in draft.panels.iter().enumerate() {
+        let geom = &panel_geoms[pi];
+        let mut centroids: Vec<[f64; 3]> = Vec::new();
+        for ring in &geom.rings {
+            let mut c = [0.0f64; 3];
+            for &idx in ring {
+                let p = p3(verts[idx]);
+                c[0] += p[0];
+                c[1] += p[1];
+                c[2] += p[2];
+            }
+            let n = ring.len().max(1) as f64;
+            centroids.push([c[0] / n, c[1] / n, c[2] / n]);
+        }
+        let mut span_cum: Vec<f64> = Vec::with_capacity(centroids.len());
+        let mut acc = 0.0f64;
+        for k in 0..centroids.len() {
+            if k > 0 {
+                acc += dist3(centroids[k - 1], centroids[k]);
+            }
+            span_cum.push(acc);
+        }
+        let span_total = acc;
+        let span_proxy = if span_total > 1e-9 {
+            span_total
+        } else {
+            (panel.top_z - panel.bottom_z).abs().max(1e-6)
+        };
+        let mut uv: Vec<[f64; 2]> = Vec::new();
+        let mut ring_len_sum = 0.0f64;
+        for (ri, ring) in geom.rings.iter().enumerate() {
+            let m = ring.len();
+            let mut cum: Vec<f64> = Vec::with_capacity(m);
+            let mut cacc = 0.0f64;
+            for i in 0..m {
+                if i > 0 {
+                    cacc += dist3(p3(verts[ring[i - 1]]), p3(verts[ring[i]]));
+                }
+                cum.push(cacc);
+            }
+            let closed = if panel.kind == "wrap" && m > 1 {
+                cacc + dist3(p3(verts[ring[m - 1]]), p3(verts[ring[0]]))
+            } else {
+                cacc
+            };
+            ring_len_sum += closed;
+            let v = if span_total > 1e-9 {
+                span_cum[ri] / span_total
+            } else {
+                0.0
+            };
+            for i in 0..m {
+                let u = if closed > 1e-9 { cum[i] / closed } else { 0.0 };
+                uv.push([u, v]);
+            }
+        }
+        let mean_ring_len = if geom.rings.is_empty() {
+            0.0
+        } else {
+            ring_len_sum / geom.rings.len() as f64
+        };
+        raws.push(Raw {
+            uv,
+            mean_ring_len,
+            span: span_proxy,
+        });
+    }
+    // Shelf packing into the unit square.
+    const ATLAS_FILL: f64 = 0.62;
+    let areas: Vec<f64> = raws.iter().map(|r| r.mean_ring_len * r.span).collect();
+    let total_area: f64 = areas.iter().sum();
+    let scale = if total_area > 0.0 {
+        (ATLAS_FILL / total_area).sqrt()
+    } else {
+        0.0
+    };
+    let mut dims: Vec<[f64; 2]> = raws
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let aspect = if r.span > 1e-9 {
+                (r.mean_ring_len / r.span).max(1e-6)
+            } else {
+                1.0
+            };
+            let w = (areas[i] * aspect).sqrt() * scale;
+            let h = (areas[i] / aspect).sqrt() * scale;
+            [w.min(1.0), h]
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..raws.len()).collect();
+    order.sort_by(|&a, &b| {
+        dims[b][1]
+            .partial_cmp(&dims[a][1])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let mut rects: Vec<[f64; 4]> = vec![[0.0; 4]; raws.len()];
+    let mut x = 0.0f64;
+    let mut y = 0.0f64;
+    let mut shelf_h = 0.0f64;
+    for &pi in &order {
+        let [w, h] = dims[pi];
+        if x > 0.0 && x + w > 1.0 {
+            y += shelf_h;
+            x = 0.0;
+            shelf_h = 0.0;
+        }
+        rects[pi] = [x, y, w, h];
+        x += w;
+        shelf_h = shelf_h.max(h);
+    }
+    let total_h = y + shelf_h;
+    if total_h > 1.0 {
+        // Over-full atlas: one uniform scale brings the
+        // packing back inside the unit square, aspect and
+        // relative areas untouched.
+        let s = 1.0 / total_h;
+        for r in rects.iter_mut() {
+            for c in r.iter_mut() {
+                *c *= s;
+            }
+        }
+        for d in dims.iter_mut() {
+            d[0] *= s;
+            d[1] *= s;
+        }
+    }
+    let _ = dims;
+    raws.into_iter()
+        .enumerate()
+        .map(|(pi, raw)| {
+            let rect = rects[pi];
+            let local = raw
+                .uv
+                .iter()
+                .map(|&[u, v]| {
+                    [
+                        (rect[0] + u * rect[2]) as f32,
+                        (rect[1] + v * rect[3]) as f32,
+                    ]
+                })
+                .collect();
+            PanelUv { local, rect }
+        })
+        .collect()
+}
+
+/// Per-panel UV maps keyed by welded vertex index.
+fn panel_uv_maps(
+    panel_uvs: &[PanelUv],
+    panel_geoms: &[PanelGeometry],
+) -> Vec<std::collections::HashMap<usize, [f32; 2]>> {
+    panel_uvs
+        .iter()
+        .enumerate()
+        .map(|(pi, pu)| {
+            let mut map = std::collections::HashMap::new();
+            let mut cursor = 0usize;
+            for ring in &panel_geoms[pi].rings {
+                for &idx in ring {
+                    map.insert(idx, pu.local[cursor]);
+                    cursor += 1;
+                }
+            }
+            map
+        })
+        .collect()
+}
+
+/// The shared (sewn-form) UV array: every welded vertex
+/// carries its home panel's UV. A vertex welded across a
+/// seam has one UV, so the neighbouring panel's triangles
+/// sample the home panel's atlas region at that vertex —
+/// the welded form's known seam property; the pieces form
+/// carries each panel's own UVs exactly.
+fn shared_uv_array(
+    panel_uvs: &[PanelUv],
+    panel_geoms: &[PanelGeometry],
+    vert_home: &[(usize, usize)],
+) -> Vec<[f32; 2]> {
+    let maps = panel_uv_maps(panel_uvs, panel_geoms);
+    vert_home
+        .iter()
+        .enumerate()
+        .map(|(idx, &(pi, _))| maps[pi].get(&idx).copied().unwrap_or([0.0, 0.0]))
+        .collect()
+}
+
+/// Orthogonalize a tangent accumulation against the
+/// vertex normal and attach the frame handedness. A
+/// degenerate accumulation falls back to a fixed axis
+/// least aligned with the normal, handedness +1.
+fn finalize_tangent(n: [f64; 3], t: [f64; 3], b: [f64; 3]) -> [f32; 4] {
+    let d = crate::body::dot(n, t);
+    let mut tan = [t[0] - n[0] * d, t[1] - n[1] * d, t[2] - n[2] * d];
+    let len = crate::body::dot(tan, tan).sqrt();
+    if len < 1e-9 {
+        let axis = if n[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let d = crate::body::dot(n, axis);
+        tan = [axis[0] - n[0] * d, axis[1] - n[1] * d, axis[2] - n[2] * d];
+        let len = crate::body::dot(tan, tan).sqrt().max(1e-12);
+        tan = [tan[0] / len, tan[1] / len, tan[2] / len];
+        return [tan[0] as f32, tan[1] as f32, tan[2] as f32, 1.0];
+    }
+    tan = [tan[0] / len, tan[1] / len, tan[2] / len];
+    let cx = [
+        n[1] * tan[2] - n[2] * tan[1],
+        n[2] * tan[0] - n[0] * tan[2],
+        n[0] * tan[1] - n[1] * tan[0],
+    ];
+    let w = if crate::body::dot(cx, b) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    [tan[0] as f32, tan[1] as f32, tan[2] as f32, w]
+}
+
+/// Per-panel tangent maps (AUTHORING-SPEC §4 change 4,
+/// bar G3): per-triangle tangent/bitangent accumulation
+/// from the panel's own UVs (Lengyel's method), finalized
+/// against the vertex normals. Vertices a panel's
+/// triangles never reach are absent from its map.
+fn compute_panel_tangents(
+    panel_geoms: &[PanelGeometry],
+    verts: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    panel_uvs: &[PanelUv],
+) -> Vec<std::collections::HashMap<usize, [f32; 4]>> {
+    let maps = panel_uv_maps(panel_uvs, panel_geoms);
+    panel_geoms
+        .iter()
+        .enumerate()
+        .map(|(pi, geom)| {
+            let uv_of = |idx: usize| -> [f64; 2] {
+                maps[pi]
+                    .get(&idx)
+                    .map(|&[u, v]| [u as f64, v as f64])
+                    .unwrap_or([0.0, 0.0])
+            };
+            let mut tacc: std::collections::HashMap<usize, [f64; 3]> =
+                std::collections::HashMap::new();
+            let mut bacc: std::collections::HashMap<usize, [f64; 3]> =
+                std::collections::HashMap::new();
+            for tri in geom.indices.chunks_exact(3) {
+                let (ia, ib, ic) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+                let (pa, pb, pc) = (p3(verts[ia]), p3(verts[ib]), p3(verts[ic]));
+                let (wa, wb, wc) = (uv_of(ia), uv_of(ib), uv_of(ic));
+                let e1 = crate::body::sub(pb, pa);
+                let e2 = crate::body::sub(pc, pa);
+                let d1 = [wb[0] - wa[0], wb[1] - wa[1]];
+                let d2 = [wc[0] - wa[0], wc[1] - wa[1]];
+                let det = d1[0] * d2[1] - d2[0] * d1[1];
+                if det.abs() < 1e-12 {
+                    continue;
+                }
+                let r = 1.0 / det;
+                let t = [
+                    (e1[0] * d2[1] - e2[0] * d1[1]) * r,
+                    (e1[1] * d2[1] - e2[1] * d1[1]) * r,
+                    (e1[2] * d2[1] - e2[2] * d1[1]) * r,
+                ];
+                let b = [
+                    (e2[0] * d1[0] - e1[0] * d2[0]) * r,
+                    (e2[1] * d1[0] - e1[1] * d2[0]) * r,
+                    (e2[2] * d1[0] - e1[2] * d2[0]) * r,
+                ];
+                for idx in [ia, ib, ic] {
+                    let te = tacc.entry(idx).or_insert([0.0; 3]);
+                    te[0] += t[0];
+                    te[1] += t[1];
+                    te[2] += t[2];
+                    let be = bacc.entry(idx).or_insert([0.0; 3]);
+                    be[0] += b[0];
+                    be[1] += b[1];
+                    be[2] += b[2];
+                }
+            }
+            let mut out = std::collections::HashMap::new();
+            for (&idx, t) in &tacc {
+                let b = bacc.get(&idx).copied().unwrap_or([0.0; 3]);
+                out.insert(idx, finalize_tangent(p3(normals[idx]), *t, b));
+            }
+            out
+        })
+        .collect()
+}
+
+/// The shared (sewn-form) tangent array: every welded
+/// vertex carries its home panel's tangent, with the
+/// deterministic fallback where the home panel's
+/// triangles never reached it.
+fn shared_tangent_array(
+    panel_tangents: &[std::collections::HashMap<usize, [f32; 4]>],
+    vert_home: &[(usize, usize)],
+    normals: &[[f32; 3]],
+) -> Vec<[f32; 4]> {
+    vert_home
+        .iter()
+        .enumerate()
+        .map(|(idx, &(pi, _))| {
+            panel_tangents[pi]
+                .get(&idx)
+                .copied()
+                .unwrap_or_else(|| finalize_tangent(p3(normals[idx]), [0.0; 3], [0.0; 3]))
+        })
+        .collect()
+}
+
+/// A compacted primitive: only the vertices a triangle
+/// set references, in original welded order, indices
+/// remapped. The pieces form emits one per panel; the
+/// sewn form uses it per material when state variants are
+/// present (their triangles are excluded, and their
+/// unshared vertices leave with them).
+struct PrimArrays {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Option<Vec<[f32; 2]>>,
+    tangents: Option<Vec<[f32; 4]>>,
+    joints: Vec<[u16; 4]>,
+    weights: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compact_prim(
+    triangles: &[u32],
+    verts: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    joints: &[[u16; 4]],
+    weights: &[[f32; 4]],
+    uv_of: Option<&dyn Fn(usize) -> [f32; 2]>,
+    tangent_of: Option<&dyn Fn(usize) -> [f32; 4]>,
+) -> PrimArrays {
+    let mut order: Vec<usize> = triangles.iter().map(|&t| t as usize).collect();
+    order.sort_unstable();
+    order.dedup();
+    let remap: std::collections::HashMap<usize, u32> = order
+        .iter()
+        .enumerate()
+        .map(|(n, &o)| (o, n as u32))
+        .collect();
+    PrimArrays {
+        positions: order.iter().map(|&o| verts[o]).collect(),
+        normals: order.iter().map(|&o| normals[o]).collect(),
+        uvs: uv_of.map(|f| order.iter().map(|&o| f(o)).collect()),
+        tangents: tangent_of.map(|f| order.iter().map(|&o| f(o)).collect()),
+        joints: order.iter().map(|&o| joints[o]).collect(),
+        weights: order.iter().map(|&o| weights[o]).collect(),
+        indices: triangles.iter().map(|&t| remap[&(t as usize)]).collect(),
+    }
+}
+
 #[derive(PartialEq, Debug)]
 struct CensusOut {
     meshes: usize,
@@ -982,7 +1560,13 @@ struct CensusOut {
     weighted: bool,
 }
 
-fn census_glb(bytes: &[u8], body: &BodySurface) -> GwbResult<CensusOut> {
+fn census_glb(
+    bytes: &[u8],
+    body: &BodySurface,
+    form: OutputForm,
+    panel_count: usize,
+    expect_uv: bool,
+) -> GwbResult<CensusOut> {
     let doc = GlbDocument::parse(bytes)
         .map_err(|e| GwbError::new("GWB-CENSUS", format!("output GLB parse: {e}")))?;
     let meshes = doc
@@ -991,17 +1575,33 @@ fn census_glb(bytes: &[u8], body: &BodySurface) -> GwbResult<CensusOut> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if meshes.len() != 1 {
-        return Err(GwbError::new(
-            "GWB-CENSUS",
-            format!("output must carry exactly one mesh; found {}", meshes.len()),
-        ));
+    match form {
+        OutputForm::Sewn if meshes.len() != 1 => {
+            return Err(GwbError::new(
+                "GWB-CENSUS",
+                format!(
+                    "sewn output must carry exactly one mesh; found {}",
+                    meshes.len()
+                ),
+            ));
+        }
+        OutputForm::Pieces if meshes.len() != panel_count => {
+            return Err(GwbError::new(
+                "GWB-CENSUS",
+                format!(
+                    "pieces output must carry one mesh per panel ({panel_count}); found {}",
+                    meshes.len()
+                ),
+            ));
+        }
+        _ => {}
     }
-    let prims = meshes[0]
-        .get("primitives")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let mut prims: Vec<Value> = Vec::new();
+    for mesh in &meshes {
+        if let Some(ps) = mesh.get("primitives").and_then(Value::as_array) {
+            prims.extend(ps.iter().cloned());
+        }
+    }
     let mut morphs = 0usize;
     for prim in &prims {
         if let Some(t) = prim.get("targets").and_then(Value::as_array) {
@@ -1053,20 +1653,39 @@ fn census_glb(bytes: &[u8], body: &BodySurface) -> GwbResult<CensusOut> {
             "output skin joint set differs from the body input's skeleton".into(),
         ));
     }
-    // Every vertex weighted.
-    let weights_idx = prims[0]["attributes"]["WEIGHTS_0"]
-        .as_u64()
-        .ok_or_else(|| GwbError::new("GWB-CENSUS", "output lacks WEIGHTS_0".into()))?
-        as usize;
-    let weights = doc
-        .accessor_f32(weights_idx)
-        .map_err(|e| GwbError::new("GWB-CENSUS", format!("weights read: {e}")))?;
+    // Every vertex weighted, and — when UV generation is
+    // on — every primitive carries TEXCOORD_0 (bar U1,
+    // enforced here so an emission bug cannot slip a
+    // UV-less primitive past the build's own census).
     let mut weighted = true;
-    for row in weights.chunks_exact(4) {
-        let sum: f32 = row.iter().sum();
-        if (sum - 1.0).abs() > 1e-3 {
-            weighted = false;
+    let mut vertices = 0usize;
+    for prim in &prims {
+        let attrs = prim
+            .get("attributes")
+            .ok_or_else(|| GwbError::new("GWB-CENSUS", "primitive lacks attributes".into()))?;
+        if expect_uv && attrs.get("TEXCOORD_0").is_none() {
+            return Err(GwbError::new(
+                "GWB-CENSUS",
+                "primitive lacks TEXCOORD_0 with UV generation on (bar U1)".into(),
+            ));
         }
+        let weights_idx = attrs["WEIGHTS_0"]
+            .as_u64()
+            .ok_or_else(|| GwbError::new("GWB-CENSUS", "output lacks WEIGHTS_0".into()))?
+            as usize;
+        let weights = doc
+            .accessor_f32(weights_idx)
+            .map_err(|e| GwbError::new("GWB-CENSUS", format!("weights read: {e}")))?;
+        for row in weights.chunks_exact(4) {
+            let sum: f32 = row.iter().sum();
+            if (sum - 1.0).abs() > 1e-3 {
+                weighted = false;
+            }
+        }
+        let pos_idx = attrs["POSITION"].as_u64().unwrap_or(0) as usize;
+        vertices += doc
+            .accessor_count(pos_idx)
+            .map_err(|e| GwbError::new("GWB-CENSUS", format!("position count: {e}")))?;
     }
     if !weighted {
         return Err(GwbError::new(
@@ -1074,19 +1693,65 @@ fn census_glb(bytes: &[u8], body: &BodySurface) -> GwbResult<CensusOut> {
             "output carries vertices whose weights do not sum to 1".into(),
         ));
     }
-    let pos_idx = prims[0]["attributes"]["POSITION"]
-        .as_u64()
-        .unwrap_or(0) as usize;
-    let vertices = doc
-        .accessor_count(pos_idx)
-        .map_err(|e| GwbError::new("GWB-CENSUS", format!("position count: {e}")))?;
     Ok(CensusOut {
-        meshes: 1,
+        meshes: meshes.len(),
         primitives: prims.len(),
         morph_targets: morphs,
         joints: joint_names.len(),
         vertices,
         weighted,
+    })
+}
+
+/// Append an image + texture for a URI, deduplicated:
+/// one image per URI, one texture per image.
+fn push_texture(images: &mut Vec<Value>, textures: &mut Vec<Value>, uri: &str) -> usize {
+    let source = match images
+        .iter()
+        .position(|im| im.get("uri").and_then(Value::as_str) == Some(uri))
+    {
+        Some(i) => i,
+        None => {
+            images.push(json!({"uri": uri}));
+            images.len() - 1
+        }
+    };
+    match textures
+        .iter()
+        .position(|t| t.get("source").and_then(Value::as_u64) == Some(source as u64))
+    {
+        Some(t) => t,
+        None => {
+            textures.push(json!({"source": source, "sampler": 0}));
+            textures.len() - 1
+        }
+    }
+}
+
+/// Sink one compacted primitive and return its JSON.
+fn sink_prim(sink: &mut BinSink, prim: &PrimArrays, material: usize) -> Value {
+    let acc_pos = sink.accessor_vec3(&prim.positions);
+    let acc_nor = sink.accessor_vec3(&prim.normals);
+    let acc_uv = prim.uvs.as_ref().map(|u| sink.accessor_vec2(u));
+    let acc_tan = prim.tangents.as_ref().map(|t| sink.accessor_vec4_f32(t));
+    let acc_joints = sink.accessor_vec4_u16(&prim.joints);
+    let acc_weights = sink.accessor_vec4_f32(&prim.weights);
+    let acc_idx = sink.accessor_indices(&prim.indices);
+    let mut attrs = Map::new();
+    attrs.insert("POSITION".into(), json!(acc_pos));
+    attrs.insert("NORMAL".into(), json!(acc_nor));
+    if let Some(a) = acc_uv {
+        attrs.insert("TEXCOORD_0".into(), json!(a));
+    }
+    if let Some(a) = acc_tan {
+        attrs.insert("TANGENT".into(), json!(a));
+    }
+    attrs.insert("JOINTS_0".into(), json!(acc_joints));
+    attrs.insert("WEIGHTS_0".into(), json!(acc_weights));
+    json!({
+        "attributes": Value::Object(attrs),
+        "indices": acc_idx,
+        "material": material,
     })
 }
 
@@ -1100,26 +1765,184 @@ fn assemble_glb(
     normals: &[[f32; 3]],
     joints: &[[u16; 4]],
     weights: &[[f32; 4]],
+    uvs: Option<&[[f32; 2]]>,
+    tangents: Option<&[[f32; 4]]>,
+    panel_uvs: Option<&[PanelUv]>,
+    panel_tangents: Option<&[std::collections::HashMap<usize, [f32; 4]>]>,
+    materials_doc: Option<&MaterialsDoc>,
+    form: OutputForm,
     draft_freeze: &str,
     resolved: &ResolvedDoc,
     body_doc: &BodyDoc,
     constants: &Constants,
     report_freeze: Option<&str>,
 ) -> GwbResult<Vec<u8>> {
-    let mut sink = BinSink::new();
-    let acc_pos = sink.accessor_vec3(verts);
-    let acc_nor = sink.accessor_vec3(normals);
-    let acc_joints = sink.accessor_vec4_u16(joints);
-    let acc_weights = sink.accessor_vec4_f32(weights);
-    let mut acc_indices: Vec<usize> = Vec::new();
-    for (mi, _) in materials.iter().enumerate() {
-        let mut idx: Vec<u32> = Vec::new();
-        for (pi, panel) in draft.panels.iter().enumerate() {
-            if panel.style == materials[mi] {
-                idx.extend_from_slice(&panel_geoms[pi].indices);
+    // ---- Material resolution (AUTHORING-SPEC §4 change
+    // 5): with a materials document, a style exports its
+    // texture set (build() validated that every style
+    // resolves); without one, the id-only form stands.
+    let mut images: Vec<Value> = Vec::new();
+    let mut textures: Vec<Value> = Vec::new();
+    // Per material index: (baseColorTexture, normalTexture).
+    let mut material_textures: Vec<(Option<usize>, Option<usize>)> = Vec::new();
+    for style in materials {
+        let mut pair = (None, None);
+        if let Some(ms) = materials_doc.and_then(|d| d.style(style)) {
+            if let Some(uri) = &ms.albedo {
+                pair.0 = Some(push_texture(&mut images, &mut textures, uri));
+            }
+            if let Some(uri) = &ms.normal {
+                pair.1 = Some(push_texture(&mut images, &mut textures, uri));
             }
         }
-        acc_indices.push(sink.accessor_indices(&idx));
+        material_textures.push(pair);
+    }
+    let materials_json: Vec<Value> = materials
+        .iter()
+        .enumerate()
+        .map(|(mi, style)| {
+            let mut pbr = json!({"metallicFactor": 0.0, "roughnessFactor": 1.0});
+            if let Some(ms) = materials_doc.and_then(|d| d.style(style)) {
+                pbr["metallicFactor"] = json!(ms.metallic);
+                pbr["roughnessFactor"] = json!(ms.roughness);
+                if let Some(t) = material_textures[mi].0 {
+                    pbr["baseColorTexture"] = json!({"index": t});
+                }
+            }
+            let mut m = json!({
+                "name": style,
+                "doubleSided": true,
+                "pbrMetallicRoughness": pbr,
+            });
+            if let Some(t) = material_textures[mi].1 {
+                m["normalTexture"] = json!({"index": t});
+            }
+            m
+        })
+        .collect();
+
+    // ---- Binary sink: meshes + garment nodes ----
+    let mut sink = BinSink::new();
+    let mut meshes_json: Vec<Value> = Vec::new();
+    let mut node_names: Vec<String> = Vec::new();
+    match form {
+        OutputForm::Sewn => {
+            let has_variants = draft.panels.iter().any(|p| p.variant_of.is_some());
+            let mut primitives: Vec<Value> = Vec::new();
+            if !has_variants {
+                let acc_pos = sink.accessor_vec3(verts);
+                let acc_nor = sink.accessor_vec3(normals);
+                let acc_uv = uvs.map(|u| sink.accessor_vec2(u));
+                let acc_tan = tangents.map(|t| sink.accessor_vec4_f32(t));
+                let acc_joints = sink.accessor_vec4_u16(joints);
+                let acc_weights = sink.accessor_vec4_f32(weights);
+                for (mi, _) in materials.iter().enumerate() {
+                    let mut idx: Vec<u32> = Vec::new();
+                    for (pi, panel) in draft.panels.iter().enumerate() {
+                        if panel.style == materials[mi] {
+                            idx.extend_from_slice(&panel_geoms[pi].indices);
+                        }
+                    }
+                    let acc_idx = sink.accessor_indices(&idx);
+                    let mut attrs = Map::new();
+                    attrs.insert("POSITION".into(), json!(acc_pos));
+                    attrs.insert("NORMAL".into(), json!(acc_nor));
+                    if let Some(a) = acc_uv {
+                        attrs.insert("TEXCOORD_0".into(), json!(a));
+                    }
+                    if let (Some(a), Some(_)) = (acc_tan, material_textures[mi].1) {
+                        attrs.insert("TANGENT".into(), json!(a));
+                    }
+                    attrs.insert("JOINTS_0".into(), json!(acc_joints));
+                    attrs.insert("WEIGHTS_0".into(), json!(acc_weights));
+                    primitives.push(json!({
+                        "attributes": Value::Object(attrs),
+                        "indices": acc_idx,
+                        "material": mi,
+                    }));
+                }
+            } else {
+                // State variants are not sewn in: compact
+                // per material over the worn panels only.
+                let uv_closure = |i: usize| uvs.unwrap()[i];
+                let tan_closure = |i: usize| tangents.unwrap()[i];
+                let uv_of: Option<&dyn Fn(usize) -> [f32; 2]> =
+                    if uvs.is_some() { Some(&uv_closure) } else { None };
+                for (mi, _) in materials.iter().enumerate() {
+                    let mut idx: Vec<u32> = Vec::new();
+                    for (pi, panel) in draft.panels.iter().enumerate() {
+                        if panel.variant_of.is_none() && panel.style == materials[mi] {
+                            idx.extend_from_slice(&panel_geoms[pi].indices);
+                        }
+                    }
+                    if idx.is_empty() {
+                        continue;
+                    }
+                    let tangent_of: Option<&dyn Fn(usize) -> [f32; 4]> =
+                        if tangents.is_some() && material_textures[mi].1.is_some() {
+                            Some(&tan_closure)
+                        } else {
+                            None
+                        };
+                    let prim = compact_prim(
+                        &idx, verts, normals, joints, weights, uv_of, tangent_of,
+                    );
+                    primitives.push(sink_prim(&mut sink, &prim, mi));
+                }
+            }
+            meshes_json.push(json!({
+                "name": format!("{}-garment", resolved.template_id),
+                "primitives": primitives,
+                "extras": {"targetNames": []},
+            }));
+            node_names.push(format!("{}-garment", resolved.template_id));
+        }
+        OutputForm::Pieces => {
+            let uv_maps = panel_uvs.map(|pu| panel_uv_maps(pu, panel_geoms));
+            for (pi, panel) in draft.panels.iter().enumerate() {
+                let mi = materials
+                    .iter()
+                    .position(|s| s == &panel.style)
+                    .unwrap_or(0);
+                let uv_closure = |i: usize| -> [f32; 2] {
+                    uv_maps
+                        .as_ref()
+                        .and_then(|maps| maps[pi].get(&i).copied())
+                        .unwrap_or([0.0, 0.0])
+                };
+                let uv_of: Option<&dyn Fn(usize) -> [f32; 2]> =
+                    if panel_uvs.is_some() { Some(&uv_closure) } else { None };
+                let tan_closure = |i: usize| -> [f32; 4] {
+                    panel_tangents
+                        .and_then(|pt| pt[pi].get(&i).copied())
+                        .unwrap_or_else(|| {
+                            finalize_tangent(p3(normals[i]), [0.0; 3], [0.0; 3])
+                        })
+                };
+                let tangent_of: Option<&dyn Fn(usize) -> [f32; 4]> =
+                    if panel_tangents.is_some() && material_textures[mi].1.is_some() {
+                        Some(&tan_closure)
+                    } else {
+                        None
+                    };
+                let prim = compact_prim(
+                    &panel_geoms[pi].indices,
+                    verts,
+                    normals,
+                    joints,
+                    weights,
+                    uv_of,
+                    tangent_of,
+                );
+                let prim_json = sink_prim(&mut sink, &prim, mi);
+                meshes_json.push(json!({
+                    "name": piece_name(panel),
+                    "primitives": [prim_json],
+                    "extras": {"targetNames": []},
+                }));
+                node_names.push(piece_name(panel));
+            }
+        }
     }
     let acc_ibm = sink.accessor_mat4(&body.inverse_bind_matrices);
     let buffer_views = sink.buffer_views().to_vec();
@@ -1144,12 +1967,14 @@ fn assemble_glb(
             Value::Object(m)
         })
         .collect();
-    let garment_node = nodes.len();
-    nodes.push(json!({
-        "name": format!("{}-garment", resolved.template_id),
-        "mesh": 0,
-        "skin": 0,
-    }));
+    let first_garment_node = nodes.len();
+    for (mi, name) in node_names.iter().enumerate() {
+        nodes.push(json!({
+            "name": name,
+            "mesh": mi,
+            "skin": 0,
+        }));
+    }
     let mut scenes = body
         .glb_json
         .get("scenes")
@@ -1160,7 +1985,9 @@ fn assemble_glb(
         scenes.push(json!({"nodes": []}));
     }
     if let Some(scene_nodes) = scenes[0].get_mut("nodes").and_then(Value::as_array_mut) {
-        scene_nodes.push(Value::from(garment_node as u64));
+        for mi in 0..node_names.len() {
+            scene_nodes.push(Value::from((first_garment_node + mi) as u64));
+        }
     }
     let src_skin = body
         .glb_json
@@ -1180,53 +2007,43 @@ fn assemble_glb(
     if let Some(name) = src_skin.get("name") {
         skin_obj.insert("name".into(), name.clone());
     }
-    let primitives: Vec<Value> = materials
-        .iter()
-        .enumerate()
-        .map(|(mi, _)| {
-            json!({
-                "attributes": {
-                    "POSITION": acc_pos,
-                    "NORMAL": acc_nor,
-                    "JOINTS_0": acc_joints,
-                    "WEIGHTS_0": acc_weights,
-                },
-                "indices": acc_indices[mi],
-                "material": mi,
-            })
-        })
-        .collect();
     let mut extras = Map::new();
     extras.insert("draft_freeze".into(), json!(draft_freeze));
     extras.insert("resolved_freeze".into(), json!(resolved.loaded.freeze));
     extras.insert("body_freeze".into(), json!(body_doc.loaded.freeze));
     extras.insert("constants_freeze".into(), json!(constants.freeze));
+    extras.insert("output_form".into(), json!(form.as_str()));
+    if let Some(doc) = materials_doc {
+        extras.insert("materials_freeze".into(), json!(doc.loaded.freeze));
+    }
     if let Some(rf) = report_freeze {
         extras.insert("fit_report_freeze".into(), json!(rf));
     }
-    let doc = json!({
+    let mut doc = json!({
         // T-G6: the generator string names the shared builder format + version;
         // both implementations emit it verbatim (see lib.rs note).
         "asset": {"version": "2.0", "generator": "torogao-garment-build/0.1.0"},
         "scene": 0,
         "scenes": scenes,
         "nodes": nodes,
-        "meshes": [{
-            "name": format!("{}-garment", resolved.template_id),
-            "primitives": primitives,
-            "extras": {"targetNames": []},
-        }],
-        "materials": materials.iter().map(|style| json!({
-            "name": style,
-            "doubleSided": true,
-            "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0},
-        })).collect::<Vec<_>>(),
+        "meshes": meshes_json,
+        "materials": materials_json,
         "skins": [Value::Object(skin_obj)],
         "accessors": accessors,
         "bufferViews": buffer_views,
         "buffers": [{"byteLength": bin.len()}],
         "extras": {"garment-build": Value::Object(extras)},
     });
+    if !textures.is_empty() {
+        doc["images"] = json!(images);
+        doc["textures"] = json!(textures);
+        doc["samplers"] = json!([{
+            "wrapS": 10497,
+            "wrapT": 10497,
+            "magFilter": 9729,
+            "minFilter": 9987,
+        }]);
+    }
     let doc = sort_keys(&doc);
     let json_bytes = serde_json::to_vec(&doc)
         .map_err(|e| GwbError::field(format!("GLB json: {e}")))?;
@@ -1280,6 +2097,11 @@ fn make_report(
     census: &CensusOut,
     vertex_count: usize,
     tri_count: usize,
+    panel_geoms: &[PanelGeometry],
+    vert_home: &[(usize, usize)],
+    options: &BuildOptions,
+    panel_uvs: Option<&[PanelUv]>,
+    tangents_emitted: bool,
 ) -> Value {
     let canonical: Vec<String> = crate::mesh::skeleton::CANONICAL_JOINTS
         .iter()
@@ -1299,6 +2121,33 @@ fn make_report(
         .iter()
         .filter(|j| !canonical.contains(j))
         .cloned()
+        .collect();
+    let mut panel_vertices = vec![0usize; draft.panels.len()];
+    for &(pi, _) in vert_home {
+        panel_vertices[pi] += 1;
+    }
+    let materials_report: Vec<Value> = distinct_styles(&draft.panels)
+        .iter()
+        .map(|style| {
+            match options
+                .materials
+                .as_ref()
+                .and_then(|d| d.style(style))
+            {
+                Some(ms) => json!({
+                    "style": style,
+                    "resolved": true,
+                    "albedo": ms.albedo,
+                    "normal": ms.normal,
+                }),
+                None => json!({
+                    "style": style,
+                    "resolved": false,
+                    "albedo": Value::Null,
+                    "normal": Value::Null,
+                }),
+            }
+        })
         .collect();
     json!({
         "format": "garment-fit-report/1",
@@ -1336,6 +2185,12 @@ fn make_report(
             "bottom_z_m": p.bottom_z,
             "anchor_error_m": 0.0,
             "sleeve": p.sleeve,
+            "budget_class": p.budget_class,
+            "state": p.state,
+            "variant_of": p.variant_of,
+            "vertices": panel_vertices[pi],
+            "triangles": panel_geoms[pi].indices.len() / 3,
+            "uv_rect": panel_uvs.map(|pu| json!(pu[pi].rect)),
             "compressive": p.kind == "wrap" && body_doc.quantity(&p.station).map(|c| p.target_m < c * 0.999).unwrap_or(false),
             "rings": p.rings.iter().map(|r| json!({
                 "z_m": r.z,
@@ -1377,6 +2232,15 @@ fn make_report(
             "vertices": vertex_count,
             "triangles": tri_count,
             "all_vertices_weighted": census.weighted,
+        },
+        "output": {
+            "form": options.form.as_str(),
+            "uv_emitted": panel_uvs.is_some(),
+            "tangents_emitted": tangents_emitted,
+            "atlas_coverage": panel_uvs.map(|pu| {
+                pu.iter().map(|p| p.rect[2] * p.rect[3]).sum::<f64>()
+            }),
+            "materials": materials_report,
         },
         "thresholds": {
             "station_check_bar_m": thresholds.station_bar_m,
@@ -1447,5 +2311,142 @@ mod signed_clearance_tests {
         assert!(stats.residual_min_m >= CONFORM_TARGET_M - 1e-6, "residual {}", stats.residual_min_m);
         assert!((verts[0][2] as f64 - CONFORM_TARGET_M).abs() < 1e-4, "lifted z {}", verts[0][2]);
         assert_eq!(verts[2], [-0.5, -0.5, 0.010], "far vertex untouched");
+    }
+}
+
+#[cfg(test)]
+mod uv_tangent_tests {
+    use super::*;
+    use crate::draft::DraftRing;
+
+    /// One wrap panel: two rings of four points (a square
+    /// tube, radius 0.1) at heights 1.0 and 0.9.
+    fn quad_panel() -> (Draft, Vec<PanelGeometry>, Vec<[f32; 3]>) {
+        let ring_pts = |y: f64| -> Vec<[f64; 3]> {
+            vec![
+                [0.1, y, 0.0],
+                [0.0, y, 0.1],
+                [-0.1, y, 0.0],
+                [0.0, y, -0.1],
+            ]
+        };
+        let frame = crate::body::RingFrame {
+            centre: [0.0, 0.0, 0.0],
+            u: [1.0, 0.0, 0.0],
+            v: [0.0, 0.0, 1.0],
+        };
+        let mk_ring = |y: f64| DraftRing {
+            frame,
+            points_uv: ring_pts(y).iter().map(|p| [p[0], p[2]]).collect(),
+            points: ring_pts(y),
+            body_perimeter: 0.0,
+            scaled_perimeter: 0.0,
+            final_perimeter: 0.0,
+            closure: crate::body::Closure::Single,
+            z: y,
+            armhole: false,
+        };
+        let panel = DraftPanel {
+            name: "tube".into(),
+            material_slot: "m".into(),
+            style: "s".into(),
+            kind: "wrap",
+            rule: "D-2",
+            top_z: 1.0,
+            bottom_z: 0.9,
+            station: "circumference:waist".into(),
+            classes: vec![crate::body::CLASS_TORSO],
+            aspect_rad: None,
+            target_m: 0.0,
+            rings: vec![mk_ring(1.0), mk_ring(0.9)],
+            sleeve: false,
+            budget_class: "torso",
+            state: None,
+            variant_of: None,
+        };
+        let draft = Draft {
+            panels: vec![panel],
+            sewing: Vec::new(),
+            adjacencies: Vec::new(),
+            station_checks: Vec::new(),
+        };
+        let verts: Vec<[f32; 3]> = [ring_pts(1.0), ring_pts(0.9)]
+            .concat()
+            .iter()
+            .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
+            .collect();
+        let mut indices: Vec<u32> = Vec::new();
+        for i in 0..4u32 {
+            let i2 = (i + 1) % 4;
+            indices.extend_from_slice(&[i, i2, 4 + i2, i, 4 + i2, 4 + i]);
+        }
+        let geoms = vec![PanelGeometry {
+            rings: vec![vec![0, 1, 2, 3], vec![4, 5, 6, 7]],
+            indices,
+        }];
+        (draft, geoms, verts)
+    }
+
+    #[test]
+    fn uv_layout_spans_the_panel_and_packs_inside_the_unit_square() {
+        let (draft, geoms, verts) = quad_panel();
+        let uvs = panel_uv_layout(&draft, &geoms, &verts);
+        assert_eq!(uvs.len(), 1);
+        let pu = &uvs[0];
+        assert_eq!(pu.local.len(), 8);
+        // v: top ring at the rect's top, bottom ring one
+        // rect-height down.
+        for k in 0..4 {
+            assert!((pu.local[k][1] - pu.rect[1] as f32).abs() < 1e-6);
+            assert!(
+                (pu.local[4 + k][1] - (pu.rect[1] + pu.rect[3]) as f32).abs() < 1e-6
+            );
+        }
+        // u increases around the ring (equal chords: exact
+        // quarters before packing).
+        for k in 1..4 {
+            assert!(pu.local[k][0] > pu.local[k - 1][0]);
+        }
+        for uv in &pu.local {
+            assert!(uv[0] >= 0.0 && uv[0] <= 1.0 && uv[1] >= 0.0 && uv[1] <= 1.0);
+        }
+        assert!(pu.rect[0] + pu.rect[2] <= 1.0 + 1e-9);
+        assert!(pu.rect[1] + pu.rect[3] <= 1.0 + 1e-9);
+        let cov = pu.rect[2] * pu.rect[3];
+        assert!(cov > 0.0 && cov <= 1.0);
+        // Deterministic: a second layout is identical.
+        let again = panel_uv_layout(&draft, &geoms, &verts);
+        assert_eq!(again[0].local, pu.local);
+        assert_eq!(again[0].rect, pu.rect);
+    }
+
+    #[test]
+    fn tangents_are_unit_orthogonal_and_signed() {
+        let (draft, geoms, verts) = quad_panel();
+        let uvs = panel_uv_layout(&draft, &geoms, &verts);
+        let normals = compute_normals(&verts, &geoms);
+        let tangents = compute_panel_tangents(&geoms, &verts, &normals, &uvs);
+        assert_eq!(tangents.len(), 1);
+        assert_eq!(tangents[0].len(), 8);
+        for (idx, t) in &tangents[0] {
+            let len = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+            assert!((len - 1.0).abs() < 1e-4, "tangent len {len}");
+            let n = normals[*idx];
+            let d = t[0] * n[0] + t[1] * n[1] + t[2] * n[2];
+            assert!(d.abs() < 1e-3, "tangent not orthogonal: {d}");
+            assert!(t[3] == 1.0 || t[3] == -1.0);
+        }
+    }
+
+    #[test]
+    fn piece_name_marks_variants() {
+        let (draft, _, _) = quad_panel();
+        let mut panel = draft.panels.into_iter().next().unwrap();
+        assert_eq!(piece_name(&panel), "tube");
+        panel.variant_of = Some("tube".into());
+        panel.state = Some("down".into());
+        assert_eq!(piece_name(&panel), "tube__down");
+        panel.state = None;
+        assert_eq!(piece_name(&panel), "tube__variant");
     }
 }
