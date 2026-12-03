@@ -47,6 +47,7 @@ pub mod inp;
 pub mod limits;
 pub mod model;
 pub mod motion;
+pub mod pen3;
 pub mod puppet;
 pub mod puppet_eval;
 pub mod spring_bone;

@@ -1,0 +1,68 @@
+{
+ "base_field": {
+  "delta_sha256": "8b636afcd64d1b81b0f7396752c78e5d8798cb3ad8ba963e0826243ba2507468",
+  "format": "posed-envelope/2"
+ },
+ "chain": [
+  "jointA",
+  "jointB",
+  "jointC"
+ ],
+ "envelope": null,
+ "fit": {
+  "chosen_k": 2,
+  "demands": 0,
+  "field_rmse_m": 0.0,
+  "ladder": [],
+  "max_delta_m": 0.0,
+  "oracle_max_delta_m": 0.0,
+  "support_vertices": 4,
+  "weight_ranges": [
+   [
+    -1.0,
+    1.0
+   ],
+   [
+    -1.0,
+    1.0
+   ]
+  ]
+ },
+ "fitted_states": [
+  "worn"
+ ],
+ "format": "posed-envelope/3",
+ "garment_glb_sha256": "8a094731a929d487c10bf0a03d6b3a38f1ff9a4c83483aea4ffc7e1fdc1ed9b5",
+ "inputs": [
+  "in0",
+  "in1",
+  "in2",
+  "in3",
+  "in4",
+  "in5",
+  "in6",
+  "in7",
+  "in8"
+ ],
+ "model": {
+  "basis_sha256": "a87baf1bb2981c5ef512eb0e3aa5e06b93d6323660cd6a2a594136016da002d2",
+  "feature_dim": 27,
+  "hidden": 4,
+  "k": 2,
+  "model_sha256": "f8aa8a7e7437dba785b4148fc0efde100f1e3d989d2868a283a55f1537732e79",
+  "payload": "PEN3",
+  "ridge_lambda": 0.0,
+  "version": 1,
+  "w1_seed": 0
+ },
+ "region": {
+  "indices": [
+   10,
+   20,
+   30,
+   40
+  ],
+  "vertex_count": 4
+ },
+ "scenes": []
+}
