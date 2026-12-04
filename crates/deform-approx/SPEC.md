@@ -152,7 +152,11 @@ anchor is load-bearing for the rest-pose gate; a missing field
 refuses `TRAIN-FORMAT` rather than silently training unanchored).
 
 The trainer fits each region by SVD of the training delta fields
-(covariance eigendecomposition) + the format's tiny MLP (full-batch
+(covariance eigendecomposition by default; a package may opt into
+the Gram side with `"svd_path": "gram"` -- eigendecomposition of
+D D^T at sample-count cost, recovering the same singular vectors,
+for regions whose dimension dwarfs the sample count) + the
+format's tiny MLP (full-batch
 Adam), tries ladder entries in ascending order, and freezes the first
 artefact whose **validation** measurement passes the declared gate —
 or refuses and freezes nothing. DFA4 freezes the exemplar set verbatim

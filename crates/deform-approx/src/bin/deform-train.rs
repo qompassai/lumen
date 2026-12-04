@@ -26,6 +26,16 @@
 //! MLP), DFA4 (exemplar retrieval; no MLP -- the frozen exemplar set IS
 //! the model, validated and gate-checked the same way).
 //!
+//! Basis path (MLP classes): the SVD basis comes from the covariance
+//! C = D^T D by default (Jacobi cost ~ region^3). A package may opt
+//! into the Gram side with "svd_path": "gram" -- eigendecompose
+//! G = D D^T (cost ~ samples^3) and recover the same right singular
+//! vectors as v = D^T u / sqrt(lambda). For a region whose dimension
+//! dwarfs the sample count (alma A: 8,928 vs 2,365) that is the
+//! difference between hours and minutes. The selection is recorded
+//! in the artefact manifest when "gram" is chosen; the default path
+//! is untouched, so existing packages retrain byte-identically.
+//!
 //! The ladder gate runs on the package's validation split. Admission of
 //! record remains the independent harness (programme check*.py), which
 //! measures held-out poses the trainer never sees.
@@ -908,6 +918,77 @@ fn eval_region(
     (max_err, (sumsq / count as f64).sqrt(), teacher_max)
 }
 
+/// Gram-side basis recovery: eigendecompose G = D D^T (n x n) instead
+/// of the covariance C = D^T D (r3 x r3). Mathematically the same
+/// decomposition: for an eigenpair (lambda, u) of G with lambda > 0,
+/// v = D^T u / sqrt(lambda) is the corresponding unit right singular
+/// vector of D, with the same eigenvalue lambda = sigma^2. The cost
+/// follows the SAMPLE count cubed (Jacobi on n) instead of the region
+/// dimension cubed. Sign normalisation matches jacobi_eigen's law
+/// (largest-|component| entry positive, first such on ties), applied
+/// to the recovered v. Deterministic: fixed-order products throughout.
+fn gram_basis(rows: &[Vec<f64>], n: usize, r3: usize, kmax: usize, region: &str) -> Vec<Vec<f64>> {
+    let mut g = vec![0.0f64; n * n];
+    for i in 0..n {
+        for j in i..n {
+            let mut acc = 0.0f64;
+            for t in 0..r3 {
+                acc += rows[i][t] * rows[j][t];
+            }
+            g[i * n + j] = acc;
+        }
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            g[j * n + i] = g[i * n + j];
+        }
+    }
+    let (vals, uvecs) = jacobi_eigen(&g, n);
+    let lmax = vals[0];
+    if !(lmax > 0.0) {
+        refuse("TRAIN-DEGENERATE", &format!(
+            "region '{region}': gram path finds no positive eigenvalue (field carries no energy)"));
+    }
+    let tol = lmax * 1e-12;
+    let mut basis = Vec::with_capacity(kmax);
+    for j in 0..kmax {
+        let lam = vals[j];
+        if lam <= tol {
+            refuse("TRAIN-SPEC", &format!(
+                "region '{region}': gram path rank exhausted at component {j} \
+                 (eigenvalue {lam:.3e} <= {tol:.3e}); ladder k exceeds the field's rank"));
+        }
+        let inv = 1.0 / lam.sqrt();
+        let u = &uvecs[j];
+        let mut v = vec![0.0f64; r3];
+        for i in 0..n {
+            let c = u[i] * inv;
+            if c == 0.0 {
+                continue;
+            }
+            for t in 0..r3 {
+                v[t] += c * rows[i][t];
+            }
+        }
+        // sign normalisation (same law as jacobi_eigen)
+        let mut mi = 0usize;
+        let mut mv = 0.0f64;
+        for (i, &x) in v.iter().enumerate() {
+            if x.abs() > mv {
+                mv = x.abs();
+                mi = i;
+            }
+        }
+        if v[mi] < 0.0 {
+            for x in v.iter_mut() {
+                *x = -*x;
+            }
+        }
+        basis.push(v);
+    }
+    basis
+}
+
 fn fit_region_mlp(
     pkg: &Package,
     ri: usize,
@@ -920,35 +1001,44 @@ fn fit_region_mlp(
     rest_pose: &[f64],
     gate: (f64, f64, f64),
     ladder_full: bool,
+    gram: bool,
 ) -> (Option<RegionFit>, Vec<(usize, f64, f64, f64, bool)>) {
     let rows = &pkg.fields[ri];
     let n = rows.len();
     let r3 = rows[0].len();
-    // covariance C = D^T D (r3 x r3)
-    let mut cov = vec![0.0f64; r3 * r3];
-    for row in rows {
-        for i in 0..r3 {
-            let ri_v = row[i];
-            if ri_v == 0.0 {
-                continue;
-            }
-            for j in i..r3 {
-                cov[i * r3 + j] += ri_v * row[j];
-            }
-        }
-    }
-    for i in 0..r3 {
-        for j in i + 1..r3 {
-            cov[j * r3 + i] = cov[i * r3 + j];
-        }
-    }
-    let (_vals, vecs) = jacobi_eigen(&cov, r3);
     let kmax = *ladder.iter().max().unwrap();
-    if kmax > vecs.len() {
-        refuse("TRAIN-SPEC", &format!(
-            "ladder k={kmax} exceeds region dimension {}", vecs.len()));
-    }
-    let basis_all: Vec<Vec<f64>> = vecs[..kmax].to_vec();
+    let basis_all: Vec<Vec<f64>> = if gram {
+        if kmax > n {
+            refuse("TRAIN-SPEC", &format!(
+                "ladder k={kmax} exceeds sample count {n} (gram path)"));
+        }
+        gram_basis(rows, n, r3, kmax, &pkg.regions[ri].name)
+    } else {
+        // covariance C = D^T D (r3 x r3)
+        let mut cov = vec![0.0f64; r3 * r3];
+        for row in rows {
+            for i in 0..r3 {
+                let ri_v = row[i];
+                if ri_v == 0.0 {
+                    continue;
+                }
+                for j in i..r3 {
+                    cov[i * r3 + j] += ri_v * row[j];
+                }
+            }
+        }
+        for i in 0..r3 {
+            for j in i + 1..r3 {
+                cov[j * r3 + i] = cov[i * r3 + j];
+            }
+        }
+        let (_vals, vecs) = jacobi_eigen(&cov, r3);
+        if kmax > vecs.len() {
+            refuse("TRAIN-SPEC", &format!(
+                "ladder k={kmax} exceeds region dimension {}", vecs.len()));
+        }
+        vecs[..kmax].to_vec()
+    };
     // coefficients for the full kmax basis: C = D @ basis^T
     let coeff_all: Vec<Vec<f64>> = rows
         .iter()
@@ -1315,12 +1405,23 @@ fn main() {
             refuse("TRAIN-SPEC", "rest_pose length does not match input count");
         }
         let ladder_full = matches!(obj_get(spec, "ladder_full"), Some(Json::Bool(true)));
+        // svd_path is optional and defaults to the incumbent covariance
+        // path; "gram" selects the Gram-side eigensolver (sample-count
+        // cost) for oversized regions. Unknown values refuse by name.
+        let gram = match obj_get(spec, "svd_path") {
+            None => false,
+            Some(Json::Str(s)) if s == "covariance" => false,
+            Some(Json::Str(s)) if s == "gram" => true,
+            Some(Json::Str(s)) => refuse("TRAIN-SPEC", &format!(
+                "svd_path '{s}' is not a known path (covariance|gram)")),
+            Some(_) => refuse("TRAIN-SPEC", "svd_path must be a string (covariance|gram)"),
+        };
         let mut fits: Vec<RegionFit> = Vec::new();
         let mut any_fail = false;
         for ri in 0..pkg.regions.len() {
             let (fit, ladder_res) = fit_region_mlp(
                 &pkg, ri, &ranges, &ladder, hidden, epochs, seed,
-                anchor_copies, &rest_pose, gate, ladder_full,
+                anchor_copies, &rest_pose, gate, ladder_full, gram,
             );
             ladder_map.push((pkg.regions[ri].name.clone(), ladder_json(&ladder_res)));
             match fit {
@@ -1437,7 +1538,7 @@ fn main() {
             ("model_bin_sha256".into(), Json::Str(hex(&sha256::sha256(&model_bytes)))),
             ("payload".into(), Json::Str(pkg.class.clone())),
         ]));
-        set(&mut manifest_pairs, "training", Json::Obj(vec![
+        let mut training_pairs: Vec<(String, Json)> = vec![
             ("epochs".into(), num(epochs as f64)),
             ("ladder".into(), Json::Arr(ladder.iter().map(|k| num(*k as f64)).collect())),
             ("ladder_results".into(), Json::Obj(ladder_map.clone())),
@@ -1449,7 +1550,14 @@ fn main() {
                 ("version".into(), Json::Str(env!("CARGO_PKG_VERSION").into())),
             ])),
             ("validation_samples".into(), num(pkg.vposes.len() as f64)),
-        ]));
+        ];
+        if gram {
+            // recorded only on the gram path: the default path's
+            // manifest bytes are unchanged, so existing packages
+            // retrain byte-identically (T4a control).
+            training_pairs.push(("svd_path".into(), Json::Str("gram".into())));
+        }
+        set(&mut manifest_pairs, "training", Json::Obj(training_pairs));
     }
 
     set(&mut manifest_pairs, "regions", Json::Arr(region_metas));
