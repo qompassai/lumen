@@ -1,0 +1,1 @@
+{"format":"clip-events/1","clip_ref":"clip-onyx-baton-swing","fps":30,"events":[{"frame":30,"kind":"hit_detect_on","preset":"preset-heavy-arc"},{"frame":38,"kind":"hitbox_swap","preset":"preset-jab"},{"frame":44,"kind":"hit_detect_off"}]}

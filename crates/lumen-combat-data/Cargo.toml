@@ -1,0 +1,24 @@
+[package]
+name = "combat-data"
+version = "0.1.0"
+edition = "2021"
+description = "attack/1 + collider-set/1 combat data formats, state-template library, clip-event authoring compiler, deterministic evaluator (TRANCHE-1 attack-as-data)"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+# Bundled-copy landing (prepared patch, NOT applied — see the B4
+# record in pure-onyx-audit-20261204): standalone workspace, following
+# the torogao-accel / torogao-combat-data precedent. This block (and
+# only this block) differs from the seat crate of record; every
+# source, test, and fixture file is byte-identical. The lints below
+# reproduce the seat workspace's [workspace.lints.clippy] verbatim,
+# so this crate's `[lints] workspace = true` above resolves exactly
+# as it did in the seat. No rust-toolchain.toml is bundled: lumen's
+# root pin (nightly-2026-09-25) governs this copy.
+[workspace]
+
+[workspace.lints.clippy]
+all = "deny"
+pedantic = "warn"

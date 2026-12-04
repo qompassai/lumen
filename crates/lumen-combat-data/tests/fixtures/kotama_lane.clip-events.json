@@ -1,0 +1,1 @@
+{"format":"clip-events/1","clip_ref":"clip-kotama-lunge","fps":30,"events":[{"frame":12,"kind":"interrupt_check"},{"frame":30,"kind":"hit_detect_on","preset":"preset-lunge"},{"frame":48,"kind":"hit_detect_off"}]}

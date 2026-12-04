@@ -2,6 +2,13 @@
 members = ["crates/lane-gate", "crates/canon-core", "crates/deform-approx", "crates/lumen-canon", "crates/lumen-canon-editor", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-editor-core", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-garment-build", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-loadout", "crates/lumen-loops", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-staging-editor", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
 resolver = "2"
 
+# lumen-combat-data is a standalone-gated bundled copy of the
+# tranche-1 combat-data crate of record (seat:
+# remake-adaptation-20261203/tranche1): it keeps its own [workspace]
+# and its own gate runs, and is excluded here explicitly rather than
+# by accident (prepared patch, pax/combat-data-landing-20261204).
+exclude = ["crates/lumen-combat-data"]
+
 [package]
 name = "lumen-mcp"
 version = "0.2.0"

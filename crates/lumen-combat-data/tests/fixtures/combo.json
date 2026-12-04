@@ -1,0 +1,1 @@
+{"format":"combo-graph/1","edges":[{"from":"atk-kotama-lunge","to":"atk-minimal-jab","forgiveness_frames":12},{"from":"atk-minimal-jab","to":"atk-onyx-baton-swing","forgiveness_frames":10},{"from":"atk-onyx-baton-swing","to":"atk-kotama-lunge","forgiveness_frames":8},{"from":"atk-onyx-baton-swing","to":"atk-phantom-shot","forgiveness_frames":6}]}
