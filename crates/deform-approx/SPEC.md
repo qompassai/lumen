@@ -154,7 +154,9 @@ refuses `TRAIN-FORMAT` rather than silently training unanchored).
 The trainer fits each region by SVD of the training delta fields
 (covariance eigendecomposition by default; a package may opt into
 the Gram side with `"svd_path": "gram"` -- eigendecomposition of
-D D^T at sample-count cost, recovering the same singular vectors,
+D D^T at sample-count cost, recovering the same singular vectors
+(zero-energy components completed with a fixed orthonormal
+complement),
 for regions whose dimension dwarfs the sample count) + the
 format's tiny MLP (full-batch
 Adam), tries ladder entries in ascending order, and freezes the first

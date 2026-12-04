@@ -30,7 +30,10 @@
 //! C = D^T D by default (Jacobi cost ~ region^3). A package may opt
 //! into the Gram side with "svd_path": "gram" -- eigendecompose
 //! G = D D^T (cost ~ samples^3) and recover the same right singular
-//! vectors as v = D^T u / sqrt(lambda). For a region whose dimension
+//! vectors as v = D^T u / sqrt(lambda) (zero-energy components
+//! beyond the field's rank are completed with a fixed orthonormal
+//! complement, where the covariance path carries arbitrary null
+//! vectors). For a region whose dimension
 //! dwarfs the sample count (alma A: 8,928 vs 2,365) that is the
 //! difference between hours and minutes. The selection is recorded
 //! in the artefact manifest when "gram" is chosen; the default path
@@ -950,13 +953,11 @@ fn gram_basis(rows: &[Vec<f64>], n: usize, r3: usize, kmax: usize, region: &str)
             "region '{region}': gram path finds no positive eigenvalue (field carries no energy)"));
     }
     let tol = lmax * 1e-12;
-    let mut basis = Vec::with_capacity(kmax);
+    let mut basis: Vec<Vec<f64>> = Vec::with_capacity(kmax);
     for j in 0..kmax {
         let lam = vals[j];
         if lam <= tol {
-            refuse("TRAIN-SPEC", &format!(
-                "region '{region}': gram path rank exhausted at component {j} \
-                 (eigenvalue {lam:.3e} <= {tol:.3e}); ladder k exceeds the field's rank"));
+            break;
         }
         let inv = 1.0 / lam.sqrt();
         let u = &uvecs[j];
@@ -970,23 +971,69 @@ fn gram_basis(rows: &[Vec<f64>], n: usize, r3: usize, kmax: usize, region: &str)
                 v[t] += c * rows[i][t];
             }
         }
-        // sign normalisation (same law as jacobi_eigen)
-        let mut mi = 0usize;
-        let mut mv = 0.0f64;
-        for (i, &x) in v.iter().enumerate() {
-            if x.abs() > mv {
-                mv = x.abs();
-                mi = i;
-            }
-        }
-        if v[mi] < 0.0 {
-            for x in v.iter_mut() {
-                *x = -*x;
-            }
-        }
+        sign_normalise(&mut v);
         basis.push(v);
     }
+    // Zero-energy completion. The analytic teacher fields are
+    // low-rank (maren/alma region A: rank 4 at f64 precision against
+    // a ladder kmax of 16): beyond the rank, lambda ~ 0 and
+    // D^T u / sqrt(lambda) is undefined -- there is no singular
+    // vector to recover, because the field has no component there.
+    // The covariance path papers over this with Jacobi's arbitrary
+    // null-space vectors; the Gram path completes deterministically
+    // instead: canonical axes in fixed order, Gram-Schmidt against
+    // the recovered basis (two passes, fp hygiene), keeping the
+    // first candidates that survive. Coefficients on the completed
+    // components are zero to fp precision (they are orthogonal to
+    // the field's row space), exactly as on the covariance path.
+    if basis.len() < kmax {
+        let mut cand = 0usize;
+        while basis.len() < kmax {
+            if cand >= r3 {
+                refuse("TRAIN-SPEC", &format!(
+                    "region '{region}': cannot complete gram basis to k={kmax} in dimension {r3}"));
+            }
+            let mut v = vec![0.0f64; r3];
+            v[cand] = 1.0;
+            cand += 1;
+            for _ in 0..2 {
+                for b in &basis {
+                    let d: f64 = v.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+                    for t in 0..r3 {
+                        v[t] -= d * b[t];
+                    }
+                }
+            }
+            let norm = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+            if norm < 0.5 {
+                continue;
+            }
+            for x in v.iter_mut() {
+                *x /= norm;
+            }
+            sign_normalise(&mut v);
+            basis.push(v);
+        }
+    }
     basis
+}
+
+/// Sign normalisation, the jacobi_eigen law: the largest-|component|
+/// entry (first such on ties) is made positive.
+fn sign_normalise(v: &mut [f64]) {
+    let mut mi = 0usize;
+    let mut mv = 0.0f64;
+    for (i, &x) in v.iter().enumerate() {
+        if x.abs() > mv {
+            mv = x.abs();
+            mi = i;
+        }
+    }
+    if v[mi] < 0.0 {
+        for x in v.iter_mut() {
+            *x = -*x;
+        }
+    }
 }
 
 fn fit_region_mlp(
