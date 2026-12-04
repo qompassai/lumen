@@ -3240,6 +3240,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-pipes"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-plastic"
 version = "0.1.0"
 dependencies = [

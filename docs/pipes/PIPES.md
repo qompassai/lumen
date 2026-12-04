@@ -50,6 +50,25 @@ must be enforced against a caller that does not run the skill,
 that is the demonstrated need. Until then they stay scripts;
 this document is the graduation file.
 
+**Graduation executed (Owner ruling 2026-12-04).** The
+demonstrated-need wait above is superseded for these three
+candidates by the Owner's need-evidence caveat (2026-12-04):
+inside a pipeline that has not yet run end-to-end, absence of
+need-evidence is an artifact of not having run. All three are
+built, in `crates/lumen-pipes` (branch
+`pax/lumen-pipes-grad-20261204`): (a) the **genesis defaults
+ledger** — `genesis-ledger/1`, the ledger of record at
+`scripts/pipes/genesis-ledger.json`, with a decide()-class
+reader and a census-style provenance cross-check against this
+document's own §3 text; (b) the **canon census** — a Rust port
+of `canon_census.py` with byte parity over the shipped
+fixtures (the script remains in tree as the parity oracle);
+(c) the **keeper-chain registry** — `keeper-chain-registry/1`
+state over the §1.1 chain checks. Build record:
+`~/workspace/need-evidence-sweep-20261204/LUMEN-PIPES-RECORD.md`.
+Landing is a separate Owner act; until it lands, the scripts
+remain the gates of record.
+
 ## 1. Lane law for the pipes
 
 - **Stamping.** Every run record, census artifact, chain record,

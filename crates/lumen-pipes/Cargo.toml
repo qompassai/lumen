@@ -1,0 +1,18 @@
+[package]
+name = "lumen-pipes"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Graduated canon-pipe tools for the Qompass lane (PIPES.md s.0 graduation candidates, Owner ruling 2026-12-04): the genesis defaults ledger (decide()-class reader over the Qompass defaults profile), the canon census (lumen-canon-census 1.0, Rust port of scripts/pipes/canon_census.py with byte parity), and the keeper-chain registry (lumen-keeper-chain 1.0). Mechanism only; SFW lane data lives in the tree's own files."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
