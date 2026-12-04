@@ -1,0 +1,19 @@
+[package]
+name = "lane-gate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Generation-route lane-eligibility gate (lane-eligibility/1): a pure decide() over (route, content class, job kind), extracted from cartone's gate under the 2026-12-03 retirement-and-transplant ruling. MECHANISM ONLY - this crate contains no route tables; each engine bundles it with its own table on its own side of the Bloch line."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"

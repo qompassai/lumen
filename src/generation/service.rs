@@ -1,6 +1,8 @@
 //! The atelier service: tool semantics independent of MCP transport.
 //!
-//! Contract for a generation job, in order: validate arguments and select
+//! Contract for a generation job, in order: the lane-eligibility gate
+//! (lane-eligibility/1: a declared content class is checked against the
+//! route's terms before anything else) → validate arguments and select
 //! the model (pure: the requested id, else the configured default for the
 //! tool; an unregistered id is `model_unknown`, never a fallback) → require
 //! that model's admission → admit the source (img2img) → take a queue slot
@@ -103,6 +105,11 @@ pub struct Txt2ImgRequest {
     pub cfg: Option<f64>,
     pub sampler_name: Option<String>,
     pub scheduler: Option<String>,
+    /// Declared content class for the lane-eligibility gate
+    /// (lane-eligibility/1): "sfw" | "nsfw" — the content
+    /// class, not the models roster's lane filter. Absent =
+    /// the job runs under the service's own custody, ungated.
+    pub lane: Option<String>,
 }
 
 /// `lumen_img2img` arguments. Unknown fields are refused.
@@ -125,6 +132,11 @@ pub struct Img2ImgRequest {
     pub cfg: Option<f64>,
     pub sampler_name: Option<String>,
     pub scheduler: Option<String>,
+    /// Declared content class for the lane-eligibility gate
+    /// (lane-eligibility/1): "sfw" | "nsfw" — the content
+    /// class, not the models roster's lane filter. Absent =
+    /// the job runs under the service's own custody, ungated.
+    pub lane: Option<String>,
 }
 
 /// `lumen_models` arguments.
@@ -735,6 +747,7 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
     }
 
     pub async fn txt2img(&self, request: Txt2ImgRequest) -> Result<GenerationResult> {
+        crate::generation::lane::gate_request("lumen_txt2img", request.lane.as_deref())?;
         let params = txt2img_params(&self.config, &self.txt2img, &request)?;
         let model = select_model(
             &self.config,
@@ -746,6 +759,7 @@ impl<B: MediaBackend, L: Launcher, G: GpuProbe> Atelier<B, L, G> {
     }
 
     pub async fn img2img(&self, request: Img2ImgRequest) -> Result<GenerationResult> {
+        crate::generation::lane::gate_request("lumen_img2img", request.lane.as_deref())?;
         let params = img2img_params(&self.config, &self.img2img, &request)?;
         let model = select_model(
             &self.config,

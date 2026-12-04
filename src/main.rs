@@ -2571,6 +2571,10 @@ async fn run_cli_gen(action: GenAction) -> i32 {
                 cfg,
                 sampler_name,
                 scheduler,
+                // The CLI face declares no content class: its
+                // jobs run under the service's own custody
+                // (lane-eligibility/1 gates declared lanes).
+                lane: None,
             };
             let state = match generation_state_for_validated(&|config| {
                 generation::validate_txt2img(config, &request)
@@ -2616,6 +2620,7 @@ async fn run_cli_gen(action: GenAction) -> i32 {
                 cfg,
                 sampler_name,
                 scheduler,
+                lane: None,
             };
             let state = match generation_state_for_validated(&|config| {
                 generation::validate_img2img(config, &request)

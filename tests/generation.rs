@@ -9,6 +9,12 @@
 //!   atelier @ 11f027a) — fixtures in
 //!   `tests/fixtures/generation-baseline-tools.json`, captured by the
 //!   probes in `~/workspace/mcp-atelier-fold-20261027/`.
+//!   One deliberate divergence, recorded 2026-12-03: the two
+//!   generation tools carry an additive optional `lane` property
+//!   (the lane-eligibility gate, lane-eligibility/1 — cartone's
+//!   transplanted decide()) that the standalone atelier never had;
+//!   the fixture is re-pinned for exactly that property and the
+//!   tools are otherwise byte-identical to their baselines.
 //! - Under a fixture atelier config, `lumen_models` /
 //!   `lumen_status` answer with atelier's shapes, the lane profiles
 //!   and roster (vera/aria unimplemented) intact.
@@ -246,7 +252,9 @@ fn fold_tools_list_matches_both_baselines() {
     // B2 (D-292/D-312): the canon tools (canon_resolve, canon_gate,
     // canon_generate) are additive on top of the folded surface;
     // 1.0.0 (R-607) adds canon_convert as the fourth canon tool.
-    // The 11 fold-baseline tools below must still match byte-for-byte.
+    // The 11 fold-baseline tools below must still match byte-for-byte
+    // (the generation tools' fixture entries carry the lane-gate
+    // `lane` property — the one ruled divergence, see the header).
     assert_eq!(
         tools.len(),
         29,

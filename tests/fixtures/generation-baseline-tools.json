@@ -34,6 +34,13 @@
        "null"
       ]
      },
+     "lane": {
+      "description": "Declared content class for the lane-eligibility gate\n(lane-eligibility/1): \"sfw\" | \"nsfw\" — the content\nclass, not the models roster's lane filter. Absent =\nthe job runs under the service's own custody, ungated.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
      "model": {
       "description": "Registered image model id; absent selects the configured\n`defaults.img2img`.",
       "type": [
@@ -155,6 +162,13 @@
       "minimum": 0,
       "type": [
        "integer",
+       "null"
+      ]
+     },
+     "lane": {
+      "description": "Declared content class for the lane-eligibility gate\n(lane-eligibility/1): \"sfw\" | \"nsfw\" — the content\nclass, not the models roster's lane filter. Absent =\nthe job runs under the service's own custody, ungated.",
+      "type": [
+       "string",
        "null"
       ]
      },

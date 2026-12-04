@@ -2886,6 +2886,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lane-gate"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3210,6 +3218,7 @@ dependencies = [
  "image 0.25.10",
  "imageproc",
  "indicatif",
+ "lane-gate",
  "mlua",
  "notify",
  "ort",

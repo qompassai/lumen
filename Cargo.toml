@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/canon-core", "crates/deform-approx", "crates/lumen-canon", "crates/lumen-canon-editor", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-editor-core", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-garment-build", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-loadout", "crates/lumen-loops", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-staging-editor", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
+members = ["crates/lane-gate", "crates/canon-core", "crates/deform-approx", "crates/lumen-canon", "crates/lumen-canon-editor", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-editor-core", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-garment-build", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-loadout", "crates/lumen-loops", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-staging-editor", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
 resolver = "2"
 
 [package]
@@ -51,6 +51,10 @@ base64 = "0.22"
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"
 png = "0.17"
+# The lane-eligibility gate (lane-eligibility/1), bundled as a
+# workspace crate — the same crate torogao bundles byte-identically;
+# neither engine is a dependency of the other.
+lane-gate = { path = "crates/lane-gate" }
 mlua = { version = "0.11", features = ["vendored", "lua54"] }
 asefile = "0.3"
 rectangle-pack = "0.4"

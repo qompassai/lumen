@@ -39,6 +39,7 @@ pub mod admission;
 pub mod backend;
 pub mod config;
 pub mod error;
+pub mod lane;
 pub mod lifecycle;
 pub mod log;
 pub mod paths;
