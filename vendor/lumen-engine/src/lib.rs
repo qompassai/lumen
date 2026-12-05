@@ -60,6 +60,7 @@
 
 
 pub mod blend;
+pub mod blend_build;
 pub mod canonical;
 pub mod clip;
 pub mod eval;
