@@ -34,9 +34,10 @@ Status banner updated as milestones land.
 One-shot generation (no flake wiring in this repo):
 
 ```
-nix run github:qompassai/nix?dir=repomap -- /path/to/repo --budget 15000 --out .repomap.txt
+bloch /path/to/repo --budget 15000 --out .repomap.txt
 ```
 
 `.repomap.txt` is a derived artifact — gitignore it, never commit it.
-For automatic regeneration on `nix develop`, wire the flake input per
-github.com/qompassai/nix/tree/main/repomap/README.md.
+Bloch is a standalone binary — no flake wiring: `cargo install` from
+the bloch repo, or `~/.cargo/bin/bloch` on primo. Regenerate manually
+when the map goes stale.
