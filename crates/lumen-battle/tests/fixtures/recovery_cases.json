@@ -1,0 +1,1 @@
+{"format":"battle/1","kind":"recovery_cases","rows":[{"expected_current":{"discipline":10,"hp":195,"sp":52},"id":"recovery_alpha","own_sp_recovery":7,"state":{"base_max":{"discipline":50,"hp":200,"sp":100},"current":{"discipline":10,"hp":180,"sp":40},"total_percent":{"discipline":0,"hp":10,"sp":10}},"total_recovery":{"hp":15,"sp":5}}]}

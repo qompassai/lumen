@@ -1,0 +1,1 @@
+{"format":"battle/1","kind":"frame_row","rows":[{"damage":12,"hit_stun_frames":6,"id":"frame_alpha","invincibility_frames":20,"knockback_milli":1500},{"damage":30,"hit_stun_frames":12,"id":"frame_beta","invincibility_frames":45,"knockback_milli":4000},{"damage":0,"hit_stun_frames":0,"id":"frame_zero","invincibility_frames":0,"knockback_milli":0}]}

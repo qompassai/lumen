@@ -1,0 +1,1 @@
+{"format":"battle/1","kind":"phase_fsm","rows":[{"id":"fsm_alpha","judge_removal_before_verdict":true,"order":["begin_turn","pre_handle","handle","judge","end_turn"]}]}
