@@ -144,7 +144,7 @@ const ENGINE_TOOLS: [&str; 12] = [
 ];
 
 #[test]
-fn tools_list_serves_29_tools_with_the_12_engine_names() {
+fn tools_list_serves_32_tools_with_the_12_engine_names() {
     let project = temp_dir("list");
     let mut server = RawServer::spawn(&project);
     let frames = server.exchange(&[tools_list(1)], 1);
@@ -152,7 +152,7 @@ fn tools_list_serves_29_tools_with_the_12_engine_names() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 29, "tools/list serves 29 tools: {tools:?}");
+    assert_eq!(tools.len(), 32, "tools/list serves 32 tools: {tools:?}");
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("tool name"))

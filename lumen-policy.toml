@@ -414,6 +414,20 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Run/wave economy (src/run_wave.rs). Caller-supplied documents in,
+# canonical declarations out; no project files are read.
+[tools.run_wave_declare_config]
+reads = ["low"]
+sink = "trusted"
+
+[tools.run_wave_declare_wave_table]
+reads = ["low"]
+sink = "trusted"
+
+[tools.run_wave_declare_card_offer]
+reads = ["low"]
+sink = "trusted"
+
 # Inspection (src/inspect.rs).
 [tools.inspect_sprite]
 reads = ["low"]

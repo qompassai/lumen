@@ -32,6 +32,7 @@ pub mod palette;
 pub mod pipeline;
 pub mod policy;
 pub mod qa;
+pub mod run_wave;
 pub mod sprite_ops;
 pub mod style;
 pub mod text;

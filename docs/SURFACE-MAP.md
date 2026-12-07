@@ -38,7 +38,7 @@ their A2A registration).
 ## The three faces
 
 - **MCP** — the stdio MCP server (default invocation, no
-  subcommand): 29 tools. The surface MCP clients reach.
+  subcommand): 32 tools. The surface MCP clients reach.
 - **CLI** — the same `lumen` binary's clap subcommands: the
   pre-parity pipeline commands plus the rewrite-#5 parity faces
   (`canon`, `ingest`, `gen`, `discover`) and the build-out F7
@@ -60,7 +60,10 @@ their A2A registration).
   generation (4), and `bevy_discover` run through one shared face
   function per operation, so MCP and CLI cannot drift. The F7
   faces (`engine replay`, `sprite info`, `atlas validate`,
-  `hf upload`) follow the same shared-face discipline.
+  `hf upload`) follow the same shared-face discipline, as do
+  the run/wave economy declarations (3, M-41 lumen mirror,
+  2026-12-07: `run-wave declare-config|declare-wave-table|
+  declare-card-offer`).
   `bevy_discover` is additionally A2A-registered (triple-face).
 - **Ruled A2A-dual (2026-10-18):** `style_apply`, `style_list`,
   `vrm_grade`, `vrm_inspect` are MCP + A2A, with no CLI face.
@@ -110,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 101.
+Counts: MCP tools 32; CLI leaf faces of the `lumen` binary 25; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 104.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -196,6 +199,9 @@ Counts: MCP tools 29; CLI leaf faces of the `lumen` binary 22; standalone CLI ve
 | `reorder_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `resize_canvas` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `rotate` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `run_wave_declare_card_offer` | yes | `run-wave declare-card-offer` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `run_wave_declare_config` | yes | `run-wave declare-config` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `run_wave_declare_wave_table` | yes | `run-wave declare-wave-table` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `set_frame_duration` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `set_frame_mod` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `set_layer_props` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
