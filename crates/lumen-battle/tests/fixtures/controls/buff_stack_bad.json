@@ -1,0 +1,1 @@
+{"buff":{"absorb":{"user_alpha":{"hp":10}},"blocked_buff_id":"buff_beta","id":"buff_alpha","max_stack":3,"per_stack":{"discipline_percent":2,"hp_percent":5,"hp_recovery":1,"sp_percent":0},"required_buff_id":null,"series_id":"series_alpha","tick_timepoint":"begin_turn","trigger_timepoint":"on_apply"},"format":"battle/1","kind":"buff_application","stack":5}

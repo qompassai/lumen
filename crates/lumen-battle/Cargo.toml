@@ -1,0 +1,27 @@
+# lumen-battle — the battle/1 shared-core crate, bundled by lumen
+# (Owner ruling 2026-12-07, F-SM-1: the battle family reclassified
+# as an SFW mechanism extract; F-SM-3: one shared-core battle spec,
+# versioned once, bundled by both engines). The single source lives
+# under vendor/, like the other vendored shared-core crates
+# (lumen-facestate, lane-gate, lumen-canon, lumen-engine).
+[package]
+name = "lumen-battle"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-battle: the battle/1 shared core — difficulty fix vectors, skill/combo tables, the buff algebra (series/max-stack, gates, absorb), the percent-multiplier stat block with RULE-RESCALE-ASYMMETRY, the phase FSM with judge-after-removal ordering, the battle-as-subsystem seam, and deterministic frame-timer combat rows. A self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency of the other."
+
+[lib]
+name = "lumen_battle"
+path = "../../vendor/lumen-battle/src/lib.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, the same
+# canonical discipline the rest of the workspace holds. battle/1
+# refuses floats outright (E_NON_INTEGER); the feature keeps the
+# parser behaviour uniform with the other shared-core crates.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"

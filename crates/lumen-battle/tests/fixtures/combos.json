@@ -1,0 +1,1 @@
+{"format":"battle/1","kind":"combo","rows":[{"id":"combo_alpha","steps":[{"skill_id":"skill_alpha","window_end_tick":10,"window_start_tick":0},{"skill_id":"skill_beta","window_end_tick":25,"window_start_tick":11},{"skill_id":"skill_gamma","window_end_tick":40,"window_start_tick":26}]}]}

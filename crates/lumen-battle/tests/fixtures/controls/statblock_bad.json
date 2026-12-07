@@ -1,0 +1,1 @@
+{"format":"battle/1","kind":"statblock_cases","rows":[{"after_total_percent":{"discipline":50,"hp":50,"sp":50},"before":{"base_max":{"discipline":50,"hp":200,"sp":100},"current":{"discipline":25,"hp":100,"sp":50},"total_percent":{"discipline":0,"hp":0,"sp":0}},"expected_current":{"discipline":37,"hp":150,"sp":75},"id":"case_bad"}]}
