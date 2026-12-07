@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Visual evaluator bundle (veval)** — lumen bundles
+  the visual-evaluator shared core as `lumen-veval`
+  (lifted from `visual-evaluator-core`, 2026-12-07,
+  surface unchanged; Owner commission + landing
+  ruling, 2026-12-07): 11 deterministic
+  standard-conformance checks over `eval-input/1`
+  measured-fact documents, emitting `verdict-pack/1`
+  packs; the look verdict is never carried. The
+  golden suite in `crates/lumen-veval/tests/`
+  re-proves the verdict packs over the same fixture
+  bytes torogao-land's bundle gates on. Record:
+  visual-evaluator-20261207/DESIGN.md + landing
+  section. Branch `pax/veval-landing-20261207`.
+
 - **Facestate in-engine hookup (F4)** — lumen bundles the
   facestate shared core as `lumen-facestate` (lifted from
   torogao-format 2026-12-07, surface unchanged; the

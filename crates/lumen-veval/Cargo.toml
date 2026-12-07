@@ -1,0 +1,26 @@
+# lumen-veval — the visual-evaluator shared-core crate,
+# bundled by lumen (lifted from visual-evaluator-core,
+# 2026-12-07) so both engines consume the same surface
+# without depending on each other. The single source
+# lives under vendor/, like the other vendored
+# shared-core crates.
+[package]
+name = "lumen-veval"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-veval: the visual-evaluator shared core — 11 deterministic standard-conformance checks over eval-input/1 measured-fact documents, emitting verdict-pack/1 packs (the look verdict is never carried). Lifted from visual-evaluator-core (visual-evaluator programme) 2026-12-07 with the surface unchanged; a self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_veval"
+path = "../../vendor/lumen-veval/src/lib.rs"
+
+[[bin]]
+name = "veval"
+path = "../../vendor/lumen-veval/src/main.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
