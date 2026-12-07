@@ -7,7 +7,10 @@ resolver = "2"
 # remake-adaptation-20261203/tranche1): it keeps its own [workspace]
 # and its own gate runs, and is excluded here explicitly rather than
 # by accident (prepared patch, pax/combat-data-landing-20261204).
-exclude = ["crates/lumen-combat-data"]
+# lumen-text-table is likewise a standalone-gated bundled crate
+# (M-09 lumen mirror, 2026-12-07): its own [workspace], its own
+# gate runs, excluded here explicitly on the same precedent.
+exclude = ["crates/lumen-combat-data", "crates/lumen-text-table"]
 
 [package]
 name = "lumen-mcp"
