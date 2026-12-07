@@ -1,0 +1,22 @@
+[package]
+name = "lumen-text-table"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "text-table/1: keyed text rows x N languages in one table, with named sub-tables, pinned fallback and validation behaviour. MECHANISM ONLY - this crate contains no localised content; every string in its tests is a synthetic fixture invented for this crate."
+
+# Bundled shared-core mirror (M-09 lumen mirror, 2026-12-07):
+# standalone workspace on the lumen-combat-data precedent - it keeps
+# its own [workspace] and its own gate runs, and is excluded from
+# lumen's root workspace explicitly in the root Cargo.toml rather
+# than by accident. No rust-toolchain.toml is bundled: lumen's root
+# pin (nightly-2026-09-25) governs this copy.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+serde_json = "1"
