@@ -3145,6 +3145,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-lifesim"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-lvn"
 version = "0.1.0"
 dependencies = [
