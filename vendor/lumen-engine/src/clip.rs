@@ -37,6 +37,20 @@
 //! exactly — a gap or an overlap is a typed refusal) runs as
 //! part of validation, so the freeze is gated on it. Documents
 //! without the section are untouched by it.
+//!
+//! Segments annotation (motion-clip/2 registry amendment,
+//! Owner ruling 2026-12-07): a document may also carry the
+//! optional `segments` annotation — `{start, end, desc}`
+//! entries tiling the clip range exactly, each carrying a
+//! free-form description. The annotation is non-semantic: no
+//! report field, key, or evaluation input reads it; the one
+//! derived value it moves is the freeze digest, which covers
+//! it like every other field. Its census runs as part of
+//! validation, after the op log and before the freeze, so the
+//! freeze is gated on it — the mirror image of the exposure
+//! census above, which this core contributes and torogao
+//! carries untouched. Documents without the field are
+//! untouched by it.
 
 use std::fmt;
 
@@ -65,6 +79,13 @@ pub const SHADER_SOURCE_BYTES_MAX: usize = 262_144;
 pub const UNIFORMS_PER_MODULE_MAX: usize = 64;
 /// Maximum op log entries in one clip.
 pub const OP_LOG_MAX: usize = 100_000;
+/// Maximum segment-annotation entries in one clip (registry
+/// bound: `CLIP_SEGMENTS_MAX` in the spec's limits table).
+pub const SEGMENTS_MAX: usize = 65_536;
+/// Maximum segment-annotation description length, in bytes
+/// (registry bound: `CLIP_SEGMENT_DESC_BYTES_MAX`, equal to
+/// the timeline layer's description cap by specification).
+pub const SEGMENT_DESC_BYTES_MAX: usize = 1024;
 /// Maximum absolute value of any value/tangent component.
 pub const VALUE_MAGNITUDE_MAX: f64 = 1e6;
 /// A rotation key's quaternion must be unit within this
@@ -390,6 +411,16 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
     let exposure_cells = exposure.iter().map(|track| track.cells.len()).sum();
     validate_op_log(root)?;
+    // The segment-annotation census (registry amendment,
+    // 2026-12-07): the spans must tile the clip range
+    // exactly. This runs inside validation, after the op log
+    // and before the freeze, so it gates the freeze as the
+    // exposure census does. The census establishes only that
+    // the annotation is well-formed; nothing downstream
+    // reads it.
+    if let Some(segments) = root.get("segments") {
+        validate_segments(segments, range_start, range_end)?;
+    }
     let freeze_sha256 = validate_freeze(root, doc, frozen)?;
     Ok(ClipReport {
         name,
@@ -512,6 +543,113 @@ fn validate_op_log(root: &serde_json::Map<String, Value>) -> ClipResult<()> {
             .map_err(|error| prefix(error, &format!("op_log[{index}]")))?;
         required_string(entry, "op", NAME_BYTES_MAX)
             .map_err(|error| prefix(error, &format!("op_log[{index}]")))?;
+    }
+    Ok(())
+}
+
+/// The segment-annotation census (registry amendment,
+/// 2026-12-07), ported from the spec implementation in
+/// `torogao-format` — the same conditions, the same
+/// `TG-CLIP-*` codes. The annotation is optional; when
+/// present it must be a non-empty array of `{start, end,
+/// desc}` entries whose spans tile the clip range exactly —
+/// first span opens at the range start, each span opens
+/// where the previous closed, the last closes at the range
+/// end, and no span is empty or inverted (a one-frame range
+/// carries exactly one span, itself one frame wide in the
+/// degenerate sense: `start == end == range start`). A float
+/// frame refuses with the format's own `TG-CLIP-FLOAT-FRAME`,
+/// as everywhere. Descriptions are strings of at most
+/// [`SEGMENT_DESC_BYTES_MAX`] bytes. The census derives
+/// nothing: no report field, key, or evaluation input ever
+/// reads the annotation.
+fn validate_segments(segments: &Value, range_start: i64, range_end: i64) -> ClipResult<()> {
+    let entries = segments
+        .as_array()
+        .ok_or_else(|| ClipError::new("TG-CLIP-WRONG-TYPE", "segments is not an array"))?;
+    if entries.is_empty() {
+        return Err(ClipError::new(
+            "TG-CLIP-SEGMENTS-EMPTY",
+            "the segments annotation is empty; omit the field instead",
+        ));
+    }
+    if entries.len() > SEGMENTS_MAX {
+        return Err(ClipError::new(
+            "TG-CLIP-TOO-MANY-SEGMENTS",
+            format!(
+                "{} segment annotations, over the {SEGMENTS_MAX} limit",
+                entries.len()
+            ),
+        ));
+    }
+    let degenerate = range_start == range_end;
+    let mut expected_start = range_start;
+    for (index, entry) in entries.iter().enumerate() {
+        let context = format!("segments[{index}]");
+        let entry = entry.as_object().ok_or_else(|| {
+            ClipError::new("TG-CLIP-WRONG-TYPE", format!("{context} is not an object"))
+        })?;
+        let start = required_frame(entry, "start", &context)?;
+        let end = required_frame(entry, "end", &context)?;
+        if start != expected_start {
+            let shape = if start > expected_start {
+                format!("a gap: {expected_start}..{start} is covered by no segment")
+            } else {
+                format!("an overlap: the previous segment already covers frame {start}")
+            };
+            return Err(ClipError::new(
+                "TG-CLIP-SEGMENT-TILING",
+                format!("{context} opens at {start}, expected {expected_start}: {shape}"),
+            ));
+        }
+        if end < start || (end == start && !(degenerate && entries.len() == 1)) {
+            return Err(ClipError::new(
+                "TG-CLIP-SEGMENT-TILING",
+                format!("{context} span {start}..={end} is empty or inverted"),
+            ));
+        }
+        if degenerate && entries.len() == 1 && end != range_end {
+            return Err(ClipError::new(
+                "TG-CLIP-SEGMENT-TILING",
+                format!(
+                    "{context} span {start}..={end} does not close on the one-frame range \
+                     {range_start}..={range_end}"
+                ),
+            ));
+        }
+        match entry.get("desc") {
+            Some(Value::String(text)) if text.len() <= SEGMENT_DESC_BYTES_MAX => {}
+            Some(Value::String(text)) => {
+                return Err(ClipError::new(
+                    "TG-CLIP-SEGMENT-DESC",
+                    format!(
+                        "{context} desc is {} bytes, over the {SEGMENT_DESC_BYTES_MAX} limit",
+                        text.len()
+                    ),
+                ));
+            }
+            Some(_) => {
+                return Err(ClipError::new(
+                    "TG-CLIP-SEGMENT-DESC",
+                    format!("{context} desc is not a string"),
+                ));
+            }
+            None => {
+                return Err(ClipError::new(
+                    "TG-CLIP-SEGMENT-DESC",
+                    format!("{context} carries no desc"),
+                ));
+            }
+        }
+        expected_start = end;
+    }
+    if expected_start != range_end {
+        return Err(ClipError::new(
+            "TG-CLIP-SEGMENT-TILING",
+            format!(
+                "the segments end at {expected_start}, leaving the range end {range_end} uncovered"
+            ),
+        ));
     }
     Ok(())
 }
