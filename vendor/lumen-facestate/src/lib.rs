@@ -1,0 +1,39 @@
+//! `lumen-facestate` — the facestate shared core, bundled
+//! by lumen: `fac-panel-census/1` panel censuses,
+//! `facestate-recipes/1` expression recipes with their
+//! apply protocol and blink suppression, and
+//! `facestate-lipsync/1` baked per-line lip-sync assets
+//! with their dumb deterministic player.
+//!
+//! The Owner ruled the facestate production home
+//! 2026-12-07: one implementation in `torogao-format` as
+//! shared-core, bundled independently by each engine (the
+//! independence ruling — lumen never depends on torogao).
+//! This crate is lumen's bundle, lifted from
+//! torogao-format for the F4 in-engine hookup (2026-12-07).
+//! The lift is mechanical and its substitutions are named:
+//! the error type is [`FacestateError`] (torogao-format's
+//! crate error, renamed; its codes and messages are the
+//! format's and are unchanged), and `limits` carries only
+//! the facestate bounds. Everything else — checks, problem
+//! strings, refusal messages, canonical hashes — is the
+//! shared surface, unchanged. The crate's golden suite
+//! re-proves the fixture hashes of record (panel census
+//! `ebd0616f…`, baked line `bf96476e…`) over the same
+//! fixture bytes torogao-format gates on, so drift between
+//! the two engines' bundles fails a gate instead of
+//! shipping.
+
+pub mod error;
+pub mod facestate;
+pub mod limits;
+
+pub use error::{FacestateError, FacestateResult};
+pub use facestate::{
+    BakedLine, BlinkDeclaration, BlinkRule, LIPSYNC_FORMAT, LineSequence, LipsyncAsset, LipsyncKey,
+    LipsyncManifest, PANEL_CENSUS_FORMAT, PanelCensus, PanelChannel, RECIPES_FORMAT, Recipe,
+    RecipeProtocol, RecipeTable, ScalarChannel, VisemeAnchor, apply_recipe, bake_line,
+    blink_suppressed, canonical_json, census_from_glb, parse_baked_line, parse_line_sequence,
+    parse_panel_census, parse_recipe_table, player_load, player_sample, q6, require_valid,
+    value_sha256, verify_table,
+};

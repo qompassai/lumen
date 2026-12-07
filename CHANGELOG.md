@@ -1,5 +1,24 @@
 # Changelog — lumen
 
+## Unreleased
+
+- **Facestate in-engine hookup (F4)** — lumen bundles the
+  facestate shared core as `lumen-facestate` (lifted from
+  torogao-format 2026-12-07, surface unchanged; the
+  golden suite re-proves the fixture hashes of record),
+  and the evaluator gains a facestate seat
+  (`lumen_engine::faceseat::FacestateSeat`, installed via
+  `Evaluator::set_facestate`): baked lip-sync lines play
+  through the shared dumb player into the face
+  composition, recipes apply through the protocol path,
+  and the surface's refusals surface with their own codes
+  and messages. Gates in
+  `crates/lumen-engine/tests/facestate_hookup.rs`
+  (frame-for-frame against the player over the Wrenna
+  fixture). Record:
+  character-method-census-20261206/F4-HOOKUP.md.
+  Branch `pax/facestate-hookup-20261207`; not yet landed.
+
 ## 2.0.2 — 2026-11-15
 
 - **Regional img2img + device-preserving face/eye unify (L7).**

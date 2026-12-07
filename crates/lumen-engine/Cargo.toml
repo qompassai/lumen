@@ -22,6 +22,12 @@ sha2 = "0.10"
 # census and resolution live there, the clip validator and
 # evaluator consume them here.
 lumen-exposure = { version = "0.1.0", path = "../lumen-exposure" }
+# The facestate shared core (F4 hookup, 2026-12-07): the
+# panel census / recipe / baked-line surface the evaluator's
+# facestate seat drives. Bundled like lumen-exposure: lumen
+# and torogao each carry the core; neither engine depends
+# on the other.
+lumen-facestate = { version = "0.1.0", path = "../lumen-facestate" }
 
 [lints.rust]
 unsafe_code = "forbid"
