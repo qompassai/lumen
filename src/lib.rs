@@ -59,20 +59,29 @@ pub mod ingest_core;
 // vendored on the same terms as the crates above.
 #[path = "../vendor/lumen-facestate/src/lib.rs"]
 pub mod facestate_core;
+// The lane-eligibility gate (lane-eligibility/1), vendored
+// 2026-12-07 on the same terms (Owner ruling 2026-12-07): the
+// generation lane's route gate (see src/generation/lane.rs).
+// torogao bundles the same crate byte-identically on its own
+// side of the Bloch line.
+#[path = "../vendor/lane-gate/src/lib.rs"]
+pub mod lane_gate_core;
 
 // The vendored sources address each other — and their own modules —
-// by the names they carry as standalone crates (`lumen_engine::…`,
+// by the names they carry as standalone crates (`lumen_engine::…`, `lane_gate::…`,
 // `lumen_exposure::…`, `crate::clip::…`). The aliases and re-exports
 // below keep those spellings resolving to the modules above, so the
 // vendored files stay byte-identical in both contexts.
 extern crate self as lumen_engine;
 extern crate self as lumen_exposure;
 extern crate self as lumen_facestate;
+extern crate self as lane_gate;
 
 pub use canon_record::{gate, handle, model, refusal, validate};
 pub use engine::{blend, canonical, clip, eval, face, faceseat, multiplane, rig};
 pub use exposure::*;
 pub use facestate_core::*;
+pub use lane_gate_core::*;
 pub(crate) use ingest_core::malformed;
 pub use ingest_core::{ADAPTER_ID, IngestResult};
 pub use ingest_core::{IngestError, mapping, math, motion, profile, retarget, vmd};

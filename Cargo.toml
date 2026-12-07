@@ -45,23 +45,22 @@ image = { version = "0.25", default-features = false, features = ["png", "gif"] 
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
 base64 = "0.22"
 # Canon machinery (B2, D-292/D-312), the engine core, the ingest
-# retarget core, and the exposure model are NOT registry dependencies
+# retarget core, the exposure model, and the lane-eligibility gate
+# (lane-eligibility/1) are NOT registry dependencies
 # of this package: their single source of truth lives under vendor/
 # and is compiled into this crate as modules (see src/lib.rs), so the
 # published lumen-mcp artefact is self-contained. The workspace
 # crates lumen-canon / lumen-engine / lumen-ingest / lumen-exposure
-# consume the same vendor/ sources through their [lib] path, so
-# development builds and tests see identical code (Owner ruling
-# 2026-12-02: vendor into the root package; the internal crates stay
-# publish = false and are never published themselves).
+# and lane-gate consume the same vendor/ sources through their
+# [lib] path, so development builds and tests see identical code
+# (Owner ruling 2026-12-02: vendor into the root package; the
+# internal crates stay publish = false and are never published
+# themselves; lane-gate joined them under the Owner ruling of
+# 2026-12-07 for the 0.3.0 publish).
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"
 png = "0.17"
-# The lane-eligibility gate (lane-eligibility/1), bundled as a
-# workspace crate — the same crate torogao bundles byte-identically;
-# neither engine is a dependency of the other.
-lane-gate = { path = "crates/lane-gate" }
 mlua = { version = "0.11", features = ["vendored", "lua54"] }
 asefile = "0.3"
 rectangle-pack = "0.4"
