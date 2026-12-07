@@ -3335,6 +3335,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-veval"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-viseme"
 version = "0.1.0"
 dependencies = [
