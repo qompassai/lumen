@@ -54,6 +54,11 @@ pub mod engine;
 pub mod exposure;
 #[path = "../vendor/lumen-ingest/src/lib.rs"]
 pub mod ingest_core;
+// The facestate shared core (F4 hookup, 2026-12-07):
+// lumen's bundle of the surface torogao-format carries,
+// vendored on the same terms as the crates above.
+#[path = "../vendor/lumen-facestate/src/lib.rs"]
+pub mod facestate_core;
 
 // The vendored sources address each other — and their own modules —
 // by the names they carry as standalone crates (`lumen_engine::…`,
@@ -62,10 +67,12 @@ pub mod ingest_core;
 // vendored files stay byte-identical in both contexts.
 extern crate self as lumen_engine;
 extern crate self as lumen_exposure;
+extern crate self as lumen_facestate;
 
 pub use canon_record::{gate, handle, model, refusal, validate};
-pub use engine::{blend, canonical, clip, eval, face, multiplane, rig};
+pub use engine::{blend, canonical, clip, eval, face, faceseat, multiplane, rig};
 pub use exposure::*;
+pub use facestate_core::*;
 pub(crate) use ingest_core::malformed;
 pub use ingest_core::{ADAPTER_ID, IngestResult};
 pub use ingest_core::{IngestError, mapping, math, motion, profile, retarget, vmd};

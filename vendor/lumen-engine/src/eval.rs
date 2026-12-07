@@ -365,8 +365,9 @@ pub struct Pose {
     /// exposure section.
     pub exposure: Vec<PoseExposure>,
     /// Resolved face channel values (M4), in first-appearance
-    /// order across the loaded clips' face groups. Empty when
-    /// no loaded clip carries a face block.
+    /// order across the loaded clips' face groups and the
+    /// facestate seat's driven channels. Empty when no loaded
+    /// clip carries a face block and no seat is installed.
     pub face: Vec<(String, f32)>,
     /// Every parameter id in the order the apply pass applied
     /// it (all parameters, every frame — the no-rest-skip
@@ -477,6 +478,7 @@ pub struct Evaluator {
     rig: Rig,
     clips: Vec<Clip>,
     overrides: Vec<(usize, [f32; 2])>,
+    facestate: Option<crate::faceseat::FacestateSeat>,
 }
 
 impl Evaluator {
@@ -486,6 +488,7 @@ impl Evaluator {
             rig,
             clips: Vec::new(),
             overrides: Vec::new(),
+            facestate: None,
         }
     }
 
@@ -497,6 +500,75 @@ impl Evaluator {
     /// The loaded clips, in load order.
     pub fn clips(&self) -> &[Clip] {
         &self.clips
+    }
+
+    /// Installs a facestate seat, replacing any current
+    /// one. Every channel the seat can drive — its table's
+    /// recipe and blink channels, and its loaded line's
+    /// channels — must resolve to a rig morph
+    /// (`LMN-EVAL-UNKNOWN-TARGET` otherwise, the refusal a
+    /// clip load gives for an unknown target), so a value
+    /// the seat hands to the face composition always names
+    /// a morph the pose can land.
+    pub fn set_facestate(&mut self, seat: crate::faceseat::FacestateSeat) -> Result<(), EvalError> {
+        for channel in seat.drivable_channels() {
+            if self.rig.morph_index(&channel).is_none() {
+                return Err(EvalError::new(
+                    "LMN-EVAL-UNKNOWN-TARGET",
+                    format!("facestate channel {channel} is not a rig morph"),
+                ));
+            }
+        }
+        self.facestate = Some(seat);
+        Ok(())
+    }
+
+    /// The installed facestate seat, if any.
+    pub fn facestate(&self) -> Option<&crate::faceseat::FacestateSeat> {
+        self.facestate.as_ref()
+    }
+
+    /// Loads a baked lip-sync line into the installed seat.
+    /// The line's channels must resolve to rig morphs
+    /// (checked here, before the seat's own verification
+    /// runs); the seat's refusals — a channel off the bound
+    /// panel, a tampered line — surface with the facestate
+    /// surface's own codes and messages.
+    pub fn load_facestate_line(
+        &mut self,
+        baked: lumen_facestate::facestate::BakedLine,
+    ) -> Result<(), EvalError> {
+        if self.facestate.is_none() {
+            return Err(EvalError::new(
+                "LMN-EVAL-FACESTATE",
+                "no facestate seat is installed",
+            ));
+        }
+        for channel in &baked.asset.channels {
+            if self.rig.morph_index(channel).is_none() {
+                return Err(EvalError::new(
+                    "LMN-EVAL-UNKNOWN-TARGET",
+                    format!("facestate channel {channel} is not a rig morph"),
+                ));
+            }
+        }
+        self.facestate
+            .as_mut()
+            .expect("seat checked above")
+            .load_line(baked)
+    }
+
+    /// Applies a recipe on the installed seat, through the
+    /// facestate protocol path. The seat's refusals surface
+    /// with the surface's own codes and messages.
+    pub fn apply_facestate_recipe(&mut self, name: &str) -> Result<(), EvalError> {
+        let Some(seat) = &mut self.facestate else {
+            return Err(EvalError::new(
+                "LMN-EVAL-FACESTATE",
+                "no facestate seat is installed",
+            ));
+        };
+        seat.apply_recipe(name)
     }
 
     /// Loads a clip document: full M1 validation, then every
@@ -655,6 +727,18 @@ impl Evaluator {
                 }
             }
         }
+        // The facestate seat contributes by the same rule
+        // as a clip's face block: its driven channels sum
+        // into the working face set, and the composition
+        // clamp below lands them.
+        if let Some(seat) = &self.facestate {
+            for (id, value) in seat.face_values_at(frame) {
+                match working.face.iter_mut().find(|(slot, _)| slot == &id) {
+                    Some(slot) => slot.1 += value,
+                    None => working.face.push((id, value)),
+                }
+            }
+        }
         // The composition clamp, and the composed values land
         // in the morph weights the face channels name (a
         // parameter bind in the apply pass may still override
@@ -665,9 +749,15 @@ impl Evaluator {
                 .clips
                 .iter()
                 .flat_map(|clip| clip.channels.iter())
-                .find(|channel| channel.name == id)
-                .expect("a composed face value came from a loaded channel");
-            let value = face::clamp_face_value(channel, &self.rig, sum);
+                .find(|channel| channel.name == id);
+            let value = match channel {
+                Some(channel) => face::clamp_face_value(channel, &self.rig, sum),
+                // A seat-driven channel has no clip channel
+                // to take a range from; seat channels are
+                // Fac_ panel morphs (install validation), a
+                // class whose range is the panel range.
+                None => sum.clamp(face::FACE_VALUE_MIN, face::FACE_VALUE_MAX),
+            };
             if let Some(morph) = self.rig.morph_index(&id) {
                 working.morphs[morph] = value;
             }

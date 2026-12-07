@@ -1,0 +1,28 @@
+# lumen-facestate — the facestate shared-core crate,
+# bundled by lumen (lifted from torogao-format, 2026-12-07)
+# so both engines consume the same surface without
+# depending on each other. The single source lives under
+# vendor/, like the other vendored shared-core crates.
+[package]
+name = "lumen-facestate"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-facestate: the facestate shared core — fac-panel-census/1 panel censuses, facestate-recipes/1 expression recipes with apply protocol and blink suppression, facestate-lipsync/1 baked lip-sync assets with their deterministic player. Lifted from torogao-format (NTRanch) 2026-12-07 with the surface unchanged; a self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "lumen_facestate"
+path = "../../vendor/lumen-facestate/src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the
+# same canonical-hash discipline the rest of the workspace
+# holds — the facestate formats' hashes of record were
+# minted under it.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -3114,6 +3114,7 @@ name = "lumen-engine"
 version = "0.1.0"
 dependencies = [
  "lumen-exposure",
+ "lumen-facestate",
  "serde_json",
  "sha2",
 ]
@@ -3145,6 +3146,15 @@ dependencies = [
  "exr",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "lumen-facestate"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

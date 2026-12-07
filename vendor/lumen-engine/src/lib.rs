@@ -65,5 +65,6 @@ pub mod canonical;
 pub mod clip;
 pub mod eval;
 pub mod face;
+pub mod faceseat;
 pub mod multiplane;
 pub mod rig;
