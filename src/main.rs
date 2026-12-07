@@ -63,6 +63,9 @@ use lumen::guard;
 use lumen::hf_upload::{self, HfDatasetUploadRequest, HfUploadContext};
 use lumen::ingest::{IngestClipReq, ingest_clip};
 use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
+use lumen::run_wave::{
+    RunWaveDeclareCardOfferReq, RunWaveDeclareConfigReq, RunWaveDeclareWaveTableReq,
+};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
@@ -188,6 +191,11 @@ enum Command {
     Gen {
         #[command(subcommand)]
         action: GenAction,
+    },
+    /// Run/wave economy (CLI faces of the run_wave_declare_* tools).
+    RunWave {
+        #[command(subcommand)]
+        action: RunWaveAction,
     },
     /// Probe a Bevy Remote Protocol endpoint (CLI face of bevy_discover).
     Discover {
@@ -437,6 +445,31 @@ enum IngestAction {
         /// Clip frame-rate denominator.
         #[arg(long)]
         rate_den: u64,
+    },
+}
+
+/// CLI faces of the three run/wave economy declaration tools:
+/// each takes its document as a raw-text file, exactly the bytes
+/// the MCP tool receives as its `document` string.
+#[derive(Subcommand)]
+enum RunWaveAction {
+    /// Declare a run config (run-wave-config/1 document file).
+    DeclareConfig {
+        /// Run-config document (JSON file).
+        #[arg(long)]
+        document: PathBuf,
+    },
+    /// Declare a wave table (run-wave-table/1 document file).
+    DeclareWaveTable {
+        /// Wave-table document (JSON file).
+        #[arg(long)]
+        document: PathBuf,
+    },
+    /// Declare a card offer (run-wave-offer/1 document file).
+    DeclareCardOffer {
+        /// Card-offer document (JSON file).
+        #[arg(long)]
+        document: PathBuf,
     },
 }
 
@@ -1190,6 +1223,27 @@ fn ingest_clip_face(req: &IngestClipReq) -> Result<String, String> {
     }
 }
 
+fn run_wave_declare_config_face(req: &RunWaveDeclareConfigReq) -> Result<String, String> {
+    match lumen::run_wave::declare_run_config(&req.document) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn run_wave_declare_wave_table_face(req: &RunWaveDeclareWaveTableReq) -> Result<String, String> {
+    match lumen::run_wave::declare_wave_table(&req.document) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn run_wave_declare_card_offer_face(req: &RunWaveDeclareCardOfferReq) -> Result<String, String> {
+    match lumen::run_wave::declare_card_offer(&req.document) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
     match sprite_info(root, path) {
         Ok(info) => Ok(ok_json(&info)),
@@ -1355,6 +1409,41 @@ impl Lumen {
     )]
     fn lumen_ingest_clip(&self, Parameters(req): Parameters<IngestClipReq>) -> String {
         ingest_clip_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    // Run/wave economy (M-41 lumen mirror, 2026-12-07): the lumen
+    // mirror of the ardor declaration shapes, under lumen's
+    // run_wave_* domain prefix. Stateless document-in/report-out
+    // forms, so each carries the CLI face `lumen run-wave ...`
+    // through the same face function (dual-face, rewrite #5).
+    #[tool(
+        description = "Declare a run/wave economy run config (run-wave-config/1 document as raw JSON text): wave budget growth, enemy cap, tier bases, retreat/defeat loot banking, placement cost ladder + refund, defection, card-offer cadence, kill windows, hit-stop + slow-mo constants — every constant is config. Returns the canonical document, its SHA-256, and derived first-wave budgets / placement costs. Invalid constants are refused by name (E_* codes)."
+    )]
+    fn run_wave_declare_config(
+        &self,
+        Parameters(req): Parameters<RunWaveDeclareConfigReq>,
+    ) -> String {
+        run_wave_declare_config_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Declare a wave table (run-wave-table/1 document as raw JSON text) against its embedded run config: tier intervals with hp/attack bonuses tiling the waves, per-wave budgets capped by the config-derived budget for that wave, enemy counts under the cap. Returns the canonical document, its SHA-256, and a summary. A budget over the derived cap, an over-cap enemy count, or a tier mismatch is refused by name."
+    )]
+    fn run_wave_declare_wave_table(
+        &self,
+        Parameters(req): Parameters<RunWaveDeclareWaveTableReq>,
+    ) -> String {
+        run_wave_declare_wave_table_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Declare a card offer (run-wave-offer/1 document as raw JSON text) against its embedded run config: the wave must be an offer wave (every k waves), choose_n must not exceed the offered cards and must match the config, and skip_pay must match the config's skip pay. Returns the canonical document, its SHA-256, and a summary. Violations are refused by name."
+    )]
+    fn run_wave_declare_card_offer(
+        &self,
+        Parameters(req): Parameters<RunWaveDeclareCardOfferReq>,
+    ) -> String {
+        run_wave_declare_card_offer_face(&req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2278,6 +2367,35 @@ fn policy_replay() -> i32 {
     i32::from(failed != 0)
 }
 
+/// CLI runner for the `run-wave` face group: reads each document
+/// file as raw text and runs the shared declaration faces.
+fn run_cli_run_wave(action: RunWaveAction) -> i32 {
+    let read = |path: &PathBuf| -> Result<String, i32> {
+        std::fs::read_to_string(path)
+            .map_err(|e| usage_error(&format!("read {}: {e}", path.display())))
+    };
+    match action {
+        RunWaveAction::DeclareConfig { document } => match read(&document) {
+            Ok(text) => print_face(run_wave_declare_config_face(&RunWaveDeclareConfigReq {
+                document: text,
+            })),
+            Err(code) => code,
+        },
+        RunWaveAction::DeclareWaveTable { document } => match read(&document) {
+            Ok(text) => print_face(run_wave_declare_wave_table_face(
+                &RunWaveDeclareWaveTableReq { document: text },
+            )),
+            Err(code) => code,
+        },
+        RunWaveAction::DeclareCardOffer { document } => match read(&document) {
+            Ok(text) => print_face(run_wave_declare_card_offer_face(
+                &RunWaveDeclareCardOfferReq { document: text },
+            )),
+            Err(code) => code,
+        },
+    }
+}
+
 /// CLI runner for the `canon` face group: builds the same
 /// request structs the MCP tools receive and runs the shared
 /// canon faces against the project root.
@@ -2657,6 +2775,7 @@ async fn run_cli(command: Command) -> i32 {
         Command::Canon { .. }
             | Command::Ingest { .. }
             | Command::Gen { .. }
+            | Command::RunWave { .. }
             | Command::Discover { .. }
             | Command::Engine { .. }
             | Command::Sprite { .. }
@@ -2667,6 +2786,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::Canon { action } => run_cli_canon(action),
             Command::Ingest { action } => run_cli_ingest(action),
             Command::Gen { action } => run_cli_gen(action).await,
+            Command::RunWave { action } => run_cli_run_wave(action),
             Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
             Command::Engine { action } => run_cli_engine(action),
             Command::Sprite { action } => run_cli_sprite(action),
@@ -2680,6 +2800,7 @@ async fn run_cli(command: Command) -> i32 {
         Command::Canon { .. }
         | Command::Ingest { .. }
         | Command::Gen { .. }
+        | Command::RunWave { .. }
         | Command::Discover { .. }
         | Command::Engine { .. }
         | Command::Sprite { .. }

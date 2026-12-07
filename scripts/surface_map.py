@@ -41,6 +41,9 @@ MCP_TO_CLI = {
     "canon_generate": "canon generate",
     "canon_convert": "canon convert",
     "lumen_ingest_clip": "ingest clip",
+    "run_wave_declare_config": "run-wave declare-config",
+    "run_wave_declare_wave_table": "run-wave declare-wave-table",
+    "run_wave_declare_card_offer": "run-wave declare-card-offer",
     "lumen_status": "gen status",
     "lumen_models": "gen models",
     "lumen_txt2img": "gen txt2-img",
@@ -103,6 +106,7 @@ def extract(root: Path):
         "Canon": ("CanonAction", "canon"),
         "Ingest": ("IngestAction", "ingest"),
         "Gen": ("GenAction", "gen"),
+        "RunWave": ("RunWaveAction", "run-wave"),
     }
     for variant in enum_variants(main, "Command"):
         if variant in containers:

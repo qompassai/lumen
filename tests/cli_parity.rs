@@ -5,7 +5,7 @@
 //! rendered result for the same operation — and refuse the same
 //! planted invalid input with the same refusal.
 //!
-//! Count: 22 tests — 13 validation, 9 adversarial (8 from rewrite
+//! Count: 24 tests — 14 validation, 10 adversarial (8 from rewrite
 //! #5; 14 added by build-out F7, 2026-12-01: engine replay,
 //! sprite_info, validate_atlas, hf_dataset_upload (dry/refusal
 //! paths only — no real Hugging Face contact), and the five
@@ -1044,5 +1044,74 @@ fn canon_convert_wrong_pin_refused_identically() {
     assert!(
         !project.join("out.png").exists(),
         "a refused convert writes nothing"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// M-41 lumen mirror (2026-12-07): parity for the run/wave economy
+// declaration faces (`run-wave declare-config`,
+// `run-wave declare-card-offer`). Fixture values are synthetic.
+// ---------------------------------------------------------------------------
+
+const RUN_WAVE_CONFIG_DOC: &str = r#"{
+  "format": "run-wave-config/1", "name": "parity_run", "seed": 3,
+  "base_budget": 500, "budget_growth_bp": 1000, "enemy_cap": 4,
+  "base_enemy_hp": 50, "base_enemy_attack": 10,
+  "defeat_loot_retain_bp": 5000, "placement_base_cost": 25,
+  "placement_step_bp": 2000, "placement_refund_bp": 5000,
+  "defection_probability_bp": 2500, "defection_cap_per_wave": 1,
+  "defection_stat_multiplier_milli": 1200, "card_interval_waves": 2,
+  "card_choose_n": 1, "card_skip_pay": 15, "kill_chain_window_ms": 500,
+  "multi_kill_window_ms": 600, "multi_kill_threshold": 2,
+  "hit_stop_ms": 50, "slow_mo_speed_milli": 500, "slow_mo_duration_ms": 800
+}"#;
+
+#[test]
+fn run_wave_declare_config_parity() {
+    let project = temp_dir("run-wave-config");
+    std::fs::write(project.join("config.json"), RUN_WAVE_CONFIG_DOC).expect("write config doc");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "run_wave_declare_config",
+        serde_json::json!({"document": RUN_WAVE_CONFIG_DOC}),
+    );
+    server.shutdown();
+    let doc_path = project.join("config.json").to_string_lossy().into_owned();
+    let cli = run_cli(
+        &project,
+        &["run-wave", "declare-config", "--document", &doc_path],
+    );
+    assert_eq!(cli.code, 0, "CLI declare must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["summary"]["name"], "parity_run");
+}
+
+#[test]
+fn run_wave_card_offer_planted_refusal_parity() {
+    // Planted control: choose_n 2 from an offer of 1 card must be
+    // refused identically (E_CARD_CHOOSE_EXCEEDS_OFFER) on both faces.
+    let project = temp_dir("run-wave-offer");
+    let offer = format!(
+        r#"{{"format": "run-wave-offer/1", "name": "parity_offer", "config": {RUN_WAVE_CONFIG_DOC}, "wave": 2, "offered": ["card_a"], "choose_n": 2, "skip_pay": 15}}"#
+    );
+    std::fs::write(project.join("offer.json"), &offer).expect("write offer doc");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "run_wave_declare_card_offer",
+        serde_json::json!({"document": offer}),
+    );
+    server.shutdown();
+    let doc_path = project.join("offer.json").to_string_lossy().into_owned();
+    let cli = run_cli(
+        &project,
+        &["run-wave", "declare-card-offer", "--document", &doc_path],
+    );
+    assert_eq!(cli.code, 1, "CLI declare must refuse: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        mcp.contains("E_CARD_CHOOSE_EXCEEDS_OFFER"),
+        "refusal names the code: {mcp}"
     );
 }

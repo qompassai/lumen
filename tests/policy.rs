@@ -23,6 +23,9 @@ const REGISTERED: &[&str] = &[
     "lumen_models",
     "lumen_status",
     "lumen_txt2img",
+    "run_wave_declare_card_offer",
+    "run_wave_declare_config",
+    "run_wave_declare_wave_table",
     "bevy_discover",
     "canon_convert",
     "canon_gate",
@@ -370,7 +373,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 29"));
+    assert!(out.contains("registered tools: 32"));
 }
 
 #[test]
