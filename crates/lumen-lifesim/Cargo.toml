@@ -1,0 +1,13 @@
+[package]
+name = "lumen-lifesim"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "lifesim/1: lumen's deterministic life-sim stat/schedule layer (M-12 mirror) - typed stat blocks, schedules, predicate-catalogue missions"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
