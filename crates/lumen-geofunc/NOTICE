@@ -1,0 +1,34 @@
+torogao-geofunc — GeoFunc programme host (estate-authored)
+
+This crate is the estate's host for the GeoFunc programme dialect
+(gf4, profile gf-1), adopted under DESIGN.md / DEVIATIONS.md in
+~/workspace/geofunc-adoption-20261208/. The mechanism source in
+this crate is estate-authored. The dialect definition and the
+executor it bridges to are the publisher's, under their licences:
+
+  geofunc 1.0.1 runtime            Apache-2.0
+  geofunc _core and GN bindings    BSD-3-Clause (procfunc-derived)
+  vendored bpy_lib                 MIT
+  fonts (executor side)            Apache-2.0 / OFL-1.1 / Bitstream-Vera
+
+registry_data.json is a derived data artefact: a mechanical
+extraction (parse, never import — tools/extract_a.py and
+tools/extract_b.py, two independent implementations whose outputs
+must diff empty) of geofunc 1.0.1's registry modules
+(geofunc/_runtime/geofunc_rt/registry.py and
+registry_data/words_v1.literal). It records the gf-1 vocabulary:
+88 admitted words, 9 texture kinds, 16 selectors. Its sha256 is
+pinned in src/registry.rs; a mismatch is a hard failure.
+
+The GPL routes are never copied: gf.spiral and gf.lathe over a
+curve object lower to Blender's legacy add_curve_extra_objects
+(GPL-2.0-or-later), which ships as the separate optional
+geofunc-extra-objects distribution. This crate does not contain
+it; the validator marks those routes EXTERNAL-ROUTE and the
+executor posture keeps the add-on absent by default (DESIGN.md
+section 11).
+
+Blender is an external GPL runtime the executor invokes; nothing
+of Blender enters this tree. The only Python in this crate is the
+bridge/ executor-seat scripts — data assets the Rust host deploys
+and invokes, never code the tree builds or links.

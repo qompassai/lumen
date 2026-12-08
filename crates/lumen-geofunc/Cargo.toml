@@ -1,0 +1,14 @@
+[package]
+name = "lumen-geofunc"
+version = "0.6.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "GeoFunc (gf4 dialect, gf-1 profile) programme host: the pinned registry as data, the static validator, the parameter mechanism, canon1, and the sandboxed executor bridge. Shared-core crate, bundled byte-identically into lumen as lumen-geofunc (DESIGN.md section 3)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+tree-sitter = "0.25"
+tree-sitter-python = "0.23"

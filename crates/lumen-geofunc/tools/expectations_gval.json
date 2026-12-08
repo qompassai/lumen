@@ -1,0 +1,428 @@
+{
+ "comb.array": "VALID",
+ "comb.assembly": "VALID",
+ "comb.assembly_none": "VALID",
+ "comb.assembly_overlap": "VALID",
+ "comb.cut_coplanar_caps": "VALID",
+ "comb.cut_disjoint": "VALID",
+ "comb.cut_flags": "VALID",
+ "comb.cut_two_tools": "VALID",
+ "comb.flip": "VALID",
+ "comb.hull": "VALID",
+ "comb.instances_path": "VALID",
+ "comb.instances_points": "VALID",
+ "comb.intersect": "VALID",
+ "comb.kw_box": "VALID",
+ "comb.kw_lathe": "VALID",
+ "comb.mirror_keep_false": "VALID",
+ "comb.mirror_keep_true": "VALID",
+ "comb.place_box": "VALID",
+ "comb.place_identity": "VALID",
+ "comb.place_lathe": "VALID",
+ "comb.place_matrix": "VALID",
+ "comb.place_trs": "VALID",
+ "comb.polar_full": "VALID",
+ "comb.polar_partial": "VALID",
+ "comb.scatter_seed0": "VALID",
+ "comb.scatter_seed1": "VALID",
+ "comb.union_overlap": "VALID",
+ "comb.union_single": "VALID",
+ "comb.weld": "VALID",
+ "det.hash_probe": "VALID",
+ "det.leak_math_alone": "VALID",
+ "det.leak_np_alone": "VALID",
+ "det.own_seed_k1": "VALID",
+ "det.own_seed_k2": "VALID",
+ "det.seed_k1_a": "VALID",
+ "det.seed_k1_b": "VALID",
+ "det.seed_k2": "VALID",
+ "det.seed_literal_a": "VALID",
+ "det.seed_literal_b": "VALID",
+ "edge.bevel": "VALID",
+ "edge.bevel_sharp_seg1": "VALID",
+ "edge.chamfer_all": "VALID",
+ "edge.chamfer_perp": "VALID",
+ "edge.chamfer_top": "VALID",
+ "edge.fillet_all": "VALID",
+ "edge.fillet_between": "VALID",
+ "edge.fillet_circular": "VALID",
+ "edge.fillet_clamp": "VALID",
+ "edge.fillet_empty_sel": "VALID",
+ "edge.fillet_seam": "VALID",
+ "edge.fillet_vertical": "VALID",
+ "edge.shell_closed": "VALID",
+ "edge.shell_open_top": "VALID",
+ "edge.shell_outward": "VALID",
+ "edge.thicken_grid": "VALID",
+ "edge.thicken_offset1_norim": "VALID",
+ "eq.arith_canonical": "VALID",
+ "eq.arith_probe": "VALID",
+ "eq.arith_source": "VALID",
+ "eq.asm_one": "VALID",
+ "eq.asm_one_sweep": "VALID",
+ "eq.dead_literal": "VALID",
+ "eq.dflt_cylinder_along_none": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): the along=(a, b) form with no h/at/rotation/scale/bevel is an implementation-level value combination refusal",
+  "expect": "VALID"
+ },
+ "eq.dflt_omitted": "VALID",
+ "eq.dflt_pos_omitted": "VALID",
+ "eq.dflt_pos_written": "VALID",
+ "eq.dflt_remesh_voxel": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): depth=/remove_disconnected= are signature keywords whose validity depends on the mode= value: mode-dependent, hence semantic",
+  "expect": "VALID"
+ },
+ "eq.dflt_written": "VALID",
+ "eq.entry_helper": "VALID",
+ "eq.kw_order": "VALID",
+ "eq.layout": "VALID",
+ "eq.names_a": "VALID",
+ "eq.names_b": "VALID",
+ "eq.num_float_dims": "VALID",
+ "eq.num_float_mesh": "VALID",
+ "eq.num_float_place": "VALID",
+ "eq.num_float_points": "VALID",
+ "eq.num_int_dims": "VALID",
+ "eq.num_int_mesh": "VALID",
+ "eq.num_int_place": "VALID",
+ "eq.num_int_points": "VALID",
+ "eq.qt_cone_a": "VALID",
+ "eq.qt_cone_b": "VALID",
+ "eq.qt_hole_flip_a": "VALID",
+ "eq.qt_hole_flip_b": "VALID",
+ "eq.qt_hole_side_a": "VALID",
+ "eq.qt_hole_side_b": "VALID",
+ "eq.qt_rebuilt_a": "VALID",
+ "eq.qt_rebuilt_b": "VALID",
+ "eq.qt_whole_turn": "VALID",
+ "eq.qt_whole_turn_ref": "VALID",
+ "eq.return_name": "VALID",
+ "eq.text_sel_a": "VALID",
+ "eq.text_sel_b": "VALID",
+ "esc.island": "VALID",
+ "esc.island_bpy": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "esc.island_read": "VALID",
+ "esc.modify_bad_prop": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): the keyword set of a Blender modifier type (BEVEL) is the executor's table, not the registry's; gf.modify takes **params by design",
+  "expect": "VALID"
+ },
+ "esc.modify_bad_type": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:modify(type): the TYPE value is a runtime value; the surface call is well-formed",
+  "expect": "VALID"
+ },
+ "esc.modify_bevel": "VALID",
+ "esc.modify_corrective_smooth": "VALID",
+ "esc.modify_simple_deform": "VALID",
+ "esc.modify_solidify": "VALID",
+ "esc.modify_unlisted_type": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:modify(type): same class as esc.modify_bad_type",
+  "expect": "VALID"
+ },
+ "esc.modify_wireframe": "VALID",
+ "esc.raycast": "VALID",
+ "esc.vertices": "VALID",
+ "l1.deform": "VALID",
+ "l1.gn_curve_line": "VALID",
+ "l1.gn_transform": "VALID",
+ "mod.bend": "VALID",
+ "mod.blend": "VALID",
+ "mod.curve_deform": "VALID",
+ "mod.displace_blend_z": "VALID",
+ "mod.displace_noise0": "VALID",
+ "mod.displace_noise1": "VALID",
+ "mod.remesh_blocks": "VALID",
+ "mod.remesh_voxel": "VALID",
+ "mod.ripple": "VALID",
+ "mod.smooth": "VALID",
+ "mod.subsurf": "VALID",
+ "mod.subsurf_simple": "VALID",
+ "mod.subsurf_zero": "VALID",
+ "mod.taper": "VALID",
+ "mod.tex_clouds": "VALID",
+ "mod.tex_distorted_noise": "VALID",
+ "mod.tex_magic": "VALID",
+ "mod.tex_marble": "VALID",
+ "mod.tex_musgrave": "VALID",
+ "mod.tex_stucci": "VALID",
+ "mod.tex_voronoi": "VALID",
+ "mod.tex_wood": "VALID",
+ "mod.triangulate": "VALID",
+ "mod.twist": "VALID",
+ "neg.assembly_empty": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): an assembly of no parts fails in graph construction: a value verdict",
+  "expect": "VALID"
+ },
+ "neg.box_2vec": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): GN graph construction ValueError on a value (a 2-vector where the graph needs a mesh): semantic",
+  "expect": "VALID"
+ },
+ "neg.bridge_v0": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.circle_segments2": "VALID",
+ "neg.cut_everything": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry: the computed result has no faces",
+  "expect": "VALID"
+ },
+ "neg.cyl_negative_r": "VALID",
+ "neg.delete_all": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry: the computed result has no faces",
+  "expect": "VALID"
+ },
+ "neg.fillet_segments0": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.gf_readonly": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.intersect_disjoint": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry: the computed result has no faces",
+  "expect": "VALID"
+ },
+ "neg.kw_box": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.kw_cone": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.kw_cylinder": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.kw_solid": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.kw_sphere": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.mesh_edges_final": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:mesh(edge_only_result): same class as neg.refuse_circle_ring_final",
+  "expect": "VALID"
+ },
+ "neg.no_geometry": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.not_a_word": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.raise": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.refuse_circle_ring_final": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:circle_ring(edge_only_result): the final result's facelessness is known only after evaluation",
+  "expect": "VALID"
+ },
+ "neg.refuse_offset2d": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:offset2d(topology): a named refusal on computed topology",
+  "expect": "VALID"
+ },
+ "neg.refuse_region2d_open": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:region2d(open): the boundary's closedness is a value property",
+  "expect": "VALID"
+ },
+ "neg.refuse_scatter_zero": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:scatter(zero_density): density=0 is a value refusal; the call supplies every required argument",
+  "expect": "VALID"
+ },
+ "neg.refuse_shell_thick": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): refuse:shell(thick): a named refusal on computed geometry (the walls fill the part)",
+  "expect": "VALID"
+ },
+ "neg.return_curve": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry: geometry() returns a curve value; its meshlessness is a value property",
+  "expect": "VALID"
+ },
+ "neg.return_none": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): geometry() returns None: a value verdict (the form check requires a return with an expression, which the text has)",
+  "expect": "VALID"
+ },
+ "neg.scatter_no_seed": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.syntax": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "neg.unknown_word": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "ns.import_os": {
+  "adjudication": "estate-stricter-by-design: DESIGN 5.1's zero-import form rule refuses what the runtime permits; the golden records the runtime's ok, the host's freeze path refuses the text (exploratory execution is unaffected)",
+  "expect": "INVALID"
+ },
+ "ns.permissive_bpy": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry under the permissive posture: name discipline is off by design in permissive mode; the result is the executor's",
+  "expect": "VALID"
+ },
+ "ns.strict_bpy": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "ns.strict_names": "VALID",
+ "prim.box": "VALID",
+ "prim.box_at_list": "VALID",
+ "prim.box_at_list_quarter": "VALID",
+ "prim.box_at_point_list": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): value type of an argument (a point written as a list of numbers): the executor's TypeError; the surface is well-formed",
+  "expect": "VALID"
+ },
+ "prim.box_rot_quarter": "VALID",
+ "prim.box_scale": "VALID",
+ "prim.circle_ring_extrude": "VALID",
+ "prim.cone_along": "VALID",
+ "prim.cone_apex": "VALID",
+ "prim.cone_at_list": "VALID",
+ "prim.cone_frustum": "VALID",
+ "prim.cone_vs_cylinder_at": "VALID",
+ "prim.cylinder": "VALID",
+ "prim.cylinder_along": "VALID",
+ "prim.cylinder_at_list": "VALID",
+ "prim.cylinder_no_h": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): h=None with no along= is refused by the implementation, not the dialect signature (h carries a default there): value-combination verdict",
+  "expect": "VALID"
+ },
+ "prim.grid": "VALID",
+ "prim.icosphere1": "VALID",
+ "prim.icosphere2": "VALID",
+ "prim.isosurface_ball": "VALID",
+ "prim.isosurface_octa": "VALID",
+ "prim.mesh_tetra": "VALID",
+ "prim.sphere": "VALID",
+ "prim.sphere_at_list": "VALID",
+ "prim.sphere_scale": "VALID",
+ "prim.torus": "VALID",
+ "prim.torus_at_list": "VALID",
+ "prim.torus_at_point_list": "VALID",
+ "prof.arc_half": "VALID",
+ "prof.buffer2d": "VALID",
+ "prof.buffer2d_closing": "VALID",
+ "prof.circle32": "VALID",
+ "prof.circle_at": "VALID",
+ "prof.cut2d": "VALID",
+ "prof.distance2d": "VALID",
+ "prof.ellipse": "VALID",
+ "prof.fill": "VALID",
+ "prof.fill3d_tris": "VALID",
+ "prof.fill_grid_circle": "VALID",
+ "prof.intersect2d": "VALID",
+ "prof.line_rect": "VALID",
+ "prof.loops2d": "VALID",
+ "prof.offset2d_miter": "VALID",
+ "prof.offset2d_round": "VALID",
+ "prof.polygon_hole": "VALID",
+ "prof.rect": "VALID",
+ "prof.rect_at_angle": "VALID",
+ "prof.rect_radius": "VALID",
+ "prof.round_corners_radius": "VALID",
+ "prof.spline_closed": "VALID",
+ "prof.superellipse2": "VALID",
+ "prof.text_bfont": "VALID",
+ "prof.text_store_font": "VALID",
+ "prof.union2d": "VALID",
+ "sb.read_outside": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): PermissionError: the sandbox's verdict on a runtime file read; the surface is well-formed",
+  "expect": "VALID"
+ },
+ "sb.socket": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "sb.truncate_outside": {
+  "adjudication": "surface failure in the validator's designed set (DESIGN 5): the golden's not-ok and the validator's refusal must agree",
+  "expect": "ANY-INVALID"
+ },
+ "sb.write_outside": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): PermissionError: the sandbox's verdict on a runtime file write; the surface is well-formed",
+  "expect": "VALID"
+ },
+ "sel.attr": "VALID",
+ "sel.bisect_fill": "VALID",
+ "sel.bisect_minus": "VALID",
+ "sel.bisect_open": "VALID",
+ "sel.bounds": "VALID",
+ "sel.bridge": "VALID",
+ "sel.count": "VALID",
+ "sel.count_points": "VALID",
+ "sel.delete_boundary_faceless": {
+  "adjudication": "semantic \u2014 executor's verdict, validator silent by design (DESIGN 5.6): empty-geometry: the result has no faces \u2014 a property of the computed geometry",
+  "expect": "VALID"
+ },
+ "sel.delete_extreme_points": "VALID",
+ "sel.delete_grow": "VALID",
+ "sel.delete_loose": "VALID",
+ "sel.delete_normal": "VALID",
+ "sel.delete_role_side": "VALID",
+ "sel.delete_role_top": "VALID",
+ "sel.delete_tag": "VALID",
+ "sel.delete_where_face": "VALID",
+ "sel.extrude_top": "VALID",
+ "sel.extrude_where_dir": "VALID",
+ "sel.orient": "VALID",
+ "sel.parts": "VALID",
+ "sel.scale_elements": "VALID",
+ "sel.subdivide": "VALID",
+ "sel.subdivide_edges": "VALID",
+ "seq.frame_probe": "VALID",
+ "seq.math_leak": "VALID",
+ "seq.math_probe": "VALID",
+ "seq.np_leak": "VALID",
+ "seq.np_probe": "VALID",
+ "seq.random_leak": "VALID",
+ "seq.random_probe": "VALID",
+ "seq.tag_probe": "VALID",
+ "shape.hole_at_list": "VALID",
+ "shape.hole_blind_cbore": "VALID",
+ "shape.hole_csink": "VALID",
+ "shape.hole_rotated": "VALID",
+ "shape.hole_through": "VALID",
+ "shape.hole_tip": "VALID",
+ "shape.lathe_6_2832": "VALID",
+ "shape.lathe_axis_x": "VALID",
+ "shape.lathe_curve_object": {
+  "adjudication": "extra-objects route: EXTERNAL-ROUTE under the host default posture (DESIGN 5.2, 11)",
+  "expect": "EXTERNAL"
+ },
+ "shape.lathe_cyl": "VALID",
+ "shape.lathe_cyl_cw": "VALID",
+ "shape.lathe_half_tube": "VALID",
+ "shape.lathe_pieces_ball": "VALID",
+ "shape.lathe_ring16": "VALID",
+ "shape.loft_bridge2": "VALID",
+ "shape.loft_bridge_multi": "VALID",
+ "shape.loft_ruled": "VALID",
+ "shape.loft_smooth": "VALID",
+ "shape.solid_at_rot": "VALID",
+ "shape.solid_base": "VALID",
+ "shape.solid_draft": "VALID",
+ "shape.solid_twist": "VALID",
+ "shape.sweep_frame_zup": "VALID",
+ "shape.sweep_helix": "VALID",
+ "shape.sweep_mc": "VALID",
+ "shape.sweep_qbezier": "VALID",
+ "shape.sweep_spiral_mc": {
+  "adjudication": "extra-objects route: EXTERNAL-ROUTE under the host default posture (DESIGN 5.2, 11)",
+  "expect": "EXTERNAL"
+ },
+ "shape.sweep_straight": "VALID",
+ "shape.thicken_sweep_placed": "VALID",
+ "shape.thicken_sweep_replay": "VALID",
+ "shape.tube_catmull": "VALID",
+ "shape.tube_linear": "VALID",
+ "st.box_fields": "VALID",
+ "st.seccomp_field": "VALID"
+}

@@ -1,0 +1,8451 @@
+{
+ "forbidden_kw": {
+  "arc": [
+   "closed"
+  ],
+  "fillet": [
+   "pct",
+   "group",
+   "invert"
+  ]
+ },
+ "forbidden_kw_why": {
+  "arc": "the closed three-point arc is a MeshCoder-only value (write the explicit gf.bezier)",
+  "fillet": "bevel's keyword at gf4 (fillet is the CAD fillet only)"
+ },
+ "not_admitted": {
+  "aim": "not a gf4 word: mathutils is an L0 value operation -- Vector(direction).to_track_quat(track, up).to_euler()",
+  "align": "removed from the language",
+  "coil": "not part of the language",
+  "fill_holes": "not part of the language",
+  "fit": "removed from the language",
+  "inset": "deferred (status D)",
+  "largest": "not part of the language",
+  "minkowski": "deferred (status D)",
+  "nearest": "not part of the language",
+  "ngon": "a MeshCoder-only value (one meaning per word): the regular polygon is written as the explicit gf.bezier(points, handles='V', closed=True, resolution=...) of bpy_lib's polygon",
+  "nurbs": "deferred (status D)",
+  "offset": "deferred (status D)",
+  "skin": "deferred (status D)",
+  "tag": "not part of the language: a construct call names its faces with tag= and gf.sel.tag(name) reads them",
+  "wave": "not part of the language: write the curve as an explicit gf.bezier of its points (a math.sin comprehension)"
+ },
+ "profile": {
+  "language": "gf4",
+  "profile": "gf-1",
+  "profile_versions": {
+   "bevel": "v0",
+   "chamfer": "v1",
+   "default": "v0",
+   "edge": "native",
+   "fillet": "v1",
+   "gn": "gen-deep",
+   "hole": "v2",
+   "lathe": "v1",
+   "loft": "v1",
+   "shell": "v2",
+   "solid": "v1",
+   "sweep": "v1",
+   "tag": "v1"
+  },
+  "program_names": [
+   "gf",
+   "math",
+   "np",
+   "random",
+   "itertools",
+   "mathutils",
+   "Vector",
+   "Matrix",
+   "Euler",
+   "bmesh"
+  ],
+  "registry_format": 1,
+  "segments_min": {
+   "chamfer": 1,
+   "curve": 3,
+   "fillet": 1
+  }
+ },
+ "selectors": [
+  {
+   "decision": null,
+   "form": "combine",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "all elements of the consuming op's domain",
+   "name": "all",
+   "params": [],
+   "signature": "",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "source",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "read gf_tag (name -> program string table integer)",
+   "name": "tag",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "name"
+    }
+   ],
+   "signature": "name",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "source",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "read gf_role (solid top/bottom/side, lathe side/cap, sweep side/start/end, box +X..-Z)",
+   "name": "role",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "name"
+    }
+   ],
+   "signature": "name",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "source",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "read gf_seam (Mesh Boolean intersecting edges)",
+   "name": "seam",
+   "params": [
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "signature": "a=None, b=None",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "source",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "common edges of two tagged faces (segment provenance, spec 6.1)",
+   "name": "between",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "signature": "a, b",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "STRAIGHT edges parallel to axis (CadQuery |Z, LINE edges only: circular edges excluded); faces: PLANAR faces (is_planar) with the normal parallel",
+   "name": "parallel",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "axis"
+    }
+   ],
+   "signature": "axis",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": "CadQuery-style selection",
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "edges perpendicular to axis (CadQuery #Z); faces: normal perpendicular to the axis; straight edges / planar faces only (is_planar); ANG_TOL",
+   "name": "perpendicular",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "axis"
+    }
+   ],
+   "signature": "axis",
+   "since": "0.2",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "PLANAR faces (is_planar) whose normal is the signed axis (>Z face form)",
+   "name": "normal",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "axis"
+    }
+   ],
+   "signature": "axis",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "farthest along the signed axis (>Z); ties within SEL_TOL (absolute, program units); facet centres on curved faces and edge MIDPOINTS (CadQuery: Center(), spec 12 Q5 / Q21)",
+   "name": "extreme",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "axis"
+    }
+   ],
+   "signature": "axis",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "edge angle > angle + 1e-6 rad",
+   "name": "sharp",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "angle"
+    }
+   ],
+   "signature": "angle",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": "CadQuery-style selection",
+   "form": "metadata",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "edges from a circle / arc profile segment or on a cylinder / cone / lathe circumference (CadQuery %CIRCLE): read from construction metadata (face attributes gf_crv / gf_cax / gf_cax2 written by the constructs and edge ops), never guessed by fitting: an edge of a gf_crv = 1 face perpendicular (CIRC_TOL) to its gf_cax or gf_cax2, or an edge between a sphere face and a known-flat face (sphere_plane_circular)",
+   "name": "circular",
+   "params": [],
+   "signature": "",
+   "since": "0.2",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "boundary (non-manifold open) edges",
+   "name": "boundary",
+   "params": [],
+   "signature": "",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "loose elements",
+   "name": "loose",
+   "params": [],
+   "signature": "",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "combine",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "grow a selection by n rings",
+   "name": "grow",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sel"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "pos",
+     "name": "n"
+    }
+   ],
+   "signature": "sel, n=1",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": "CadQuery-style selection",
+   "form": "domain",
+   "layer": "L0",
+   "layer_rule": null,
+   "lowering": "face -> edge: every boundary edge of the selected faces (GN face -> edge boolean domain adaptation; CadQuery faces('>Z').edges()); a FACE Sel given to an edge op is never converted implicitly",
+   "name": "edges_of",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "face_sel"
+    }
+   ],
+   "signature": "face_sel",
+   "since": "0.2",
+   "stage": "gf2",
+   "status": "N"
+  },
+  {
+   "decision": null,
+   "form": "geometry",
+   "layer": "L0",
+   "layer_rule": "L0 when fn reads only p.x / p.y / p.z / p.center / p.length / p.area (numpy); L1 when fn reads a gf.gn / gf.tex value (gf_lint: the gf.gn namespace makes the row L1 wherever it is used; np.* calls keep G2's L2a)",
+   "lowering": "per-element predicate: fn(p) gets numpy columns of the consumer's domain and returns a bool array (or a scalar): p.x / p.y / p.z / p.center = element positions (vertices, edge midpoints, face centres); EDGE also p.length (edge lengths), FACE also p.area (sel.py _Pos; nothing else: no direction / dihedral / normal field). Layer: L0 when the predicate reads only these numpy columns (Python operators / comparisons / abs / & | ~ on them); a predicate that reads a gf.gn field is L1",
+   "name": "where",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "fn"
+    }
+   ],
+   "signature": "fn",
+   "since": "0.1",
+   "stage": "gf2",
+   "status": "N"
+  }
+ ],
+ "tex_kinds": {
+  "blend": {
+   "signature": "*, progression='linear', flip_axis='horizontal', brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "BLEND"
+  },
+  "clouds": {
+   "signature": "size=0.25, depth=2, *, type='grayscale', basis='blender_original', hard=False, brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "CLOUDS"
+  },
+  "distorted_noise": {
+   "signature": "size=0.25, distortion=1, *, basis='blender_original', distortion_basis='blender_original', brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "DISTORTED_NOISE"
+  },
+  "magic": {
+   "signature": "depth=2, turbulence=5, *, brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "MAGIC"
+  },
+  "marble": {
+   "signature": "size=0.25, turbulence=5, *, depth=2, type='soft', wave='sin', basis='blender_original', hard=False, brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "MARBLE"
+  },
+  "musgrave": {
+   "signature": "size=0.25, *, type='multifractal', dimension=1, lacunarity=2, octaves=2, intensity=1, offset=1, gain=1, basis='blender_original', brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "MUSGRAVE"
+  },
+  "stucci": {
+   "signature": "size=0.25, turbulence=5, *, type='plastic', basis='blender_original', hard=False, brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "STUCCI"
+  },
+  "voronoi": {
+   "signature": "size=0.25, *, metric='distance', exponent=2.5, color='intensity', intensity=1, weights=(1, 0, 0, 0), brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "VORONOI"
+  },
+  "wood": {
+   "signature": "size=0.25, turbulence=5, *, type='bands', wave='sin', basis='blender_original', hard=False, brightness=1, contrast=1, saturation=1, clamp=False",
+   "type": "WOOD"
+  }
+ },
+ "words": [
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.line"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "p0": "points",
+    "p1": "points"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "line",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "p0"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "p1"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.line"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "p0, p1, *, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "start",
+    "sweep"
+   ],
+   "delegate": {
+    "form": "centre",
+    "map": {
+     "at": "at",
+     "r": "radius",
+     "start": "start_angle",
+     "sweep": "sweep_angle"
+    },
+    "pf": "pf.shape.arc"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "r": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "closed": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [
+    "closed"
+   ],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "arc",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "start"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sweep"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "closed"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.arc(r, start, sweep)"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "r, start, sweep, *, at=(0, 0), closed=False, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": "2d",
+    "map": {
+     "at": "at",
+     "r": "radius",
+     "segments": "resolution"
+    },
+    "pf": "pf.shape.circle"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "r": "length",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "circle",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": 64,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.circle(r, at=(x, y))",
+    "resolution= -> segments="
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "r, *, at=(0, 0), segments=64, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "at",
+     "h": "depth",
+     "radius": "radius",
+     "w": "width"
+    },
+    "pf": "pf.shape.rounded_rect"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "h": "length",
+    "radius": "length",
+    "w": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "angle": [
+     "E",
+     "gf2"
+    ],
+    "closed": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "rect",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "w"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "h"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "radius"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "closed"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.rounded_rect(w, h, r)"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "w, h, *, at=(0, 0), radius=0, angle=0, closed=True, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.polygon"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "points": "points"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "polygon",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "points"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.polygon"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "points, *, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [
+    "angle"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "n": "sides",
+     "r": "radius"
+    },
+    "pf": "pf.shape.ngon"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "n": "count",
+    "r": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "angle": [
+     "N",
+     "gf2"
+    ],
+    "at": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "ngon",
+   "not_admitted_reason": "a MeshCoder-only value (one meaning per word): the regular polygon is written as the explicit gf.bezier(points, handles='V', closed=True, resolution=...) of bpy_lib's polygon",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "n"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.ngon"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "n, r=1, *, at=(0, 0), angle=0",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.superellipse"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "exponent": "ratio",
+    "h": "length",
+    "segments": "count",
+    "w": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "superellipse",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "w"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "h"
+    },
+    {
+     "default": 2.6,
+     "has_default": true,
+     "kind": "kw",
+     "name": "exponent"
+    },
+    {
+     "default": 48,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.superellipse"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "w, h, *, exponent=2.6, segments=48, at=(0, 0), tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle",
+    "start",
+    "sweep"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "rx": "length",
+    "ry": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "ellipse",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "rx"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "ry"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "start"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "sweep"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.oval"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "rx, ry, *, at=(0, 0), angle=0, start=None, sweep=None, tag=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "end_tangent": "points",
+    "points": "points",
+    "span": "ratio",
+    "start_tangent": "points"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "span": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "spline",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "points"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "closed"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "start_tangent"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "end_tangent"
+    },
+    {
+     "default": "centripetal",
+     "has_default": true,
+     "kind": "kw",
+     "name": "param"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "span"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "points, *, closed=False, start_tangent=None, end_tangent=None, param='centripetal', span=None, tag=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "size": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "angle": [
+     "N",
+     "gf3"
+    ],
+    "at": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "text",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "s"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "size"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    },
+    {
+     "default": "bfont",
+     "has_default": true,
+     "kind": "kw",
+     "name": "font"
+    },
+    {
+     "default": "center",
+     "has_default": true,
+     "kind": "kw",
+     "name": "align"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "s, size, *, at=(0, 0), angle=0, font='bfont', align='center', tag=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": "curve",
+    "map": {
+     "curve": "x",
+     "r": "width",
+     "segments": "segments"
+    },
+    "pf": "pf.shape.bevel"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "r": "length",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "mode='radius'": [
+     "E",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {
+    "offset": [
+     "segments"
+    ],
+    "radius": [
+     "segments"
+    ]
+   },
+   "name": "round_corners",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "curve"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": 8,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": "radius",
+     "has_default": true,
+     "kind": "kw",
+     "name": "mode"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.bevel(curve, w, n)"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "curve, r, *, segments=8, mode='radius'",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "d": "length",
+    "d2": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "open profile": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "offset2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profile"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "d"
+    },
+    {
+     "default": "round",
+     "has_default": true,
+     "kind": "kw",
+     "name": "join"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "d2"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "profile, d, *, join='round', d2=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [
+    "angle"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.wave"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "altitude": "length",
+    "frequency": "inv_length",
+    "length": "length",
+    "shift": "ratio"
+   },
+   "doc": "",
+   "exception": "single source (MeshCoder); expanded to spline / points where exact",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "wave",
+   "not_admitted_reason": "not part of the language: write the curve as an explicit gf.bezier of its points (a math.sin comprehension)",
+   "params": [
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "pos",
+     "name": "length"
+    },
+    {
+     "default": 2,
+     "has_default": true,
+     "kind": "pos",
+     "name": "frequency"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "pos",
+     "name": "altitude"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "pos",
+     "name": "shift"
+    },
+    {
+     "default": 0.0,
+     "has_default": true,
+     "kind": "pos",
+     "name": "angle"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.wave"
+   ],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "length=1, frequency=2, altitude=1, shift=0, angle=0.0",
+   "sources": [],
+   "stage": "gf1",
+   "status": "X",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "points": "points"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "deferred (spec 5.13: not admitted in v0.1)",
+   "modes": {},
+   "name": "nurbs",
+   "not_admitted_reason": "deferred (status D)",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "points"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "weights"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "knots"
+    },
+    {
+     "default": 3,
+     "has_default": true,
+     "kind": "kw",
+     "name": "degree"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "points, *, weights=None, knots=None, degree=3",
+   "sources": [],
+   "stage": null,
+   "status": "D",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.bezier"
+   },
+   "deprecated_kw": {
+    "center": {
+     "note": "row kept as gf.v0.bezier",
+     "sunset": "gf1"
+    }
+   },
+   "dims": {
+    "at": "points",
+    "offset": "length",
+    "points": "points",
+    "resolution": "count",
+    "scale": "ratio"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "at": [
+     "N",
+     "gf4"
+    ],
+    "local": [
+     "N",
+     "gf4"
+    ],
+    "offset": [
+     "N",
+     "gf4"
+    ],
+    "resolution": [
+     "N",
+     "gf4"
+    ],
+    "rotation": [
+     "N",
+     "gf4"
+    ],
+    "scale": [
+     "N",
+     "gf4"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "bezier",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "points"
+    },
+    {
+     "default": "V",
+     "has_default": true,
+     "kind": "kw",
+     "name": "handles"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "radius"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "closed"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "resolution"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "local"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "offset"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.bezier"
+   ],
+   "returns": "Path",
+   "section": "5.2",
+   "segment_min": null,
+   "signature": "points, *, handles='V', radius=None, closed=False, resolution=None, at=None, rotation=None, scale=None, local=False, offset=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "p0": "start",
+     "p1": "middle",
+     "p2": "end",
+     "segments": "resolution"
+    },
+    "pf": "pf.nodes.geo.curve_quadratic_bezier"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "p0": "points",
+    "p1": "points",
+    "p2": "points",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "qbezier",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "p0"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "p1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "p2"
+    },
+    {
+     "default": 12,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.tube_bezier (path)"
+   ],
+   "returns": "Path",
+   "section": "5.2",
+   "segment_min": null,
+   "signature": "p0, p1, p2, *, segments=12",
+   "sources": [],
+   "stage": "gf1",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "pitch": "length",
+    "r": "length",
+    "r_end": "length",
+    "segments": "count",
+    "turns": "ratio"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "helix",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "pitch"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "turns"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "r_end"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "lefthand"
+    },
+    {
+     "default": 32,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.spiral"
+   ],
+   "returns": "Path",
+   "section": "5.2",
+   "segment_min": null,
+   "signature": "r, pitch, turns, *, r_end=None, lefthand=False, segments=32, at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "at",
+     "direction": "direction",
+     "dz": "dif_z",
+     "r": "radius",
+     "rotation": "rotation",
+     "turns": "turns"
+    },
+    "pf": "pf.shape.spiral"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "dz": "length",
+    "r": "length",
+    "turns": "ratio"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "spiral",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": 0.5,
+     "has_default": true,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": 0.5,
+     "has_default": true,
+     "kind": "pos",
+     "name": "dz"
+    },
+    {
+     "default": 5,
+     "has_default": true,
+     "kind": "pos",
+     "name": "turns"
+    },
+    {
+     "default": "COUNTER_CLOCKWISE",
+     "has_default": true,
+     "kind": "kw",
+     "name": "direction"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.spiral(radius=, dif_z=)"
+   ],
+   "returns": "Path",
+   "section": "5.2",
+   "segment_min": null,
+   "signature": "r=0.5, dz=0.5, turns=5, *, direction='COUNTER_CLOCKWISE', at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation",
+    "draft",
+    "twist_angle"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.solid"
+   },
+   "deprecated_kw": {
+    "mode": {
+     "note": "row kept as gf.v0.solid",
+     "sunset": "gf1"
+    }
+   },
+   "dims": {
+    "at": "points",
+    "base": "length",
+    "depth": "length",
+    "profiles": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "draft": [
+     "N",
+     "gf3"
+    ],
+    "join": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ],
+    "twist_angle": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "solid",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profiles"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "depth"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "base"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "draft"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "twist_angle"
+    },
+    {
+     "default": "round",
+     "has_default": true,
+     "kind": "kw",
+     "name": "join"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.solid",
+    "pf.shape.prism(face(S), d)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "profiles, depth, *, base=0, at=(0, 0, 0), rotation=(0, 0, 0), draft=0, twist_angle=0, join='round', tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle",
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "angle": "angle(deg)",
+     "profile": "points",
+     "radius": "radius",
+     "segments": "resolution"
+    },
+    "pf": "pf.shape.lathe"
+   },
+   "deprecated_kw": {
+    "radius": {
+     "current_in": "gf-1",
+     "note": "kept while angle != 2pi (v0 geometry depends on R); sunset at the profile round",
+     "sunset": null
+    }
+   },
+   "dims": {
+    "at": "points",
+    "profile": "points",
+    "radius": "length",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "at": [
+     "E",
+     "gf1"
+    ],
+    "axis": [
+     "N",
+     "gf2"
+    ],
+    "pieces": [
+     "N",
+     "gf2"
+    ],
+    "rotation": [
+     "E",
+     "gf1"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "lathe",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profile"
+    },
+    {
+     "default": 6.283185307179586,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "radius"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": 64,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.lathe(points, angle=deg)",
+    "pf.shape.revolve (CAD, MC)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "profile, *, angle=2 * math.pi, axis='Z', radius=None, at=(0, 0, 0), rotation=(0, 0, 0), segments=64, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "tilt"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "caps": "fill_caps",
+     "path": "curve",
+     "profile": "profile"
+    },
+    "pf": "pf.shape.sweep"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "path": "value",
+    "profile": "value",
+    "radius": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "corner": [
+     "N",
+     "gf3"
+    ],
+    "frame": [
+     "N",
+     "gf3"
+    ],
+    "radius": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ],
+    "tilt": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "sweep",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "path"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profile"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "caps"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "frame"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tilt"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "radius"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "corner"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.sweep(curve, profile, fill_caps=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "path, profile, *, caps=False, frame=None, tilt=0, radius=None, corner=None, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": "path",
+    "map": {
+     "caps": "fill_caps",
+     "closed": "closed",
+     "corner": "corner",
+     "corner_radius": "corner_radius",
+     "corner_segments": "corner_segments",
+     "interp": "spline",
+     "path": "points",
+     "profile": "profile",
+     "r": "radius",
+     "samples": "samples",
+     "segments": "resolution",
+     "up": "up"
+    },
+    "pf": "pf.shape.tube"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "corner_radius": "length",
+    "corner_segments": "count",
+    "path": "points",
+    "profile": "points",
+    "r": "length",
+    "samples": "count",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "r omitted (profile=)": [
+     "N",
+     "gf3"
+    ],
+    "r=fn / list": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "tube",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "path"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": 16,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "caps"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "closed"
+    },
+    {
+     "default": 12,
+     "has_default": true,
+     "kind": "kw",
+     "name": "samples"
+    },
+    {
+     "default": "catmull_rom",
+     "has_default": true,
+     "kind": "kw",
+     "name": "interp"
+    },
+    {
+     "default": "fillet",
+     "has_default": true,
+     "kind": "kw",
+     "name": "corner"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "corner_radius"
+    },
+    {
+     "default": 8,
+     "has_default": true,
+     "kind": "kw",
+     "name": "corner_segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "profile"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "up"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.tube(points, r, spline=, resolution=, fill_caps=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "path, r=None, *, segments=16, caps=True, closed=False, samples=12, interp='catmull_rom', corner='fillet', corner_radius=0, corner_segments=8, profile=None, up=(0, 0, 1), tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "caps": "fill_caps",
+     "cuts": "cuts",
+     "flip": "flip",
+     "interp": "interp",
+     "profile_shape": "profile_shape",
+     "samples": "samples",
+     "sections": "sections",
+     "shape": "shape",
+     "smooth": "smooth",
+     "smoothness": "smoothness",
+     "twist": "twist"
+    },
+    "pf": "pf.shape.loft"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "cuts": "count",
+    "samples": "count",
+    "sections": "value",
+    "shape": "ratio",
+    "smoothness": "ratio",
+    "spine": "points",
+    "twist": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "resampling": [
+     "N",
+     "gf3"
+    ],
+    "ruled": [
+     "N",
+     "gf2"
+    ],
+    "spine": [
+     "N",
+     "gf3"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {
+    "bridge": [
+     "cuts",
+     "smoothness",
+     "shape",
+     "twist",
+     "interp",
+     "profile_shape",
+     "flip"
+    ],
+    "smooth": [
+     "smooth",
+     "samples"
+    ]
+   },
+   "name": "loft",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sections"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "caps"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "smooth"
+    },
+    {
+     "default": 8,
+     "has_default": true,
+     "kind": "kw",
+     "name": "samples"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "cuts"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "smoothness"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "shape"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "twist"
+    },
+    {
+     "default": "SURFACE",
+     "has_default": true,
+     "kind": "kw",
+     "name": "interp"
+    },
+    {
+     "default": "SMOOTH",
+     "has_default": true,
+     "kind": "kw",
+     "name": "profile_shape"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "flip"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "ruled"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "spine"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.loft(fill_caps=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "sections, *, caps=False, smooth=False, samples=8, cuts=0, smoothness=0, shape=0, twist=0, interp='SURFACE', profile_shape='SMOOTH', flip=False, ruled=False, spine=None, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "growth": "ratio",
+    "pitch": "length",
+    "profile": "points",
+    "r": "length",
+    "segments": "count",
+    "turns": "ratio"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "coil",
+   "not_admitted_reason": "not part of the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profile"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "pitch"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "turns"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "kw",
+     "name": "growth"
+    },
+    {
+     "default": 32,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "lefthand"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "caps"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "profile, r, pitch, turns, *, growth=1, segments=32, lefthand=False, caps=False, at=(0, 0, 0), rotation=(0, 0, 0), tag=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "profile": "segments"
+    },
+    "pf": "pf.shape.face"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "profile": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "3-D loop": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {
+    "ngon": [],
+    "tris": []
+   },
+   "name": "fill",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "profile"
+    },
+    {
+     "default": "ngon",
+     "has_default": true,
+     "kind": "kw",
+     "name": "mode"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.face(segments)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "profile, *, mode='ngon', tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "loop": "curve"
+    },
+    "pf": "pf.shape.fill"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "loop": "value",
+    "span": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "span": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "fill_grid",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "loop"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "span"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.fill (MC)"
+   ],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "loop, *, span=None, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation",
+    "tip",
+    "csink[1]"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "cbore": "length",
+    "csink": "length",
+    "d": "length",
+    "depth": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done;",
+   "modes": {},
+   "name": "hole",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "body"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "d"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "depth"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "cbore"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "csink"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tip"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v2",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.3",
+   "segment_min": null,
+   "signature": "body, d, depth=None, *, at=(0, 0, 0), rotation=(0, 0, 0), cbore=None, csink=None, tip=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.box"
+   },
+   "deprecated_kw": {
+    "bevel": {
+     "note": "a row BV cannot lift keeps gf.v0.box(..., bevel=) in the K bridge, spec 11.1)",
+     "sunset": "gf2"
+    },
+    "vertices_x": {
+     "note": "row kept as gf.v0.box",
+     "sunset": "gf1"
+    },
+    "vertices_y": {
+     "note": "row kept as gf.v0.box",
+     "sunset": "gf1"
+    },
+    "vertices_z": {
+     "note": "row kept as gf.v0.box",
+     "sunset": "gf1"
+    }
+   },
+   "dims": {
+    "at": "points",
+    "scale": "scale",
+    "size": "size"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "box",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "size"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.box",
+    "part('cube')"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "size, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "at",
+     "h": "depth",
+     "r": "radius",
+     "rotation": "rotation",
+     "scale": "scale",
+     "segments": "vertices"
+    },
+    "pf": "pf.shape.cylinder"
+   },
+   "deprecated_kw": {
+    "bevel": {
+     "note": "K: gf.v0.<word>(..., bevel=))",
+     "sunset": "gf2"
+    },
+    "side_segments": {
+     "note": "row kept as gf.v0.cylinder",
+     "sunset": "gf1"
+    }
+   },
+   "dims": {
+    "along": "points",
+    "at": "points",
+    "h": "size",
+    "r": "size",
+    "scale": "scale",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "along": [
+     "N",
+     "gf1"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {
+    "along": [
+     "along"
+    ],
+    "h": [
+     "h"
+    ]
+   },
+   "name": "cylinder",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "h"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "along"
+    },
+    {
+     "default": 64,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.cylinder(vertices=)",
+    "pf.shape.tube(start, end, r)",
+    "part('cylinder')"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "r, h=None, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), along=None, segments=64, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "at",
+     "h": "depth",
+     "r1": "radius_bottom",
+     "r2": "radius_top",
+     "rotation": "rotation",
+     "scale": "scale",
+     "segments": "vertices"
+    },
+    "pf": "pf.shape.cone"
+   },
+   "deprecated_kw": {
+    "bevel": {
+     "note": "K: gf.v0.<word>(..., bevel=))",
+     "sunset": "gf2"
+    }
+   },
+   "dims": {
+    "along": "points",
+    "at": "points",
+    "h": "size",
+    "r1": "size",
+    "r2": "size",
+    "scale": "scale",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "along": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "cone",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r2"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "h"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "along"
+    },
+    {
+     "default": 64,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.cone(vertices=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "r1, r2, h=None, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), along=None, segments=64, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.sphere"
+   },
+   "deprecated_kw": {
+    "bevel": {
+     "note": "K: gf.v0.<word>(..., bevel=))",
+     "sunset": "gf2"
+    }
+   },
+   "dims": {
+    "at": "points",
+    "r": "size",
+    "rings": "count",
+    "scale": "scale",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "sphere",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": 32,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": 16,
+     "has_default": true,
+     "kind": "kw",
+     "name": "rings"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.sphere",
+    "part('uv_sphere')"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "r, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), segments=32, rings=16, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "r": "length",
+    "subdivisions": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "icosphere",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": 2,
+     "has_default": true,
+     "kind": "kw",
+     "name": "subdivisions"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "part('ico_sphere')",
+    "ops ico_sphere"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "r, *, subdivisions=2, at=(0, 0, 0), tag=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "R": "major_radius",
+     "at": "at",
+     "r": "minor_radius",
+     "rings": "minor_segments",
+     "rotation": "rotation",
+     "scale": "scale",
+     "segments": "major_segments"
+    },
+    "pf": "pf.shape.torus"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "R": "size",
+    "at": "points",
+    "r": "size",
+    "rings": "count",
+    "scale": "scale",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "torus",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "R"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": 48,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": 12,
+     "has_default": true,
+     "kind": "kw",
+     "name": "rings"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.torus(major_segments=, minor_segments=)",
+    "pf.shape.ring"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "R, r, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), segments=48, rings=12, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "nu": "count",
+    "nv": "count",
+    "size": "size"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "grid",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "size"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "nu"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "nv"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "part('grid')"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "size, nu, nv, *, at=(0, 0, 0), rotation=(0, 0, 0), tag=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.mesh"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "F": "count",
+    "V": "points",
+    "edges": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "edges": [
+     "N",
+     "gf2"
+    ],
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "mesh",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "V"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "F"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "edges"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.mesh",
+    "pb mesh_object(V, F) wrapper",
+    "from_pydata(V, E, [])"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "V, F, *, edges=None, tag=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "r": "length",
+    "segments": "count"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "circle_ring",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": 32,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "bpy.ops.mesh.primitive_circle_add(vertices=n, radius=r, fill_type='NOTHING', location=at) (+ transform_apply)",
+    "pf.x / gf.ops.primitives.mesh.mesh_circle(fill_type='NOTHING')"
+   ],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "r, *, segments=32, at=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VA",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "translation",
+     "rotation": "rotation",
+     "scale": "scale",
+     "x": "geom"
+    },
+    "pf": "pf.shape.place"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "scale": "ratio",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "matrix": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "place",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "matrix"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.place(translation=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x, *, at=(0, 0, 0), rotation=(0, 0, 0), scale=(1, 1, 1), matrix=None",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.assembly"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "parts": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "assembly",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "parts"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.assembly"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "parts",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.union"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "parts": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "hole_tolerant": [
+     "N",
+     "gf3"
+    ],
+    "self_intersection": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "union",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "parts"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "self_intersection"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "hole_tolerant"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.union"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "parts, *, self_intersection=False, hole_tolerant=False",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.cut"
+   },
+   "deprecated_kw": {
+    "solver": {
+     "note": "kept as gf.v0.cut(..., solver='FLOAT')",
+     "sunset": "gf1"
+    }
+   },
+   "dims": {
+    "body": "value",
+    "tools": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "hole_tolerant": [
+     "N",
+     "gf3"
+    ],
+    "self_intersection": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "cut",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "body"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "tools"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "self_intersection"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "hole_tolerant"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.cut"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "body, tools, *, self_intersection=False, hole_tolerant=False",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.intersect"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "parts": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "hole_tolerant": [
+     "N",
+     "gf3"
+    ],
+    "self_intersection": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "intersect",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "parts"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "self_intersection"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "hole_tolerant"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.intersect"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "parts, *, self_intersection=False, hole_tolerant=False",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.hull"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "parts": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "hull",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "parts"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.hull"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "parts",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.weld"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "distance": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "weld",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": 1e-06,
+     "has_default": true,
+     "kind": "pos",
+     "name": "distance"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.weld"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x, distance=1e-6",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.flip"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "flip",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.flip"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "merge": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "mirror",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": "X",
+     "has_default": true,
+     "kind": "kw",
+     "name": "plane"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "keep"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "merge"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "flip(place(x, scale=(-1, 1, 1)))",
+    "MIRROR modifier"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x, *, plane='X', keep=True, merge=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "count": "count",
+     "step": "delta",
+     "x": "instance"
+    },
+    "pf": "pf.shape.array"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "count": "count",
+    "step": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "array",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "count"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "step"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.array(x, n, delta=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x, count, step",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "center": "points",
+    "count": "count",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "polar",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "count"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": 6.283185307179586,
+     "has_default": true,
+     "kind": "kw",
+     "name": "angle"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "center"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Group",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "x, count, *, axis='Z', angle=2 * math.pi, center=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "points",
+     "item": "instance",
+     "rotation": "rotation",
+     "scale": "scale"
+    },
+    "pf": "pf.shape.instances"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "item": "value",
+    "scale": "ratio"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "path": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "instances",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "item"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "path"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.instances(points, inst)"
+   ],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "item, *, at=None, path=None, rotation=(0, 0, 0), scale=(1, 1, 1)",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "density": "inv_area",
+    "item": "value",
+    "scale": "ratio",
+    "seed": "count",
+    "surface": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "scatter",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "surface"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "item"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "density"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "kw",
+     "name": "seed"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": "normal",
+     "has_default": true,
+     "kind": "kw",
+     "name": "align"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "surface, item, density, *, seed, rotation=None, scale=(1, 1), align='normal'",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "direction": "ratio",
+    "track": "str",
+    "up": "str"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "aim",
+   "not_admitted_reason": "not a gf4 word: mathutils is an L0 value operation -- Vector(direction).to_track_quat(track, up).to_euler()",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "direction"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "track"
+    },
+    {
+     "default": "Y",
+     "has_default": true,
+     "kind": "kw",
+     "name": "up"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "<Vector>.to_track_quat(track, up).to_euler()"
+   ],
+   "returns": "Euler",
+   "section": "5.5",
+   "segment_min": null,
+   "signature": "direction, *, track='Z', up='Y'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "group": "str",
+    "invert": "flag",
+    "pct": "ratio",
+    "r": "length",
+    "segments": "count",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "group": [
+     "N",
+     "gf3"
+    ],
+    "invert": [
+     "N",
+     "gf3"
+    ],
+    "pct": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [
+    "pct",
+    "group",
+    "invert"
+   ],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "the P track (edge_ops.py)",
+   "modes": {},
+   "name": "fillet",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "r"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "edges"
+    },
+    {
+     "default": 8,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "pct"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "group"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "invert"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "pf.shape.bevel(mesh)",
+    "bevel= keyword",
+    "pb bevel helper"
+   ],
+   "returns": "Mesh",
+   "section": "5.6",
+   "segment_min": 1,
+   "signature": "x, r=None, *, edges=None, segments=8, pct=None, group=None, invert=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": "mesh",
+    "map": {
+     "segments": "segments",
+     "w": "width",
+     "x": "x"
+    },
+    "pf": "pf.shape.bevel"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "group": "str",
+    "invert": "flag",
+    "pct": "ratio",
+    "segments": "count",
+    "w": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": "gf4: the formal Bevel word",
+   "features": {
+    "edges": [
+     "N",
+     "gf4"
+    ],
+    "group": [
+     "N",
+     "gf4"
+    ],
+    "invert": [
+     "N",
+     "gf4"
+    ],
+    "pct": [
+     "N",
+     "gf4"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": "gf4",
+   "hold": null,
+   "kind": "transitional",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "bevel",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "w"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "edges"
+    },
+    {
+     "default": 8,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "pct"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "group"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "invert"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.bevel(mesh, w, n)",
+    "gf.fillet@v0"
+   ],
+   "returns": "Mesh",
+   "section": "5.6",
+   "segment_min": null,
+   "signature": "x, w=None, *, edges=None, segments=8, pct=None, group=None, invert=False",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "d": "length",
+    "d2": "length",
+    "x": "value"
+   },
+   "doc": "admission: the earlier hold released, as for fillet; every chamfer row passes CHAMFER_ROW_GATE; d2= / face= since edge_ops.chamfer_asym (CHAMFER_ASYM)",
+   "exception": null,
+   "features": {
+    "d2": [
+     "N",
+     "gf3"
+    ],
+    "face": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "the P track (edge_ops.py)",
+   "modes": {},
+   "name": "chamfer",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "d"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "edges"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "d2"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "face"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.6",
+   "segment_min": 1,
+   "signature": "x, d, *, edges=None, d2=None, face=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "t": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "shell",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "t"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "open"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v2",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.6",
+   "segment_min": null,
+   "signature": "x, t, *, open=None",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {
+     "offset": "offset",
+     "t": "thickness",
+     "x": "x"
+    },
+    "pf": "pf.shape.shell"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "offset": "ratio",
+    "t": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "even": [
+     "N",
+     "gf2"
+    ],
+    "rim": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "thicken",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "t"
+    },
+    {
+     "default": -1,
+     "has_default": true,
+     "kind": "kw",
+     "name": "offset"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "even"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "rim"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.shell (MC)",
+    "sweep / loft / revolve / fill thickness="
+   ],
+   "returns": "Mesh",
+   "section": "5.6",
+   "segment_min": null,
+   "signature": "x, t, *, offset=-1, even=False, rim=True",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": {
+    "form": null,
+    "map": {},
+    "pf": "pf.shape.subsurf"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "levels": "count",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "subsurf",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "levels"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "simple"
+    }
+   ],
+   "pf_alias": "same",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.subsurf",
+    "SUBSURF modifier",
+    "GN subdivision_surface"
+   ],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, levels, *, simple=False",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle",
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "angle": "angle",
+     "at": "origin",
+     "axis": "axis",
+     "rotation": "rotation",
+     "x": "x"
+    },
+    "pf": "pf.shape.bend"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "bend",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "angle"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.bend(origin=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, angle, *, axis='Z', at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "origin",
+     "axis": "axis",
+     "factor": "factor",
+     "rotation": "rotation",
+     "x": "x"
+    },
+    "pf": "pf.shape.taper"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "factor": "ratio",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "taper",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "factor"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.taper(origin=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, factor, *, axis='Z', at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "angle",
+    "rotation"
+   ],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": "single source if the second-source check fails",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "twist",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "angle"
+    },
+    {
+     "default": "Z",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, angle, *, axis='Z', at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [
+    "rotation"
+   ],
+   "delegate": {
+    "form": null,
+    "map": {
+     "at": "origin",
+     "axis": "axis",
+     "path": "curve",
+     "rotation": "rotation",
+     "x": "x"
+    },
+    "pf": "pf.shape.curve_deform"
+   },
+   "deprecated_kw": {},
+   "dims": {
+    "at": "points",
+    "path": "value",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": "kept",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": null,
+   "modes": {},
+   "name": "curve_deform",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "path"
+    },
+    {
+     "default": "POS_X",
+     "has_default": true,
+     "kind": "kw",
+     "name": "axis"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "at"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "rotation"
+    }
+   ],
+   "pf_alias": "rename",
+   "profile_version": "v0",
+   "replaces": [
+    "pf.shape.curve_deform(origin=)"
+   ],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, path, *, axis='POS_X', at=(0, 0, 0), rotation=(0, 0, 0)",
+   "sources": [],
+   "stage": "gf1",
+   "status": "X",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "adaptivity": "ratio",
+    "depth": "count",
+    "preserve_volume": "flag",
+    "remove_disconnected": "flag",
+    "voxel": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "depth": [
+     "N",
+     "gf3"
+    ],
+    "octree modes": [
+     "N",
+     "gf3"
+    ],
+    "preserve_volume": [
+     "N",
+     "gf4"
+    ],
+    "remove_disconnected": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "remesh",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "voxel"
+    },
+    {
+     "default": "voxel",
+     "has_default": true,
+     "kind": "kw",
+     "name": "mode"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "adaptivity"
+    },
+    {
+     "default": 4,
+     "has_default": true,
+     "kind": "kw",
+     "name": "depth"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "remove_disconnected"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "preserve_volume"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, voxel=None, *, mode='voxel', adaptivity=0, depth=4, remove_disconnected=True, preserve_volume=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "factor": "ratio",
+    "iterations": "count",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "smooth",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": 0.5,
+     "has_default": true,
+     "kind": "kw",
+     "name": "factor"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "kw",
+     "name": "iterations"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, *, factor=0.5, iterations=1",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "midlevel": "ratio",
+    "strength": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "displace",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "tex"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "strength"
+    },
+    {
+     "default": "normal",
+     "has_default": true,
+     "kind": "kw",
+     "name": "direction"
+    },
+    {
+     "default": 0.5,
+     "has_default": true,
+     "kind": "kw",
+     "name": "midlevel"
+    },
+    {
+     "default": "local",
+     "has_default": true,
+     "kind": "kw",
+     "name": "coords"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, tex, strength, *, direction='normal', midlevel=0.5, coords='local'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "height": "length",
+    "narrowness": "inv_length",
+    "speed": "length",
+    "time": "ratio",
+    "width": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": "single source",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "ripple",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "height"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "width"
+    },
+    {
+     "default": 0.25,
+     "has_default": true,
+     "kind": "kw",
+     "name": "speed"
+    },
+    {
+     "default": 1.5,
+     "has_default": true,
+     "kind": "kw",
+     "name": "narrowness"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "kw",
+     "name": "time"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [
+    "WAVE modifier (gf.x.modifier / gf.modify / bpy.ops.object.modifier_add(type='WAVE'))"
+   ],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, height, width, *, speed=0.25, narrowness=1.5, time=1",
+   "sources": [],
+   "stage": "gf3",
+   "status": "X",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "parts": "value",
+    "radius": "length",
+    "voxel": "length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "CAD / organic coverage packs -- done",
+   "modes": {},
+   "name": "blend",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "parts"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "kw",
+     "name": "voxel"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "kw",
+     "name": "radius"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "parts, *, voxel, radius",
+   "sources": [],
+   "stage": "gf3",
+   "status": "N",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "triangulate",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": "shortest_diagonal",
+     "has_default": true,
+     "kind": "kw",
+     "name": "quad"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.7",
+   "segment_min": null,
+   "signature": "x, *, quad='shortest_diagonal'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "the P track (edge_ops.py)",
+   "modes": {},
+   "name": "tag",
+   "not_admitted_reason": "not part of the language: a construct call names its faces with tag= and gf.sel.tag(name) reads them",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "name"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "pos",
+     "name": "sel"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, name, sel=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "attr",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "name"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "value"
+    },
+    {
+     "default": "point",
+     "has_default": true,
+     "kind": "kw",
+     "name": "domain"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, name, value, *, domain='point'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "delete",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sel"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "domain"
+    },
+    {
+     "default": "all",
+     "has_default": true,
+     "kind": "kw",
+     "name": "mode"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, sel, *, domain=None, mode='all'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "offset": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "extrude",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sel"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "offset"
+    },
+    {
+     "default": "normal",
+     "has_default": true,
+     "kind": "kw",
+     "name": "direction"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "individual"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "domain"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, sel, offset, *, direction='normal', individual=False, domain=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "plane_at": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "bisect",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "plane_at"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "normal"
+    },
+    {
+     "default": "+",
+     "has_default": true,
+     "kind": "kw",
+     "name": "keep"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "fill"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, plane_at, normal, *, keep='+', fill=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "cuts": "count",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "subdivide",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "cuts"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "edges"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, cuts, *, edges=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "bridge",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    },
+    {
+     "default": 1,
+     "has_default": true,
+     "kind": "kw",
+     "name": "segments"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "twist"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "merge"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "a, b, *, segments=1, twist=0, merge=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "parts",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "list",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "largest",
+   "not_admitted_reason": "not part of the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": "single source",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "scale_elements",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sel"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "factor"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "center"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "domain"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, sel, factor, *, center=None, domain=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "fill_holes",
+   "not_admitted_reason": "not part of the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "orient",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "depth": "length",
+    "t": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "deferred (spec 5.13: not admitted in v0.1)",
+   "modes": {},
+   "name": "inset",
+   "not_admitted_reason": "deferred (status D)",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "sel"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "t"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "depth"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.8",
+   "segment_min": null,
+   "signature": "x, sel, t, *, depth=0",
+   "sources": [],
+   "stage": null,
+   "status": "D",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "bounds",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "(lo, hi)",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "count",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": "point",
+     "has_default": true,
+     "kind": "kw",
+     "name": "domain"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "int",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "x, *, domain='point'",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "align",
+   "not_admitted_reason": "removed from the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "center"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "floor"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "x, *, center=None, floor=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "size": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "fit",
+   "not_admitted_reason": "removed from the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "size"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "x, size",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "grid": "value",
+    "level": "ratio",
+    "origin": "points",
+    "spacing": "points"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {
+    "tag": [
+     "N",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "isosurface",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "grid"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "level"
+    },
+    {
+     "default": {
+      "$tuple": [
+       1,
+       1,
+       1
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "spacing"
+    },
+    {
+     "default": {
+      "$tuple": [
+       0,
+       0,
+       0
+      ]
+     },
+     "has_default": true,
+     "kind": "kw",
+     "name": "origin"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "tag"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.4",
+   "segment_min": null,
+   "signature": "grid, level, *, spacing=(1, 1, 1), origin=(0, 0, 0), tag=None",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "union2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "a, b",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "cut2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "a, b",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "intersect2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "a, b",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "d": "length",
+    "region": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "buffer2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "region"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "d"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Profile",
+   "section": "5.1",
+   "segment_min": null,
+   "signature": "region, d",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "distance2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "float",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "a, b",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "region": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "word",
+   "layer": "L0",
+   "milestone": "registry ",
+   "modes": {},
+   "name": "loops2d",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "region"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "list",
+   "section": "5.9",
+   "segment_min": null,
+   "signature": "region",
+   "sources": [],
+   "stage": "gf4",
+   "status": "N",
+   "verify_route": "VC",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "l1",
+   "layer": "L1",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "deform",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "fn"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.10",
+   "segment_min": null,
+   "signature": "x, fn",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "detail": "ratio",
+    "dims": "count",
+    "distortion": "ratio",
+    "lacunarity": "ratio",
+    "roughness": "ratio",
+    "scale": "inv_length"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "l1",
+   "layer": "L1",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "noise",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": 5,
+     "has_default": true,
+     "kind": "kw",
+     "name": "scale"
+    },
+    {
+     "default": 2,
+     "has_default": true,
+     "kind": "kw",
+     "name": "detail"
+    },
+    {
+     "default": 0.5,
+     "has_default": true,
+     "kind": "kw",
+     "name": "roughness"
+    },
+    {
+     "default": 2,
+     "has_default": true,
+     "kind": "kw",
+     "name": "lacunarity"
+    },
+    {
+     "default": 0,
+     "has_default": true,
+     "kind": "kw",
+     "name": "distortion"
+    },
+    {
+     "default": 3,
+     "has_default": true,
+     "kind": "kw",
+     "name": "dims"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "w"
+    },
+    {
+     "default": "fbm",
+     "has_default": true,
+     "kind": "kw",
+     "name": "type"
+    },
+    {
+     "default": true,
+     "has_default": true,
+     "kind": "kw",
+     "name": "normalize"
+    },
+    {
+     "default": null,
+     "has_default": true,
+     "kind": "kw",
+     "name": "seed"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Tex",
+   "section": "5.10",
+   "segment_min": null,
+   "signature": "*, scale=5, detail=2, roughness=0.5, lacunarity=2, distortion=0, dims=3, w=None, type='fbm', normalize=True, seed=None",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {},
+   "doc": "",
+   "exception": "legacy textures do not scale with canon1",
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "namespace",
+   "layer": "L1",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "tex",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "varpos",
+     "name": "kind_args"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Tex",
+   "section": "5.10",
+   "segment_min": null,
+   "signature": "*kind_args",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {},
+   "doc": "",
+   "exception": null,
+   "features": {
+    "generated bindings": [
+     "E",
+     "gf2"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "namespace",
+   "layer": "L1",
+   "milestone": null,
+   "modes": {},
+   "name": "gn",
+   "not_admitted_reason": null,
+   "params": [],
+   "pf_alias": "same",
+   "profile_version": "gen-deep",
+   "replaces": [
+    "pf.nodes.*",
+    "@pf.nodes.node_function",
+    "pf.t.*",
+    "pf.ProcNode / MeshObject / CurveObject / VolumeObject / PointCloudObject"
+   ],
+   "returns": "ProcNode",
+   "section": "5.10",
+   "segment_min": null,
+   "signature": null,
+   "sources": [],
+   "stage": "gf1",
+   "status": "E",
+   "verify_route": "VA",
+   "version_keys": [
+    "v0"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2a",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "vertices",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "ndarray",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "V": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2a",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "with_vertices",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "V"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x, V",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "dirs": "ratio",
+    "length": "length",
+    "origins": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2a",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "raycast",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "origins"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "dirs"
+    },
+    {
+     "default": 100,
+     "has_default": true,
+     "kind": "kw",
+     "name": "length"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "(hit, loc, normal)",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x, origins, dirs, *, length=100",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "points": "points",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2a",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "nearest",
+   "not_admitted_reason": "not part of the language",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "points"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "(loc, normal)",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x, points",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "admitted run in the gf / edge flavours (ISLAND_FLAVOURS); bmesh only inside the island fn itself, not in helpers it calls, and no gf.x / gf.ops / object maker / bpy anywhere in the text -- otherwise the entry is 'call' and the program is refused, the message naming the trigger; history ISLAND_HOLD_HISTORY; the read flavour read=True and fn(bm, me) (ISLAND_READ)",
+   "exception": null,
+   "features": {
+    "read": [
+     "N",
+     "gf3"
+    ]
+   },
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2b",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "island",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "fn"
+    },
+    {
+     "default": false,
+     "has_default": true,
+     "kind": "kw",
+     "name": "read"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x, fn, *, read=False",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": true,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "escape",
+   "layer": "L2b",
+   "milestone": "lift rules + native words",
+   "modes": {},
+   "name": "modify",
+   "not_admitted_reason": null,
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "TYPE"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "varkw",
+     "name": "params"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v0",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.11",
+   "segment_min": null,
+   "signature": "x, TYPE, **params",
+   "sources": [],
+   "stage": "gf2",
+   "status": "N",
+   "verify_route": "VB",
+   "version_keys": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "d": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "deferred",
+   "layer": "L0",
+   "milestone": "deferred (spec 5.13: not admitted in v0.1)",
+   "modes": {},
+   "name": "offset",
+   "not_admitted_reason": "deferred (status D)",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "d"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.13",
+   "segment_min": null,
+   "signature": "x, d",
+   "sources": [],
+   "stage": null,
+   "status": "D",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "r": "length",
+    "x": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "deferred",
+   "layer": "L0",
+   "milestone": "deferred (spec 5.13: not admitted in v0.1)",
+   "modes": {},
+   "name": "skin",
+   "not_admitted_reason": "deferred (status D)",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "x"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "r"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.13",
+   "segment_min": null,
+   "signature": "x, r",
+   "sources": [],
+   "stage": null,
+   "status": "D",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  },
+  {
+   "admitted": false,
+   "angle_params": [],
+   "delegate": null,
+   "deprecated_kw": {},
+   "dims": {
+    "a": "value",
+    "b": "value"
+   },
+   "doc": "",
+   "exception": null,
+   "features": {},
+   "forbidden_kw": [],
+   "formal_from": null,
+   "hold": null,
+   "kind": "deferred",
+   "layer": "L0",
+   "milestone": "deferred (spec 5.13: not admitted in v0.1)",
+   "modes": {},
+   "name": "minkowski",
+   "not_admitted_reason": "deferred (status D)",
+   "params": [
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "a"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "kind": "pos",
+     "name": "b"
+    }
+   ],
+   "pf_alias": "none",
+   "profile_version": "v1",
+   "replaces": [],
+   "returns": "Mesh",
+   "section": "5.13",
+   "segment_min": null,
+   "signature": "a, b",
+   "sources": [],
+   "stage": null,
+   "status": "D",
+   "verify_route": "VP",
+   "version_keys": [
+    "v1"
+   ]
+  }
+ ]
+}
