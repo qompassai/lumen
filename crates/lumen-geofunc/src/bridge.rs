@@ -641,3 +641,386 @@ fn utc_stamp(secs: u64) -> String {
     let yr = if mo <= 2 { y + 1 } else { y };
     format!("{yr:04}{mo:02}{d:02}T{h:02}{m:02}{s:02}Z")
 }
+
+/// The outcome of a parts-mode run (DESIGN section 10): the fused GLB
+/// (the determinism gate's artefact, produced by the same build), the
+/// parts GLB, and the loss ledger.
+#[derive(Debug)]
+pub struct PartsOutcome {
+    pub class: RunClass,
+    pub record: serde_json::Value,
+    pub glb: Option<PathBuf>,
+    pub parts_glb: Option<PathBuf>,
+    pub ledger_path: Option<PathBuf>,
+    pub job_dir: PathBuf,
+}
+
+/// Execute one programme in parts mode: the census runs first (a
+/// programme the census cannot resolve exactly is refused by name —
+/// the ledger's accuracy is the gate, and a guessed census would
+/// certify the guess), then the bridge driver runs the parts path.
+/// On success the ledger is built here, from the census joined with
+/// the runtime's decomposition report and the parts GLB's actual
+/// nodes, and verified by [`crate::ledger::verify_ledger`] before the
+/// outcome is allowed to call itself Ok.
+pub fn run_parts(
+    cfg: &BridgeConfig,
+    programme_text: &str,
+    seed_key: &str,
+    namespace: Namespace,
+) -> PartsOutcome {
+    let seed = crate::registry::seed_for(seed_key);
+    let job_dir = match make_job_dir(cfg) {
+        Ok(d) => d,
+        Err(e) => {
+            return PartsOutcome {
+                class: RunClass::Infra(format!("job dir: {e}")),
+                record: serde_json::json!({"ok": false, "error": e}),
+                glb: None,
+                parts_glb: None,
+                ledger_path: None,
+                job_dir: cfg.work_root.clone(),
+            };
+        }
+    };
+    let fail = |class: RunClass| -> PartsOutcome {
+        let detail = class.detail().unwrap_or("").to_string();
+        PartsOutcome {
+            record: serde_json::json!({
+                "ok": false, "class": class.name(), "error": detail,
+                "seed_key": seed_key, "seed_literal": seed,
+            }),
+            class,
+            glb: None,
+            parts_glb: None,
+            ledger_path: None,
+            job_dir: job_dir.clone(),
+        }
+    };
+
+    if let Err(e) = std::fs::write(job_dir.join("program.py"), programme_text) {
+        return fail(RunClass::Infra(format!("write programme: {e}")));
+    }
+    let program = crate::program::Program::parse(programme_text);
+    let census = match crate::partcensus::census_programme(&program) {
+        Ok(c) => c,
+        Err(cause) => {
+            return fail(RunClass::Refusal(format!("parts-census: {cause}")));
+        }
+    };
+    // The node names the parts export carries, in order.
+    let node_names: Vec<String> = match census.shape {
+        crate::partcensus::RootShape::Assembly => {
+            census.parts.iter().map(|p| p.name.clone()).collect()
+        }
+        crate::partcensus::RootShape::WeldAssembly | crate::partcensus::RootShape::Boolean => {
+            vec![census.result_name.clone()]
+        }
+        crate::partcensus::RootShape::Single => {
+            vec![census.parts[0].name.clone()]
+        }
+    };
+    let census_json = serde_json::json!({
+        "shape": census.shape.as_str(),
+        "result_name": census.result_name,
+        "result_source": census.result_source,
+        "node_names": node_names,
+        "parts": census.parts.iter().map(|p| serde_json::json!({
+            "name": p.name,
+            "source": p.source,
+            "status": p.status,
+            "notes": p.notes,
+        })).collect::<Vec<_>>(),
+    });
+    let job = serde_json::json!({
+        "seed_key": seed_key,
+        "seed": seed,
+        "namespace": namespace.as_str(),
+        "export": "parts",
+        "timeout_s": cfg.timeout_s,
+        "mem_gb": cfg.mem_gb,
+        "registry_sha256": crate::registry::REGISTRY_DATA_SHA256,
+        "extra_objects": cfg.extra_objects,
+        "blender": cfg.blender.to_string_lossy(),
+        "census": census_json,
+    });
+    if let Err(e) = std::fs::write(
+        job_dir.join("job.json"),
+        serde_json::to_string_pretty(&job).unwrap_or_default(),
+    ) {
+        return fail(RunClass::Infra(format!("write job: {e}")));
+    }
+
+    // One programme per process; the wall clock is the host's own cap
+    // on top of the executor's (as in fused mode).
+    let spawned = Command::new(&cfg.python)
+        .arg(&cfg.driver)
+        .arg(&job_dir)
+        .env_clear()
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .env("HOME", &job_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match spawned {
+        Ok(c) => c,
+        Err(e) => return fail(RunClass::Infra(format!("driver spawn failed: {e}"))),
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(cfg.timeout_s + 30);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break Ok(s),
+            Ok(None) => {
+                if std::time::Instant::now() > deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return fail(RunClass::OverCap(format!(
+                        "wall-clock timeout {}s",
+                        cfg.timeout_s + 30
+                    )));
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(e) => break Err(e),
+        }
+    };
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    if let Some(mut so) = child.stdout.take() {
+        let _ = so.read_to_end(&mut stdout);
+    }
+    if let Some(mut se) = child.stderr.take() {
+        let _ = se.read_to_end(&mut stderr);
+    }
+    let _ = std::fs::write(job_dir.join("stdout.log"), &stdout);
+    let _ = std::fs::write(job_dir.join("stderr.tail"), tail(&stderr, 4000));
+    if let Err(e) = status {
+        return fail(RunClass::Infra(format!("driver wait failed: {e}")));
+    }
+
+    let record_text = match std::fs::read_to_string(job_dir.join("record.json")) {
+        Ok(t) => t,
+        Err(_) => {
+            return fail(RunClass::Infra(format!(
+                "driver wrote no record; stderr tail: {}",
+                slim(&String::from_utf8_lossy(&stderr))
+            )));
+        }
+    };
+    let mut record: serde_json::Value = match serde_json::from_str(&record_text) {
+        Ok(v) => v,
+        Err(e) => {
+            return fail(RunClass::Infra(format!("record does not parse: {e}")));
+        }
+    };
+    let driver_class = record.get("class").and_then(|c| c.as_str()).unwrap_or("").to_string();
+    let error = record.get("error").and_then(|c| c.as_str()).unwrap_or("").to_string();
+    let class = match driver_class.as_str() {
+        "ok" => RunClass::Ok,
+        "refusal" => RunClass::Refusal(slim(&error)),
+        "infra" => RunClass::Infra(slim(&error)),
+        "programme" => RunClass::Programme(slim(&error)),
+        _ => RunClass::Infra(format!("driver reported unknown class {driver_class:?}")),
+    };
+    if class != RunClass::Ok {
+        if let Some(obj) = record.as_object_mut() {
+            obj.insert("class".to_string(), serde_json::json!(class.name()));
+        }
+        return PartsOutcome {
+            class,
+            record,
+            glb: None,
+            parts_glb: None,
+            ledger_path: None,
+            job_dir,
+        };
+    }
+
+    // Caps on both artefacts, read from their headers before any
+    // downstream parse (the G4 cure, applied to the parts GLB too).
+    let glb_path = job_dir.join("out.glb");
+    let fused_faces = match glb_cap_check(&glb_path) {
+        CapVerdict::Ok { faces, bytes } => {
+            if let Some(obj) = record.as_object_mut() {
+                obj.insert("glb_bytes".to_string(), serde_json::json!(bytes));
+                obj.insert("glb_faces_counted".to_string(), serde_json::json!(faces));
+                obj.insert(
+                    "glb_sha256".to_string(),
+                    serde_json::json!(sha256_file(&glb_path).unwrap_or_default()),
+                );
+            }
+            faces
+        }
+        CapVerdict::OverCap(why) => {
+            return PartsOutcome {
+                class: RunClass::OverCap(why),
+                record,
+                glb: None,
+                parts_glb: None,
+                ledger_path: None,
+                job_dir,
+            };
+        }
+        CapVerdict::NotGlb(why) => {
+            return PartsOutcome {
+                class: RunClass::Programme(format!(
+                    "executor produced a non-GLB artefact: {why}"
+                )),
+                record,
+                glb: None,
+                parts_glb: None,
+                ledger_path: None,
+                job_dir,
+            };
+        }
+    };
+    let parts_path = job_dir.join("parts.glb");
+    match glb_cap_check(&parts_path) {
+        CapVerdict::Ok { faces, bytes } => {
+            if let Some(obj) = record.as_object_mut() {
+                obj.insert("parts_glb_bytes".to_string(), serde_json::json!(bytes));
+                obj.insert("parts_glb_faces_counted".to_string(), serde_json::json!(faces));
+                obj.insert(
+                    "parts_glb_sha256".to_string(),
+                    serde_json::json!(sha256_file(&parts_path).unwrap_or_default()),
+                );
+            }
+        }
+        CapVerdict::OverCap(why) => {
+            return PartsOutcome {
+                class: RunClass::OverCap(format!("parts export: {why}")),
+                record,
+                glb: Some(glb_path),
+                parts_glb: None,
+                ledger_path: None,
+                job_dir,
+            };
+        }
+        CapVerdict::NotGlb(why) => {
+            return PartsOutcome {
+                class: RunClass::Programme(format!(
+                    "executor produced a non-GLB parts artefact: {why}"
+                )),
+                record,
+                glb: Some(glb_path),
+                parts_glb: None,
+                ledger_path: None,
+                job_dir,
+            };
+        }
+    }
+
+    // The ledger: census joined with the runtime's decomposition
+    // report and the parts GLB's actual nodes.
+    let report: crate::ledger::PartsReport = match std::fs::read_to_string(job_dir.join("parts.json"))
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return PartsOutcome {
+                class: RunClass::Infra(format!("parts report unreadable: {e}")),
+                record,
+                glb: Some(glb_path),
+                parts_glb: Some(parts_path),
+                ledger_path: None,
+                job_dir,
+            };
+        }
+    };
+    let node_faces = match crate::ledger::glb_node_faces(&parts_path) {
+        Ok(n) => n,
+        Err(e) => {
+            return PartsOutcome {
+                class: RunClass::Infra(format!("parts GLB nodes unreadable: {e}")),
+                record,
+                glb: Some(glb_path),
+                parts_glb: Some(parts_path),
+                ledger_path: None,
+                job_dir,
+            };
+        }
+    };
+    let mut cursor = node_faces.iter();
+    let mut consumed: Vec<Option<u64>> = Vec::new();
+    for part in &census.parts {
+        match &part.status {
+            crate::ledger::PartStatus::Preserved | crate::ledger::PartStatus::SingleMesh => {
+                let faces = match cursor.clone().next() {
+                    Some(node) if node.name == part.name => {
+                        cursor.next();
+                        Some(node.faces)
+                    }
+                    _ => Some(0),
+                };
+                consumed.push(faces);
+            }
+            _ => consumed.push(None),
+        }
+    }
+    let ledger = crate::ledger::Ledger {
+        entries: census
+            .parts
+            .iter()
+            .zip(consumed.iter())
+            .map(|(p, faces)| crate::ledger::LedgerEntry {
+                name: p.name.clone(),
+                source: p.source.clone(),
+                faces: *faces,
+                status: p.status.clone(),
+                notes: p.notes.clone(),
+            })
+            .collect(),
+        result: Some(crate::ledger::ResultInfo {
+            name: census.result_name.clone(),
+            source: census.result_source.clone(),
+            faces: Some(fused_faces),
+        }),
+    };
+    if let Err(e) =
+        crate::ledger::verify_ledger(&census, &report, &ledger, &node_faces, fused_faces)
+    {
+        if let Some(obj) = record.as_object_mut() {
+            obj.insert("class".to_string(), serde_json::json!("PROGRAMME"));
+        }
+        return PartsOutcome {
+            class: RunClass::Programme(format!("ledger-accuracy: {e}")),
+            record,
+            glb: Some(glb_path),
+            parts_glb: Some(parts_path),
+            ledger_path: None,
+            job_dir,
+        };
+    }
+    let ledger_path = job_dir.join("ledger.json");
+    let ledger_text = serde_json::to_string_pretty(&ledger).unwrap_or_default();
+    if let Err(e) = std::fs::write(&ledger_path, ledger_text + "\n") {
+        return PartsOutcome {
+            class: RunClass::Infra(format!("write ledger: {e}")),
+            record,
+            glb: Some(glb_path),
+            parts_glb: Some(parts_path),
+            ledger_path: None,
+            job_dir,
+        };
+    }
+    if let Some(obj) = record.as_object_mut() {
+        obj.insert("class".to_string(), serde_json::json!("OK"));
+        obj.insert(
+            "ledger_sha256".to_string(),
+            serde_json::json!(sha256_file(&ledger_path).unwrap_or_default()),
+        );
+        obj.insert(
+            "parts_accounted".to_string(),
+            serde_json::json!(ledger.accounted()),
+        );
+    }
+    PartsOutcome {
+        class: RunClass::Ok,
+        record,
+        glb: Some(glb_path),
+        parts_glb: Some(parts_path),
+        ledger_path: Some(ledger_path),
+        job_dir,
+    }
+}

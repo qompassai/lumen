@@ -16,6 +16,7 @@ pub mod canon;
 pub mod corpus;
 pub mod ledger;
 pub mod params;
+pub mod partcensus;
 pub mod program;
 pub mod registry;
 pub mod validate;

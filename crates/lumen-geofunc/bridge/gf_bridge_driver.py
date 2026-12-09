@@ -132,6 +132,9 @@ def run_job(job_dir):
         record["error"] = f"sandbox-unavailable: selftest error: {type(e).__name__}: {e}"
         return finish()
 
+    if job.get("export") == "parts":
+        return run_job_parts(job, job_dir, record, text, finish)
+
     import geofunc
 
     try:
@@ -172,6 +175,141 @@ def run_job(job_dir):
         return finish()
     record["seed_literal"] = rec.get("seed_literal")
     if rec.get("ok"):
+        record["ok"] = True
+        record["class"] = "ok"
+        record["error"] = ""
+    else:
+        cls, err = classify_error(rec.get("error", ""))
+        record["class"] = cls
+        record["error"] = err
+    return finish()
+
+
+RUNNER = Path(__file__).with_name("gf_bridge_parts_run.py")
+
+
+def run_job_parts(job, job_dir, record, text, finish):
+    """Parts mode (DESIGN section 10.2): one programme, one isolated
+    worker — the same sandbox envelope the launcher's isolated runs
+    use, with the estate parts runner in place of the package runner.
+    The worker writes the fused GLB (the stock export), the parts GLB,
+    and its decomposition report into its item directory; the driver
+    copies the three artefacts into the job directory."""
+    import os
+    import signal
+    import subprocess
+
+    from geofunc import extra as gf_extra
+    from geofunc import payload as gf_payload
+    from geofunc.exec import launcher, sandbox
+    from geofunc.exec.program import export_text
+
+    run_dir = job_dir / "parts-run"
+    item_dir = run_dir / "item"
+    for sub in ("claims", "glb", "code", "cwd"):
+        (item_dir / sub).mkdir(parents=True, exist_ok=True)
+    code = item_dir / "code" / "program.py"
+    code.write_text(export_text(text, job["seed"]), encoding="utf-8")
+    census = job.get("census") or {}
+    item = {
+        "id": "program",
+        "code": str(code),
+        "glb": str(item_dir / "glb" / "out.glb"),
+        "parts_glb": str(item_dir / "glb" / "parts.glb"),
+        "parts_json": str(item_dir / "glb" / "parts.json"),
+        "parts_names": census.get("node_names") or [],
+    }
+    work = item_dir / "work.json"
+    work.write_text(json.dumps([item]), encoding="utf-8")
+    status = item_dir / "status.jsonl"
+    status.touch()
+
+    extra_dir = None
+    if job["extra_objects"]:
+        ex = gf_extra.find(True)
+        if not ex or not ex.get("dir"):
+            record["error"] = "infra: extra-objects posture enabled but the add-on is absent"
+            return finish()
+        extra_dir = ex["dir"]
+
+    try:
+        cmd = launcher.worker_cmd(
+            job["blender"], str(RUNNER), str(work), str(status), str(item_dir / "claims"),
+            1, namespace=job["namespace"], extra_objects=extra_dir,
+        )
+        env = launcher.worker_env(run_dir)
+        readable = [
+            str(item_dir),
+            os.path.dirname(os.path.realpath(job["blender"])),
+            os.path.realpath(gf_payload.root()),
+            str(Path(__file__).parent),
+        ]
+        sandboxed = launcher.launch(
+            cmd, run_dir, mem_gb=job["mem_gb"], sandbox=True,
+            workdir=item_dir / "cwd", writable=[item_dir], readable=readable,
+            reads="restrict",
+        )
+    except sandbox.SandboxUnavailable as e:
+        record["error"] = f"sandbox-unavailable: {e}"
+        return finish()
+    except Exception as e:  # noqa: BLE001
+        record["error"] = f"infra: parts launch failed: {slim(f'{type(e).__name__}: {e}')}"
+        return finish()
+
+    logf = open(run_dir / "worker.log", "ab")
+    try:
+        proc = subprocess.Popen(
+            sandboxed, stdin=subprocess.DEVNULL, stdout=logf,
+            stderr=subprocess.STDOUT, cwd=str(item_dir / "cwd"), env=env,
+            start_new_session=True,
+        )
+    except Exception as e:  # noqa: BLE001
+        logf.close()
+        record["error"] = f"infra: parts spawn failed: {slim(f'{type(e).__name__}: {e}')}"
+        return finish()
+    try:
+        proc.wait(timeout=job["timeout_s"])
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait()
+        logf.close()
+        record["error"] = f"execution-timeout: parts worker exceeded {job['timeout_s']}s"
+        return finish()
+    logf.close()
+
+    _started, final = launcher.read_status(status)
+    rec = final.get("program")
+    if rec is None:
+        tail = ""
+        try:
+            tail = (run_dir / "worker.log").read_bytes()[-800:].decode("utf-8", "replace")
+        except OSError:
+            pass
+        record["error"] = "infra: parts worker wrote no status record: " + slim(tail)
+        return finish()
+    for key in ("dt", "n_verts", "n_faces", "n_objects", "gf_profile", "gf_namespace", "note"):
+        if key in rec:
+            record[key] = rec[key]
+    if rec.get("seed_literal") != job["seed"]:
+        record["error"] = (
+            f"seed disagreement: host computed {job['seed']}, "
+            f"executor record carries {rec.get('seed_literal')!r}"
+        )
+        return finish()
+    record["seed_literal"] = rec.get("seed_literal")
+    if rec.get("ok"):
+        import shutil
+
+        for src_name, dst_name in (("out.glb", "out.glb"), ("parts.glb", "parts.glb"),
+                                   ("parts.json", "parts.json")):
+            src = item_dir / "glb" / src_name
+            if not src.is_file() or src.stat().st_size == 0:
+                record["error"] = f"infra: parts worker produced no {src_name}"
+                return finish()
+            shutil.copyfile(src, job_dir / dst_name)
         record["ok"] = True
         record["class"] = "ok"
         record["error"] = ""

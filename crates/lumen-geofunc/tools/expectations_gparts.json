@@ -1,0 +1,47 @@
+{
+  "comment": "G-PARTS expectations (BUILD-PLAN tranche 4, DESIGN section 10). Verifier-owned: per programme, the census part count, root shape, and fate tallies the ledger must reproduce. walk_parts carries the EXAMPLES.md section 1 counts (the 282 total); the two adjudicated entries record where the walk's hand count is provably wrong against the programme texts and the runtime's assembly provenance — the ledger tells the truth of the texts, not of the walk.",
+  "walk_parts": {
+    "beehive": 18, "blackberry": 3, "bookcase": 3, "bracket": 8,
+    "candlestick": 4, "chameleon": 9, "clevis-bracket": 4, "drone": 27,
+    "flange": 3, "garlic-press": 8, "gear": 1, "gyroscope": 17,
+    "jigsaw": 30, "motorcycle": 31, "mushroom": 2, "penguin": 8,
+    "phone-booth": 40, "pulley": 1, "sink": 4, "skateboard": 12,
+    "truss-bridge": 27, "vase": 1, "watermill": 9, "whale": 5, "whisk": 7
+  },
+  "adjudicated": {
+    "candlestick": "walk 4 vs text 10: the walk counted the four construction groups; the text assembles ten elements ([base, stem] + [pan, candle] + two loop iterations of [arm, pan, candle]). The runtime assembly provenance carries ten members; the ledger accounts ten.",
+    "watermill": "walk 9 vs text 17: the walk counted each starred comprehension name once; the starred comprehensions expand to 5 + 2 + 2 + 2 + 2 elements and the mirrored six-element sub-assembly is one element, for seventeen. The runtime assembly provenance carries seventeen members; the ledger accounts seventeen."
+  },
+  "programmes": {
+    "beehive":          {"source": "example", "parts": 18, "shape": "assembly",      "preserved": 18, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "blackberry":       {"source": "example", "parts": 3,  "shape": "assembly",      "preserved": 3,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "bookcase":         {"source": "example", "parts": 3,  "shape": "assembly",      "preserved": 3,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "bracket":          {"source": "example", "parts": 8,  "shape": "boolean",       "preserved": 0,  "consumed": 8,  "merged": 0, "single_mesh": 0},
+    "candlestick":      {"source": "example", "parts": 10, "shape": "assembly",      "preserved": 10, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "chameleon":        {"source": "example", "parts": 9,  "shape": "weld-assembly", "preserved": 0,  "consumed": 0,  "merged": 9, "single_mesh": 0},
+    "clevis-bracket":   {"source": "example", "parts": 4,  "shape": "boolean",       "preserved": 0,  "consumed": 4,  "merged": 0, "single_mesh": 0},
+    "drone":            {"source": "example", "parts": 27, "shape": "assembly",      "preserved": 27, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "flange":           {"source": "example", "parts": 3,  "shape": "boolean",       "preserved": 0,  "consumed": 3,  "merged": 0, "single_mesh": 0},
+    "garlic-press":     {"source": "example", "parts": 8,  "shape": "assembly",      "preserved": 8,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "gear":             {"source": "example", "parts": 1,  "shape": "single",        "preserved": 1,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "gyroscope":        {"source": "example", "parts": 17, "shape": "assembly",      "preserved": 17, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "jigsaw":           {"source": "example", "parts": 30, "shape": "assembly",      "preserved": 30, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "motorcycle":       {"source": "example", "parts": 31, "shape": "assembly",      "preserved": 31, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "mushroom":         {"source": "example", "parts": 2,  "shape": "assembly",      "preserved": 2,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "penguin":          {"source": "example", "parts": 8,  "shape": "assembly",      "preserved": 8,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "phone-booth":      {"source": "example", "parts": 40, "shape": "boolean",       "preserved": 0,  "consumed": 40, "merged": 0, "single_mesh": 0},
+    "pulley":           {"source": "example", "parts": 1,  "shape": "boolean",       "preserved": 0,  "consumed": 1,  "merged": 0, "single_mesh": 0},
+    "sink":             {"source": "example", "parts": 4,  "shape": "assembly",      "preserved": 4,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "skateboard":       {"source": "example", "parts": 12, "shape": "assembly",      "preserved": 12, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "truss-bridge":     {"source": "example", "parts": 27, "shape": "assembly",      "preserved": 27, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "vase":             {"source": "example", "parts": 1,  "shape": "single",        "preserved": 0,  "consumed": 0,  "merged": 0, "single_mesh": 1},
+    "watermill":        {"source": "example", "parts": 17, "shape": "assembly",      "preserved": 17, "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "whale":            {"source": "example", "parts": 5,  "shape": "assembly",      "preserved": 5,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "whisk":            {"source": "example", "parts": 7,  "shape": "assembly",      "preserved": 7,  "consumed": 0,  "merged": 0, "single_mesh": 0},
+    "parts_positive":        {"source": "fixture", "parts": 4, "shape": "assembly", "preserved": 4, "consumed": 0, "merged": 0, "single_mesh": 0},
+    "parts_boolean":         {"source": "fixture", "parts": 2, "shape": "boolean",  "preserved": 0, "consumed": 2, "merged": 0, "single_mesh": 0},
+    "parts_collision":       {"source": "fixture", "parts": 2, "shape": "assembly", "preserved": 2, "consumed": 0, "merged": 0, "single_mesh": 0},
+    "parts_sentinel_keep":   {"source": "fixture", "parts": 2, "shape": "assembly", "preserved": 2, "consumed": 0, "merged": 0, "single_mesh": 0, "sentinel": "must-preserve"},
+    "parts_sentinel_consumed": {"source": "fixture", "parts": 2, "shape": "boolean", "preserved": 0, "consumed": 2, "merged": 0, "single_mesh": 0, "sentinel": "must-not-preserve"}
+  }
+}

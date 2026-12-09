@@ -8,6 +8,9 @@
 //!   corpus                                   (the standing corpus manifest)
 //!   doctor  --blender P --python P --driver P --prepare P --work-root P
 //!   run <prog.py> --seed-key K [--namespace strict|permissive] (+ doctor's flags)
+//!   run <prog.py> --seed-key K --export parts   (parts mode: + parts GLB and ledger)
+//!   census <prog.py>                            (the static part census, DESIGN 10.3)
+//!   ledger-check --prog P --ledger L --parts-json J --parts-glb G --fused-glb F
 //!   prepare <mesh> (+ doctor's flags)
 //!
 //! Output is JSON on stdout; the exit code is 0 for a completed verb
@@ -18,7 +21,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use lumen_geofunc::bridge::{self, BridgeConfig, Namespace};
-use lumen_geofunc::{canon, corpus, params, registry, validate};
+use lumen_geofunc::{canon, corpus, ledger, params, partcensus, program, registry, validate};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -202,6 +205,23 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
             let seed_key = flag(args, "--seed-key").ok_or("missing --seed-key")?;
             let cfg = bridge_config(args)?;
+            if flag(args, "--export").as_deref() == Some("parts") {
+                let outcome = bridge::run_parts(&cfg, &text, &seed_key, namespace(args));
+                print_json(&serde_json::json!({
+                    "class": outcome.class.name(),
+                    "detail": outcome.class.detail(),
+                    "record": outcome.record,
+                    "glb": outcome.glb.as_ref().map(|p| p.to_string_lossy().to_string()),
+                    "parts_glb": outcome.parts_glb.as_ref().map(|p| p.to_string_lossy().to_string()),
+                    "ledger": outcome.ledger_path.as_ref().map(|p| p.to_string_lossy().to_string()),
+                    "job_dir": outcome.job_dir.to_string_lossy().to_string(),
+                }));
+                return Ok(if outcome.class == bridge::RunClass::Ok {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::from(1)
+                });
+            }
             let outcome = bridge::run(&cfg, &text, &seed_key, namespace(args));
             print_json(&serde_json::json!({
                 "class": outcome.class.name(),
@@ -215,6 +235,67 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             } else {
                 ExitCode::from(1)
             })
+        }
+        "census" => {
+            let path = positional(args, 1).ok_or("usage: census <prog.py>")?;
+            let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            let prog = program::Program::parse(&text);
+            match partcensus::census_programme(&prog) {
+                Ok(c) => {
+                    print_json(&serde_json::json!({
+                        "shape": c.shape.as_str(),
+                        "result_name": c.result_name,
+                        "result_source": c.result_source,
+                        "parts": c.parts.iter().map(|p| serde_json::json!({
+                            "name": p.name,
+                            "raw_name": p.raw_name,
+                            "source": p.source,
+                            "status": p.status,
+                            "notes": p.notes,
+                        })).collect::<Vec<_>>(),
+                        "notes": c.notes,
+                    }));
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(cause) => {
+                    print_json(&serde_json::json!({"census": "UNCENSUSABLE", "cause": cause}));
+                    Ok(ExitCode::from(1))
+                }
+            }
+        }
+        "ledger-check" => {
+            let need = |name: &str| {
+                flag(args, name).ok_or_else(|| format!("missing required flag {name}"))
+            };
+            let prog_path = need("--prog")?;
+            let text = std::fs::read_to_string(&prog_path).map_err(|e| e.to_string())?;
+            let prog = program::Program::parse(&text);
+            let census = partcensus::census_programme(&prog)
+                .map_err(|c| format!("census refused: {c}"))?;
+            let report: ledger::PartsReport = serde_json::from_str(
+                &std::fs::read_to_string(need("--parts-json")?).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| format!("parts report does not parse: {e}"))?;
+            let led: ledger::Ledger = serde_json::from_str(
+                &std::fs::read_to_string(need("--ledger")?).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| format!("ledger does not parse: {e}"))?;
+            let nodes = ledger::glb_node_faces(&PathBuf::from(need("--parts-glb")?))
+                .map_err(|e| e.to_string())?;
+            let fused_faces = match bridge::glb_cap_check(&PathBuf::from(need("--fused-glb")?)) {
+                bridge::CapVerdict::Ok { faces, .. } => faces,
+                other => return Err(format!("fused GLB cap check: {other:?}")),
+            };
+            match ledger::verify_ledger(&census, &report, &led, &nodes, fused_faces) {
+                Ok(()) => {
+                    print_json(&serde_json::json!({"ok": true, "accounted": led.accounted()}));
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(e) => {
+                    print_json(&serde_json::json!({"ok": false, "error": e}));
+                    Ok(ExitCode::from(1))
+                }
+            }
         }
         "prepare" => {
             let path = positional(args, 1).ok_or("usage: prepare <mesh>")?;
@@ -234,7 +315,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             })
         }
         _ => Err(format!(
-            "unknown verb {verb:?} (want validate|params|canon|corpus|doctor|run|prepare)"
+            "unknown verb {verb:?} (want validate|params|canon|corpus|doctor|run|census|ledger-check|prepare)"
         )),
     }
 }
