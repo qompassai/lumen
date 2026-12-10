@@ -1,0 +1,7 @@
+boneguide-rig/1
+armature=Armature
+skipped=0
+zero_length=false
+widget=none
+bone=Bone parent=Parent connect=false head=(0.05000000074505806,0.0,0.0) tail=(0.05000000074505806,1.0,0.0) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=none sibling_id=none
+bone=Bone.001 parent=Bone connect=true head=(0.05000000074505806,1.0,0.0) tail=(0.05000000074505806,2.0,0.0) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=none sibling_id=none

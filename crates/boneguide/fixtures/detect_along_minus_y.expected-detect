@@ -1,0 +1,13 @@
+boneguide-detect/1
+primary=+Y
+secondary=+Z
+points=4
+p=(0.0,3.0,0.0)
+p=(0.0,2.0,0.0)
+p=(0.0,1.0,0.0)
+p=(0.0,0.0,0.0)
+up=(0.0,0.0,1.0)
+chain_end=(0.0,0.0,0.0)
+center=1
+orientation=(0.0,2.0,0.0)
+bones=Bone,Bone.001,Bone.002

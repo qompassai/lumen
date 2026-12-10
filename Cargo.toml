@@ -2,6 +2,12 @@
 members = ["crates/lumen-canon", "crates/lumen-composite", "crates/lumen-composite-editor", "crates/lumen-engine", "crates/lumen-garment", "crates/lumen-exposure", "crates/lumen-exposure-editor", "crates/lumen-exr", "crates/lumen-ingest", "crates/lumen-inbetween", "crates/lumen-interchange", "crates/lumen-lvn", "crates/lumen-plastic", "crates/lumen-plastic-editor", "crates/lumen-render", "crates/lumen-shell", "crates/lumen-style", "crates/lumen-vector", "crates/lumen-viseme"]
 resolver = "2"
 
+# boneguide is a self-contained shared-core crate (folded 2026-12-09,
+# DECISION-RULED boneguide-repo-home): it keeps its own toolchain pin
+# (nightly-2026-10-30) and lockfile, and is deliberately NOT a workspace
+# member, so lumen and torogao can each bundle it standalone.
+exclude = ["crates/boneguide"]
+
 [package]
 name = "lumen-mcp"
 version = "0.2.0"
