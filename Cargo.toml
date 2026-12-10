@@ -18,7 +18,7 @@ exclude = ["crates/boneguide", "crates/lumen-combat-data", "crates/lumen-text-ta
 
 [package]
 name = "lumen-mcp"
-version = "0.3.0"
+version = "0.4.0"
 readme = "README.md"
 edition = "2024"
 license = "Apache-2.0"

@@ -47,6 +47,8 @@
 
 #![forbid(unsafe_code)]
 
+mod app;
+
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -73,8 +75,10 @@ use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
     model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, IntoContents,
-        ProtocolVersion, ServerCapabilities, ServerConfig,
+        CallToolRequestParams, CallToolResponse, CallToolResult, ExtensionCapabilities,
+        Implementation, IntoContents, ListResourcesResult, PaginatedRequestParams,
+        ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, ResourceContents,
+        ServerCapabilities, ServerConfig,
     },
     schemars,
     service::RequestContext,
@@ -627,7 +631,16 @@ pub struct Lumen {
     generation: GenerationState,
     /// Engine evaluator sessions (U1, lumen-engine core).
     engine_sessions: Arc<std::sync::Mutex<EngineSessions>>,
+    /// Bounded roll of canon_gate / canon_resolve outcomes this
+    /// process has served, for the MCP Apps view (src/app.rs).
+    /// Those tools are stateless per call; the roll is the only
+    /// canon state the server keeps, it is append-only evidence
+    /// for the view, and no tool result reads it.
+    canon_roll: Arc<std::sync::Mutex<std::collections::VecDeque<serde_json::Value>>>,
 }
+
+/// How many canon outcomes the Apps view's roll retains.
+pub const CANON_ROLL_MAX: usize = 50;
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct SpriteInfoRequest {
@@ -1015,6 +1028,102 @@ impl Lumen {
         f(session)
     }
 
+    /// Records one canon_gate / canon_resolve outcome on the
+    /// Apps view's roll. The rendered result the caller returns
+    /// is computed before this runs and is never affected by it.
+    fn record_canon_outcome(&self, tool: &str, handle: &str, caller_lane: &str, rendered: &str) {
+        // Classification only, for the view's roll: parse the
+        // rendered result back and name its shape. A gate PASS is
+        // the unit variant rendered as the bare string "Pass"; a
+        // resolve summary is an object; anything else the faces
+        // render is a refusal body.
+        let parsed: Option<serde_json::Value> = serde_json::from_str(rendered).ok();
+        let outcome = match (tool, &parsed) {
+            ("canon_gate", Some(serde_json::Value::String(s))) if s == "Pass" => "pass",
+            ("canon_gate", Some(serde_json::Value::Object(o))) if o.contains_key("Refused") => {
+                "refused"
+            }
+            ("canon_resolve", Some(serde_json::Value::Object(_))) => "served",
+            _ => "refused",
+        };
+        let entry = serde_json::json!({
+            "tool": tool,
+            "handle": handle,
+            "caller_lane": caller_lane,
+            "outcome": outcome,
+            "detail": rendered.chars().take(400).collect::<String>(),
+        });
+        if let Ok(mut roll) = self.canon_roll.lock() {
+            if roll.len() >= CANON_ROLL_MAX {
+                roll.pop_front();
+            }
+            roll.push_back(entry);
+        }
+    }
+
+    /// The Apps view's live snapshot, built at read time: for
+    /// every live session, the same status / pose / face shapes
+    /// the engine tools serve — read directly from the registry
+    /// without opening, stepping, or logging to any session —
+    /// plus the canon roll.
+    fn app_snapshot(&self) -> serde_json::Value {
+        let sessions = match self.engine_sessions.lock() {
+            Ok(registry) => registry
+                .sessions
+                .iter()
+                .map(|(id, recorded)| {
+                    let session = &recorded.session;
+                    let rig = session.rig();
+                    let pose = session.pose();
+                    serde_json::json!({
+                        "status": {
+                            "session_id": id,
+                            "rig_name": rig.name,
+                            "nodes": rig.nodes.len(),
+                            "parameters": rig.parameters.len(),
+                            "frame": session.frame(),
+                            "pose_hash": pose.hash(),
+                            "clips": session.clips().iter().map(|c| serde_json::json!({
+                                "name": c.name,
+                                "freeze_sha256": c.computed_sha256,
+                                "frozen": c.freeze_sha256.is_some(),
+                                "channels": c.channels.len(),
+                                "keys": c.channels.iter().map(|ch| ch.keys.len()).sum::<usize>(),
+                            })).collect::<Vec<_>>(),
+                            "deliveries": session.deliveries().iter().map(|d| serde_json::json!({
+                                "handle": d.handle,
+                                "node": d.node,
+                                "source_path": d.source_path,
+                                "asset_sha256": d.asset_sha256,
+                                "record_sha256": d.record_sha256,
+                                "keeper_chain_sha256": d.keeper_chain_sha256,
+                                "caller_lane": d.caller_lane,
+                            })).collect::<Vec<_>>(),
+                        },
+                        "pose": pose_json(&pose),
+                        "face": {
+                            "session_id": id,
+                            "frame": pose.frame,
+                            "channels": pose.face.iter().map(|(cid, v)| serde_json::json!({
+                                "id": cid, "value": v,
+                            })).collect::<Vec<_>>(),
+                        },
+                    })
+                })
+                .collect::<Vec<_>>(),
+            Err(_) => Vec::new(),
+        };
+        let canon = match self.canon_roll.lock() {
+            Ok(roll) => roll.iter().cloned().collect::<Vec<_>>(),
+            Err(_) => Vec::new(),
+        };
+        serde_json::json!({
+            "sessions": sessions,
+            "canon": canon,
+            "generated_by": "lumen engine-session (MCP Apps)",
+        })
+    }
+
     /// Reads a project-relative JSON document for an engine
     /// tool: resolves under the project root, then reads the
     /// bytes (bounded by the format validators downstream).
@@ -1371,8 +1480,16 @@ fn usage_error(message: &str) -> i32 {
 #[tool_router]
 impl Lumen {
     pub fn new(enforcer: Arc<Enforcer>, generation: GenerationState) -> Self {
+        let mut tool_router = Self::tool_router();
+        // The MCP Apps link (SEP-1865): engine_session_status is
+        // the view's primary backing tool; its DEFINITION carries
+        // _meta.ui.resourceUri. Its results are unchanged.
+        if let Some(route) = tool_router.map.get_mut("engine_session_status") {
+            route.attr.meta = Some(app::tool_ui_meta());
+        }
         Self {
-            tool_router: Self::tool_router(),
+            tool_router,
+            canon_roll: Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new())),
             enforcer,
             generation,
             engine_sessions: Arc::new(std::sync::Mutex::new(EngineSessions {
@@ -1577,7 +1694,10 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        canon_resolve_face(&root, req).unwrap_or_else(|rendered| rendered)
+        let (handle, lane) = (req.handle.clone(), req.caller_lane.clone());
+        let rendered = canon_resolve_face(&root, req).unwrap_or_else(|rendered| rendered);
+        self.record_canon_outcome("canon_resolve", &handle, &lane, &rendered);
+        rendered
     }
 
     #[tool(
@@ -1589,7 +1709,10 @@ impl Lumen {
             Ok(root) => root,
             Err(e) => return err_json(e),
         };
-        canon_gate_face(&root, req).unwrap_or_else(|rendered| rendered)
+        let (handle, lane) = (req.handle.clone(), req.caller_lane.clone());
+        let rendered = canon_gate_face(&root, req).unwrap_or_else(|rendered| rendered);
+        self.record_canon_outcome("canon_gate", &handle, &lane, &rendered);
+        rendered
     }
 
     #[tool(
@@ -2268,8 +2391,49 @@ impl ServerHandler for Lumen {
         Cow::Borrowed(&[ProtocolVersion::V_2026_07_28])
     }
 
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        Ok(ListResourcesResult {
+            resources: vec![app::view_resource()],
+            ..Default::default()
+        })
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        if request.uri != app::VIEW_URI {
+            return Err(ErrorData::invalid_params(
+                format!("unknown resource: {}", request.uri),
+                None,
+            ));
+        }
+        let payload = self.app_snapshot();
+        Ok(ReadResourceResult::new(vec![
+            ResourceContents::TextResourceContents {
+                uri: app::VIEW_URI.to_string(),
+                mime_type: Some(app::APP_MIME_TYPE.to_string()),
+                text: app::render_view(&payload),
+                meta: Some(app::resource_ui_meta()),
+            },
+        ])
+        .into())
+    }
+
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        let mut capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .build();
+        let mut extensions = ExtensionCapabilities::new();
+        extensions.insert(app::UI_EXTENSION_ID.to_string(), app::extension_settings());
+        capabilities.extensions = Some(extensions);
+        ServerConfig::new(capabilities)
             .with_server_info(
                 Implementation::new("lumen", env!("CARGO_PKG_VERSION")).with_title("Lumen"),
             )
