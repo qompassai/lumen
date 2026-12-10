@@ -1,0 +1,11 @@
+boneguide-rig/1
+armature=Armature
+skipped=0
+zero_length=false
+widget=none
+bone=Bone.L parent=none connect=false head=(0.5,0.0,0.0) tail=(0.800000011920929,1.0,0.0) basis_x=(0.9578262567520142,-0.2873478829860687,0.0) basis_y=(0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=8ae8de138d8e46eda0d45257d2100b22 sibling_id=8b693197144e426e9ba4cf7791e061ab
+bone=Bone.001.L parent=Bone.L connect=true head=(0.800000011920929,1.0,0.0) tail=(0.800000011920929,2.0,0.0) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=a760c04f762d46cda1d3de252090022c sibling_id=a32536a8050c4e2bb4af9ee68283393e
+bone=Bone.002.L parent=Bone.001.L connect=true head=(0.800000011920929,2.0,0.0) tail=(0.5,3.0,0.0) basis_x=(0.9578262567520142,0.2873478829860687,0.0) basis_y=(-0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=cf735e65aac74b6f964fd587c1c37155 sibling_id=b5d013bc70cf40159a863246838e6ef7
+bone=Bone.R parent=none connect=false head=(-0.5,0.0,0.0) tail=(-0.19999998807907104,-1.0,0.0) basis_x=(0.957825243473053,0.2873472571372986,8.742267709749285e-08) basis_y=(0.2873478829860687,-0.9578262567520142,0.0) basis_z=(8.373583426646292e-08,2.5120749924667507e-08,-1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=8b693197144e426e9ba4cf7791e061ab sibling_id=8ae8de138d8e46eda0d45257d2100b22
+bone=Bone.001.R parent=Bone.R connect=false head=(-0.800000011920929,1.0,0.0) tail=(-0.800000011920929,0.0,0.0) basis_x=(1.0,0.0,8.742277657347586e-08) basis_y=(0.0,-1.0,0.0) basis_z=(8.742277657347586e-08,0.0,-1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=a32536a8050c4e2bb4af9ee68283393e sibling_id=a760c04f762d46cda1d3de252090022c
+bone=Bone.002.R parent=Bone.001.R connect=false head=(-0.800000011920929,2.0,0.0) tail=(-1.100000023841858,1.0,0.0) basis_x=(0.957825243473053,-0.2873472571372986,8.742267709749285e-08) basis_y=(-0.2873478829860687,-0.9578262567520142,0.0) basis_z=(8.373583426646292e-08,-2.5120749924667507e-08,-1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=b5d013bc70cf40159a863246838e6ef7 sibling_id=cf735e65aac74b6f964fd587c1c37155

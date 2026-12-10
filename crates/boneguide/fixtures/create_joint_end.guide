@@ -1,0 +1,17 @@
+boneguide-guide/1
+armature=Armature
+mode=create
+primary=+X
+secondary=+Z
+bend=1.0
+up=(0.0,0.0,1.0)
+joint_end=(3.0,0.2,0.4)
+parent=none
+symmetry=none
+side_preset=SUFFIX_DOT_L_R
+add_controls=false
+points=3
+p=(0.0,0.0,0.0)
+p=(1.0,0.2,0.0)
+p=(2.0,0.2,0.4)
+orientation=none

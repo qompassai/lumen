@@ -1,0 +1,9 @@
+boneguide-rig/1
+armature=Armature
+skipped=0
+zero_length=false
+widget=none
+bone=Bone.L parent=Arm.L connect=true head=(0.5,0.0,0.0) tail=(0.800000011920929,1.0,0.0) basis_x=(0.9578262567520142,-0.2873478829860687,0.0) basis_y=(0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=9cf75057a87f4aa68c78a2310dc21404 sibling_id=08fc65fd03934e8eb1d63947ab63bdcd
+bone=Bone.001.L parent=Bone.L connect=true head=(0.800000011920929,1.0,0.0) tail=(0.5,2.0,0.0) basis_x=(0.9578262567520142,0.2873478829860687,0.0) basis_y=(-0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=2b7b5cfd18a34dc188daee60c72f4e04 sibling_id=a30f76a99a834866b2ec349ce5e30940
+bone=Bone.R parent=Arm.R connect=false head=(-0.5,0.0,0.0) tail=(-0.19999998807907104,-1.0,0.0) basis_x=(0.957825243473053,0.2873472571372986,8.742267709749285e-08) basis_y=(0.2873478829860687,-0.9578262567520142,0.0) basis_z=(8.373583426646292e-08,2.5120749924667507e-08,-1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=08fc65fd03934e8eb1d63947ab63bdcd sibling_id=9cf75057a87f4aa68c78a2310dc21404
+bone=Bone.001.R parent=Bone.R connect=false head=(-0.800000011920929,1.0,0.0) tail=(-1.100000023841858,0.0,0.0) basis_x=(0.957825243473053,-0.2873472571372986,8.742267709749285e-08) basis_y=(-0.2873478829860687,-0.9578262567520142,0.0) basis_z=(8.373583426646292e-08,-2.5120749924667507e-08,-1.0) rotation_mode=XYZ control=false control_scale=0.0 guide_id=a30f76a99a834866b2ec349ce5e30940 sibling_id=2b7b5cfd18a34dc188daee60c72f4e04

@@ -1,0 +1,11 @@
+[package]
+name = "boneguide"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Bone-guide chain construction as data: a guide-chain specification (boneguide-guide/1) -> a deterministic bone-layout specification (boneguide-rig/1). Clean-room Rust port of the Bone Guide add-on's chain mechanism (Ingo Clemens / brave rabbit, GPL-3.0-or-later); no Python code copied."
+
+[dependencies]
+
+[profile.release]
+debug = 0

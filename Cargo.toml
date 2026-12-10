@@ -10,7 +10,11 @@ resolver = "2"
 # lumen-text-table is likewise a standalone-gated bundled crate
 # (M-09 lumen mirror, 2026-12-07): its own [workspace], its own
 # gate runs, excluded here explicitly on the same precedent.
-exclude = ["crates/lumen-combat-data", "crates/lumen-text-table"]
+# boneguide is a self-contained shared-core crate (folded 2026-12-09,
+# DECISION-RULED boneguide-repo-home): it keeps its own toolchain pin
+# (nightly-2026-10-30) and lockfile, and is deliberately NOT a workspace
+# member, so lumen and torogao can each bundle it standalone.
+exclude = ["crates/boneguide", "crates/lumen-combat-data", "crates/lumen-text-table"]
 
 [package]
 name = "lumen-mcp"

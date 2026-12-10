@@ -1,0 +1,24 @@
+boneguide-guide/1
+armature=Armature
+mode=orient
+primary=+Y
+secondary=+Z
+bend=1.0
+up=(0.0,0.0,1.0)
+joint_end=none
+parent=none
+symmetry=none
+side_preset=SUFFIX_DOT_L_R
+add_controls=true
+points=4
+p=(0.0,0.0,0.0)
+p=(0.3,1.0,0.0)
+p=(0.3,2.0,0.0)
+p=(0.0,3.0,0.0)
+orientation=none
+target=Bone
+target=Bone.001
+target=Bone.002
+bone=Bone parent=none connect=false head=(0.0,0.0,0.0) tail=(0.30000001192092896,1.0,0.0) basis_x=(0.9578262567520142,-0.2873478829860687,0.0) basis_y=(0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) guide_id=none sibling_id=none custom_shape=none
+bone=Bone.001 parent=Bone connect=true head=(0.30000001192092896,1.0,0.0) tail=(0.30000001192092896,2.0,0.0) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) guide_id=none sibling_id=none custom_shape=user
+bone=Bone.002 parent=Bone.001 connect=true head=(0.30000001192092896,2.0,0.0) tail=(0.0,3.0,0.0) basis_x=(0.9578262567520142,0.2873478829860687,0.0) basis_y=(-0.2873478829860687,0.9578262567520142,0.0) basis_z=(0.0,0.0,1.0) guide_id=none sibling_id=none custom_shape=none

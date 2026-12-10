@@ -1,0 +1,24 @@
+boneguide-guide/1
+armature=Armature
+mode=orient
+primary=+Y
+secondary=-X
+bend=1.0
+up=(-0.7999999523162842,-5.288608218023683e-09,0.6000000238418579)
+joint_end=none
+parent=none
+symmetry=none
+side_preset=SUFFIX_DOT_L_R
+add_controls=false
+points=4
+p=(0.0,0.0,0.0)
+p=(-4.23088630796542e-09,1.0,3.1731650640409725e-09)
+p=(0.30000001192092896,2.0,0.4000000059604645)
+p=(0.30000001192092896,3.0,0.4000000059604645)
+orientation=none
+target=B1
+target=B2
+target=B3
+bone=B1 parent=none connect=false head=(0.0,0.0,0.0) tail=(0.0,1.0,0.0) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) guide_id=none sibling_id=none custom_shape=none
+bone=B2 parent=B1 connect=true head=(0.0,1.0,0.0) tail=(0.30000001192092896,2.0,0.4000000059604645) basis_x=(0.9619938135147095,-0.26832816004753113,-0.05067495256662369) basis_y=(0.26832816004753113,0.8944271802902222,0.3577708899974823) basis_z=(-0.05067495256662369,-0.3577708899974823,0.9324333667755127) guide_id=none sibling_id=none custom_shape=none
+bone=B3 parent=B2 connect=true head=(0.30000001192092896,2.0,0.4000000059604645) tail=(0.30000001192092896,3.0,0.4000000059604645) basis_x=(1.0,0.0,0.0) basis_y=(0.0,1.0,0.0) basis_z=(0.0,0.0,1.0) guide_id=none sibling_id=none custom_shape=none
