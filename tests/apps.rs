@@ -264,7 +264,11 @@ fn run_session(project: &std::path::Path, record_sha: &str, meta: &str) -> Strin
         1,
     );
     let verdict = result_text(by_id(&frames, 3));
-    assert_eq!(verdict.trim(), "\"Pass\"", "canon gate passes: {verdict}");
+    assert_eq!(
+        result_json(by_id(&frames, 3))["verdict"],
+        "pass",
+        "canon gate passes: {verdict}"
+    );
     let frames = server.exchange(
         &[call(
             4,
@@ -285,11 +289,17 @@ fn apps_session_negotiates_fetches_and_falls_back() {
     let project_a = temp_dir("a");
     let record_sha = fixture_project(&project_a);
     let mut server = RawServer::spawn(&project_a);
-    let frames = server.exchange(&[rpc(1, "server/discover", serde_json::json!({}), META_A)], 1);
+    let frames = server.exchange(
+        &[rpc(1, "server/discover", serde_json::json!({}), META_A)],
+        1,
+    );
     let discover = by_id(&frames, 1)["result"].clone();
     let caps = &discover["capabilities"];
     assert!(caps["tools"].is_object(), "tools capability: {caps}");
-    assert!(caps["resources"].is_object(), "resources capability: {caps}");
+    assert!(
+        caps["resources"].is_object(),
+        "resources capability: {caps}"
+    );
     assert_eq!(
         caps["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"],
         serde_json::json!(["text/html;profile=mcp-app"]),
@@ -323,7 +333,7 @@ fn apps_session_negotiates_fetches_and_falls_back() {
         )],
         1,
     );
-    assert_eq!(result_text(by_id(&frames, 3)).trim(), "\"Pass\"");
+    assert_eq!(result_json(by_id(&frames, 3))["verdict"], "pass");
     // tools/list: the backing tool's DEFINITION carries the link.
     let frames = server.exchange(&[rpc(4, "tools/list", serde_json::json!({}), META_A)], 1);
     let tools = by_id(&frames, 4)["result"]["tools"]
@@ -339,7 +349,10 @@ fn apps_session_negotiates_fetches_and_falls_back() {
         "tool definition link: {status_tool}"
     );
     // resources/list: exactly the one surface.
-    let frames = server.exchange(&[rpc(5, "resources/list", serde_json::json!({}), META_A)], 1);
+    let frames = server.exchange(
+        &[rpc(5, "resources/list", serde_json::json!({}), META_A)],
+        1,
+    );
     let resources = by_id(&frames, 5)["result"]["resources"]
         .as_array()
         .expect("resources")
@@ -356,7 +369,10 @@ fn apps_session_negotiates_fetches_and_falls_back() {
     ] {
         assert_eq!(csp[key], serde_json::json!([]), "csp {key}");
     }
-    assert_eq!(resources[0]["_meta"]["ui"]["permissions"], serde_json::json!({}));
+    assert_eq!(
+        resources[0]["_meta"]["ui"]["permissions"],
+        serde_json::json!({})
+    );
     // resources/read: the rendered page carries live data.
     let frames = server.exchange(
         &[rpc(
@@ -376,6 +392,10 @@ fn apps_session_negotiates_fetches_and_falls_back() {
     let html = contents[0]["text"].as_str().expect("html text");
     assert!(html.contains("apps-mannequin"), "live rig in page");
     assert!(html.contains("canon_gate"), "canon roll in page: {html}");
+    assert!(
+        html.contains("\"outcome\":\"pass\""),
+        "canon roll classifies the gate PASS as pass: {html}"
+    );
     assert!(html.contains("id=\"lumen-data\""), "payload block present");
     // Session A status text (the degradation substrate).
     let frames = server.exchange(

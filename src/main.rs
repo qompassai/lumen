@@ -75,10 +75,10 @@ use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
     model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ExtensionCapabilities,
-        Implementation, IntoContents, ListResourcesResult, PaginatedRequestParams,
-        ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, ResourceContents,
-        ServerCapabilities, ServerConfig,
+        CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ExtensionCapabilities,
+        Implementation, IntoContents, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+        ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+        ResourceContents, ResultType, ServerCapabilities, ServerConfig,
     },
     schemars,
     service::RequestContext,
@@ -1034,12 +1034,17 @@ impl Lumen {
     fn record_canon_outcome(&self, tool: &str, handle: &str, caller_lane: &str, rendered: &str) {
         // Classification only, for the view's roll: parse the
         // rendered result back and name its shape. A gate PASS is
-        // the unit variant rendered as the bare string "Pass"; a
-        // resolve summary is an object; anything else the faces
-        // render is a refusal body.
+        // the verdict enum rendered in its tagged shape,
+        // {"verdict": "pass"}; a resolve summary is an object;
+        // anything else the faces render is a refusal body.
         let parsed: Option<serde_json::Value> = serde_json::from_str(rendered).ok();
         let outcome = match (tool, &parsed) {
             ("canon_gate", Some(serde_json::Value::String(s))) if s == "Pass" => "pass",
+            ("canon_gate", Some(serde_json::Value::Object(o)))
+                if o.get("verdict").and_then(serde_json::Value::as_str) == Some("pass") =>
+            {
+                "pass"
+            }
             ("canon_gate", Some(serde_json::Value::Object(o))) if o.contains_key("Refused") => {
                 "refused"
             }
@@ -1100,7 +1105,7 @@ impl Lumen {
                                 "caller_lane": d.caller_lane,
                             })).collect::<Vec<_>>(),
                         },
-                        "pose": pose_json(&pose),
+                        "pose": pose_json(pose),
                         "face": {
                             "session_id": id,
                             "frame": pose.frame,
@@ -2391,6 +2396,30 @@ impl ServerHandler for Lumen {
         Cow::Borrowed(&[ProtocolVersion::V_2026_07_28])
     }
 
+    /// tools/list from the INSTANCE router: `Lumen::new` attaches
+    /// the Apps `_meta.ui.resourceUri` link to the backing tool's
+    /// route in the instance router, while the tool_handler macro's
+    /// generated list_tools would rebuild a fresh
+    /// `Self::tool_router()` without it — so the listing is served
+    /// from `self.tool_router` here, in the macro's result shape.
+    async fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, ErrorData> {
+        let supports_cache_hints = context
+            .protocol_version()
+            .is_some_and(|version| version >= ProtocolVersion::V_2026_07_28);
+        Ok(ListToolsResult {
+            result_type: Some(ResultType::COMPLETE),
+            tools: self.tool_router.list_all(),
+            meta: None,
+            next_cursor: None,
+            ttl_ms: supports_cache_hints.then_some(0),
+            cache_scope: supports_cache_hints.then_some(CacheScope::Public),
+        })
+    }
+
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -2414,15 +2443,15 @@ impl ServerHandler for Lumen {
             ));
         }
         let payload = self.app_snapshot();
-        Ok(ReadResourceResult::new(vec![
-            ResourceContents::TextResourceContents {
+        Ok(
+            ReadResourceResult::new(vec![ResourceContents::TextResourceContents {
                 uri: app::VIEW_URI.to_string(),
                 mime_type: Some(app::APP_MIME_TYPE.to_string()),
                 text: app::render_view(&payload),
                 meta: Some(app::resource_ui_meta()),
-            },
-        ])
-        .into())
+            }])
+            .into(),
+        )
     }
 
     fn get_info(&self) -> ServerConfig {
