@@ -1,39 +1,44 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "ai.qompass/lumen",
-  "title": "Lumen",
-  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP.",
-  "version": "0.3.0",
-  "websiteUrl": "https://qompass.ai/solutions/lumen/",
-  "repository": {
-    "url": "https://github.com/qompassai/lumen",
-    "source": "github"
-  },
-  "packages": [
-    {
-      "registryType": "cargo",
-      "identifier": "lumen-mcp",
-      "version": "0.3.0",
-      "transport": {
-        "type": "stdio"
-      }
-    }
-  ],
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "ai.qompass/identity": {
-        "publisher": "Qompass AI",
         "about": "https://qompass.ai/about",
-        "mcpCatalog": "https://qompass.ai/solutions/mcp-servers/",
         "contact": "mailto:map@qompass.ai",
-        "githubOrganization": "https://github.com/qompassai",
-        "githubMaintainer": "https://github.com/PhaedrusFlow",
-        "gitlabMaintainer": "https://gitlab.com/PhaedrusFlow",
         "cratesIoMaintainer": "https://crates.io/users/PhaedrusFlow",
+        "githubMaintainer": "https://github.com/PhaedrusFlow",
+        "githubOrganization": "https://github.com/qompassai",
+        "gitlabMaintainer": "https://gitlab.com/PhaedrusFlow",
         "huggingFace": "https://huggingface.co/qompass",
+        "mcpCatalog": "https://qompass.ai/solutions/mcp-servers/",
         "orcid": "https://orcid.org/0000-0002-0302-4812",
+        "publisher": "Qompass AI",
         "zenodoCommunity": "https://zenodo.org/communities/qompassai"
+      },
+      "ai.qompass/lumen/generated-from": {
+        "date": "2026-12-10",
+        "generator": "gunsmith 0.4.0",
+        "sourceCommit": "761f776"
       }
     }
-  }
+  },
+  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP.",
+  "name": "ai.qompass/lumen",
+  "packages": [
+    {
+      "identifier": "lumen-mcp",
+      "registryType": "cargo",
+      "transport": {
+        "type": "stdio"
+      },
+      "version": "0.3.0"
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/qompassai/lumen"
+  },
+  "title": "Lumen",
+  "version": "0.4.0",
+  "websiteUrl": "https://qompass.ai/solutions/lumen/"
 }
