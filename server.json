@@ -17,8 +17,8 @@
       },
       "ai.qompass/lumen/generated-from": {
         "date": "2026-12-10",
-        "generator": "gunsmith 0.4.0",
-        "sourceCommit": "761f776"
+        "generator": "gunsmith 0.5.0",
+        "sourceCommit": "cb1329e"
       }
     }
   },
