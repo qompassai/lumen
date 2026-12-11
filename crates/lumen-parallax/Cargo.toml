@@ -1,0 +1,22 @@
+[package]
+name = "lumen-parallax"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The shared-core parallax scene graph: named planes with depth (scroll) factors, phase variants, and camera-coupled deterministic evaluation (format lumen-parallax/1). Adapted from the mechanism of 'Asian Fantasy Parallax Backgrounds Vol 1' by Pixel Dreamer Studio (CC BY 4.0; see ATTRIBUTION.md — no artwork is included). Self-contained: no engine dependencies, so lumen and torogao each bundle and consume it independently."
+
+[lib]
+name = "lumen_parallax"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the estate-wide
+# rule for any manifest declaring serde_json (freeze hashes over
+# reparsed documents must not be parser-luck).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
