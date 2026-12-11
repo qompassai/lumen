@@ -3275,6 +3275,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-parallax"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-pipes"
 version = "0.1.0"
 dependencies = [
@@ -3282,6 +3291,10 @@ dependencies = [
  "serde_json",
  "sha2",
 ]
+
+[[package]]
+name = "lumen-pixels"
+version = "0.1.0"
 
 [[package]]
 name = "lumen-plastic"
