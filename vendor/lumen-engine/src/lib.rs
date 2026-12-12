@@ -25,6 +25,17 @@
 //!   `eval` (specification of record: `torogao-format`'s
 //!   `FORMATS.md` `fac` entry plus the facetrack taxonomy in
 //!   `torogao-motion-clip`).
+//! - (`param_binding`, the M4 companion): the clip
+//!   grammar's 22 expression parameters
+//!   (`moondeep-rig-hierarchy/1`) bound to named runtime
+//!   mechanisms — panel morphs, material uniforms, bone
+//!   and root offsets, derived oscillators, canon-held
+//!   parameters — evaluated as a pure function of
+//!   (parameters, integer frame, integer rate)
+//!   (specification of record: the Solenne hand-off,
+//!   2026-11-30 item 1, plus the binding contract stated
+//!   in torogao's G-3 lane record, 2026-12-11; implemented
+//!   independently here under Bloch law).
 //! - M5: the post-physics pass slot exists in the lifecycle as an
 //!   explicit no-op hook; no physics content is carried.
 //! - M7 (`multiplane`): the `lumen-multiplane/1` 2D
@@ -58,7 +69,6 @@
 //! cross-check harness (`tests/clip_golden.rs`, env-gated, plus
 //! the recorded manual gate), never assumed.
 
-
 pub mod blend;
 pub mod blend_build;
 pub mod canonical;
@@ -67,4 +77,5 @@ pub mod eval;
 pub mod face;
 pub mod faceseat;
 pub mod multiplane;
+pub mod param_binding;
 pub mod rig;
