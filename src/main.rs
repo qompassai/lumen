@@ -1505,7 +1505,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Report width, height, color type and alpha presence of a project .png sprite."
+        description = "Report width, height, color type and alpha presence of a project .png sprite.",
+        annotations(title = "Sprite Info", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn sprite_info(&self, Parameters(req): Parameters<SpriteInfoRequest>) -> String {
         let root = match project_root() {
@@ -1516,7 +1517,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Validate a .png against the Light Show atlas contract: 384x1152, 4x6 grid of 96x192 cells, RGBA."
+        description = "Validate a .png against the Light Show atlas contract: 384x1152, 4x6 grid of 96x192 cells, RGBA.",
+        annotations(title = "Validate Atlas", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn validate_atlas(&self, Parameters(req): Parameters<ValidateAtlasRequest>) -> String {
         let root = match project_root() {
@@ -1527,7 +1529,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Retarget one source motion onto a target rig through the lumen-ingest core and freeze it as a torogao-motion-clip/2 document. Takes the profile, mapping, rig and source-motion documents as raw JSON text (they are hash-pinned byte contracts), the clip name and the frame rate. Returns the frozen clip's canonical JSON text, the SHA-256 of its canonical bytes, its freeze hash, and the ingest record (pins, named losses, per-channel deviations). Unmapped joints and profile mismatches are refused by name."
+        description = "Retarget one source motion onto a target rig through the lumen-ingest core and freeze it as a torogao-motion-clip/2 document. Takes the profile, mapping, rig and source-motion documents as raw JSON text (they are hash-pinned byte contracts), the clip name and the frame rate. Returns the frozen clip's canonical JSON text, the SHA-256 of its canonical bytes, its freeze hash, and the ingest record (pins, named losses, per-channel deviations). Unmapped joints and profile mismatches are refused by name.",
+        annotations(title = "Ingest Clip", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn lumen_ingest_clip(&self, Parameters(req): Parameters<IngestClipReq>) -> String {
         ingest_clip_face(&req).unwrap_or_else(|rendered| rendered)
@@ -1539,7 +1542,8 @@ impl Lumen {
     // forms, so each carries the CLI face `lumen run-wave ...`
     // through the same face function (dual-face, rewrite #5).
     #[tool(
-        description = "Declare a run/wave economy run config (run-wave-config/1 document as raw JSON text): wave budget growth, enemy cap, tier bases, retreat/defeat loot banking, placement cost ladder + refund, defection, card-offer cadence, kill windows, hit-stop + slow-mo constants — every constant is config. Returns the canonical document, its SHA-256, and derived first-wave budgets / placement costs. Invalid constants are refused by name (E_* codes)."
+        description = "Declare a run/wave economy run config (run-wave-config/1 document as raw JSON text): wave budget growth, enemy cap, tier bases, retreat/defeat loot banking, placement cost ladder + refund, defection, card-offer cadence, kill windows, hit-stop + slow-mo constants — every constant is config. Returns the canonical document, its SHA-256, and derived first-wave budgets / placement costs. Invalid constants are refused by name (E_* codes).",
+        annotations(title = "Declare Run Config", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn run_wave_declare_config(
         &self,
@@ -1549,7 +1553,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Declare a wave table (run-wave-table/1 document as raw JSON text) against its embedded run config: tier intervals with hp/attack bonuses tiling the waves, per-wave budgets capped by the config-derived budget for that wave, enemy counts under the cap. Returns the canonical document, its SHA-256, and a summary. A budget over the derived cap, an over-cap enemy count, or a tier mismatch is refused by name."
+        description = "Declare a wave table (run-wave-table/1 document as raw JSON text) against its embedded run config: tier intervals with hp/attack bonuses tiling the waves, per-wave budgets capped by the config-derived budget for that wave, enemy counts under the cap. Returns the canonical document, its SHA-256, and a summary. A budget over the derived cap, an over-cap enemy count, or a tier mismatch is refused by name.",
+        annotations(title = "Declare Wave Table", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn run_wave_declare_wave_table(
         &self,
@@ -1559,7 +1564,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Declare a card offer (run-wave-offer/1 document as raw JSON text) against its embedded run config: the wave must be an offer wave (every k waves), choose_n must not exceed the offered cards and must match the config, and skip_pay must match the config's skip pay. Returns the canonical document, its SHA-256, and a summary. Violations are refused by name."
+        description = "Declare a card offer (run-wave-offer/1 document as raw JSON text) against its embedded run config: the wave must be an offer wave (every k waves), choose_n must not exceed the offered cards and must match the config, and skip_pay must match the config's skip pay. Returns the canonical document, its SHA-256, and a summary. Violations are refused by name.",
+        annotations(title = "Declare Card Offer", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn run_wave_declare_card_offer(
         &self,
@@ -1569,7 +1575,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Probe a Bevy Remote Protocol endpoint and classify it: BRP-confirmed, JSON-RPC-speaking, unreachable, or not-BRP."
+        description = "Probe a Bevy Remote Protocol endpoint and classify it: BRP-confirmed, JSON-RPC-speaking, unreachable, or not-BRP.",
+        annotations(title = "Discover Bevy Endpoint", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = true)
     )]
     async fn bevy_discover(&self, Parameters(req): Parameters<BevyDiscoverRequest>) -> String {
         discover_face(req.endpoint.as_deref())
@@ -1585,7 +1592,7 @@ impl Lumen {
     // (D-144/D-145): atelier never shipped video or music tools.
     #[tool(
         description = "Report atelier's active profile, version, config status, backend, engine state (stopped/owned_running/unowned_present/degraded), lifecycle owner, GPU, current job, queue depth, admitted models, and last job/cleanup result. Never starts the engine.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Lumen Status", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn lumen_status(&self) -> Result<String, String> {
         gen_status_face(&self.generation).await
@@ -1593,7 +1600,7 @@ impl Lumen {
 
     #[tool(
         description = "List every registered model with its modality and availability (checkpoint file present): admitted ones under `models` (backend readiness, pinned-hash result), the rest under `not_admitted` with the refusal; plus the per-tool `defaults` and unimplemented roster names. Optional lane: image, video, or music. Never starts the engine.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Lumen Models", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn lumen_models(
         &self,
@@ -1604,7 +1611,7 @@ impl Lumen {
 
     #[tool(
         description = "Generate one image from a text prompt with a registered image model (`model` id, e.g. iris or wai; omitted = the configured txt2img default; an unregistered id is refused as model_unknown) through the pinned txt2img template. The server prepends its default anime style tags (anime coloring, cel shading, flat color, sharp lineart, vibrant colors, detailed eyes, shiny hair) to the prompt and merges default style exclusions (painterly, watercolor, soft shading, semi-realistic, muted/dull colors, airbrushed) into the negative prompt, skipping any already present; the parameters used report the effective prompts. Returns job ID, profile, prompt ID, parameters used, output path/SHA-256/size/dimensions, elapsed ms, and manifest path.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Generate Image", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     async fn lumen_txt2img(
         &self,
@@ -1615,7 +1622,7 @@ impl Lumen {
 
     #[tool(
         description = "Generate one image with a registered image model (`model` id; omitted = the configured img2img default) from one PNG source under the active profile's allowed source roots, at the requested denoise, through the pinned img2img template. The same default anime style steering as lumen_txt2img is applied to the prompts. Returns the txt2img fields plus the source SHA-256.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Generate Image from Image", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     async fn lumen_img2img(
         &self,
@@ -1628,7 +1635,8 @@ impl Lumen {
     // this stdio MCP registry and the A2A registry wrap the same library
     // functions (lumen::style), so the two registrations cannot drift.
     #[tool(
-        description = "Apply a named style grade preset to every layer of a project .lumen.json document."
+        description = "Apply a named style grade preset to every layer of a project .lumen.json document.",
+        annotations(title = "Apply Style Grade", read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn style_apply(&self, Parameters(req): Parameters<StyleApplyReq>) -> String {
         let root = match project_root() {
@@ -1642,7 +1650,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "List the style grade presets (name + description) that style_apply accepts."
+        description = "List the style grade presets (name + description) that style_apply accepts.",
+        annotations(title = "List Style Presets", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn style_list(&self, Parameters(_req): Parameters<StyleListReq>) -> String {
         let root = match project_root() {
@@ -1658,7 +1667,8 @@ impl Lumen {
     // VRM ops follow the D2 pattern: registered on both surfaces (this
     // stdio registry and the A2A registry), same library functions.
     #[tool(
-        description = "Grade a VRM avatar's embedded textures with a named style preset; writes the repackaged .vrm."
+        description = "Grade a VRM avatar's embedded textures with a named style preset; writes the repackaged .vrm.",
+        annotations(title = "Grade VRM", read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     async fn vrm_grade(&self, Parameters(req): Parameters<VrmGradeReq>) -> String {
         let root = match project_root() {
@@ -1672,7 +1682,8 @@ impl Lumen {
     }
 
     #[tool(
-        description = "Inspect a VRM avatar file: flavor (VRM 1.0 or 0.x), meta name and author, embedded textures."
+        description = "Inspect a VRM avatar file: flavor (VRM 1.0 or 0.x), meta name and author, embedded textures.",
+        annotations(title = "Inspect VRM", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn vrm_inspect(&self, Parameters(req): Parameters<VrmInspectReq>) -> String {
         let root = match project_root() {
@@ -1692,7 +1703,7 @@ impl Lumen {
     // handle (SPEC §6).
     #[tool(
         description = "Resolve a canon handle (canon://<lane>/<character>@<version> + record SHA-256) to a record summary. Lane law enforced: nsfw records are refused to qompass callers.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Resolve Canon Record", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn canon_resolve(&self, Parameters(req): Parameters<CanonResolveRequest>) -> String {
         let root = match project_root() {
@@ -1707,7 +1718,7 @@ impl Lumen {
 
     #[tool(
         description = "Gate an artifact's measurements against a canon record: proportion + register bands, per-metric deltas on drift. Requires declared anchor lineage; PASS releases to the eye sheet, never to adoption.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Canon Gate", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn canon_gate(&self, Parameters(req): Parameters<CanonGateRequest>) -> String {
         let root = match project_root() {
@@ -1722,7 +1733,7 @@ impl Lumen {
 
     #[tool(
         description = "Anchored generation broker: a job requires a canon handle, an anchor role, the keeper anchor + style-authority hashes in its inputs, and turnaround + plate reference inputs. There is no unanchored mode. Validates pre-generation, gates any supplied outputs, and persists a workflow-JSON provenance receipt.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Canon Generate", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     fn canon_generate(&self, Parameters(req): Parameters<CanonGenerateRequest>) -> String {
         let root = match project_root() {
@@ -1734,7 +1745,7 @@ impl Lumen {
 
     #[tool(
         description = "Convert a project PNG under a canon record: the record's palette governs a colour remap (nearest palette colour within its tolerance), and the converted artifact is gated against the record's proportion + register bands before anything is written. Requires a canon handle and adopted anchor lineage; lane law enforced. Without a handle this conversion does not exist — the other conversion tools keep their unhandled behaviour.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Canon Convert", read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn canon_convert(&self, Parameters(req): Parameters<CanonConvertRequest>) -> String {
         let root = match project_root() {
@@ -1752,12 +1763,7 @@ impl Lumen {
     // `lumen hf upload` (build-out F7, D2 item T3).
     #[tool(
         description = "Upload generated media to a Hugging Face dataset from a manifest (manifest_path, or manifest inline): every file's sha256 is asserted before upload, identical remote files are skipped, a different remote hash is a hard stop, metadata rows merge into the dataset's metadata file in the same commit, verified by LFS sha256 read-back; pending_flag_path is removed only after verification passes. Token read from `pass` at runtime (entry named by pass_entry), never logged or persisted. dry_run returns the validated plan (no token read, no network). Errors carry a machine-readable `kind` (secret_unavailable = pass entry unreadable; nothing attempted).",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = false,
-            idempotent_hint = true,
-            open_world_hint = true
-        )
+        annotations(title = "Upload to Hugging Face Dataset", read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = true)
     )]
     async fn hf_dataset_upload(
         &self,
@@ -1797,7 +1803,7 @@ impl Lumen {
     // ruling above.
     #[tool(
         description = "Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact. The snapshot is exactly the canonical pose serialization whose hash engine_step, engine_seek and engine_pose report (one serialization, one hash).",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Capture Engine Pose", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_capture(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
         let capture = self.with_engine_session(req.session_id, |recorded| {
@@ -1824,7 +1830,7 @@ impl Lumen {
 
     #[tool(
         description = "Parse, validate and freeze-check a torogao-motion-clip/2 document (project-relative) into an engine session; returns the freeze hash and census. Malformed documents are refused with the format's typed TG-CLIP-* codes; channels targeting nodes, morphs or parameters the rig does not declare are refused.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Load Engine Clip", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     fn engine_clip_load(&self, Parameters(req): Parameters<EngineClipLoadRequest>) -> String {
         let bytes = match self.read_engine_document(&req.path) {
@@ -1883,7 +1889,7 @@ impl Lumen {
 
     #[tool(
         description = "Canon-gate a sprite/atlas asset (project-relative) against a canon record and, on PASS only, bind it into an engine session as a sprite delivery with a provenance record (canon record hash, asset SHA-256, keeper-chain head), appending one entry to the project delivery ledger (engine/deliveries.jsonl). On gate FAIL nothing is bound and nothing is written: drift returns the gate's drift_detected refusal, an absent or unadopted anchor its typed refusal, an unknown record pin record_stale.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Deliver Engine Asset", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     fn engine_deliver_asset(
         &self,
@@ -2048,7 +2054,7 @@ impl Lumen {
 
     #[tool(
         description = "Resolved face channel values of an engine session at its current frame: the session's loaded face blocks (Fac_* panel morphs and mat.* material channels) solved and composed by the facestate module. Empty when no loaded clip carries a face block.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Engine Face State", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_face_state(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
         let state = self.with_engine_session(req.session_id, |recorded| {
@@ -2075,7 +2081,7 @@ impl Lumen {
 
     #[tool(
         description = "Current pose of an engine session: per-node world transforms, parameter values, morph weights and sprite cell selections, plus the canonical pose hash.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Engine Pose", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_pose(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
         let pose = self.with_engine_session(req.session_id, |recorded| {
@@ -2095,7 +2101,7 @@ impl Lumen {
 
     #[tool(
         description = "Evaluate an engine session at an absolute integer frame (pure recompute; seek equals step bit for bit). Returns the frame and pose hash.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Seek Engine Session", read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_seek(&self, Parameters(req): Parameters<EngineSeekRequest>) -> String {
         let result = self.with_engine_session(req.session_id, |recorded| {
@@ -2123,7 +2129,7 @@ impl Lumen {
 
     #[tool(
         description = "Drop an engine session, freeing its registry slot.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Close Engine Session", read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     fn engine_session_close(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
         let mut registry = match self.engine_sessions.lock() {
@@ -2161,7 +2167,7 @@ impl Lumen {
 
     #[tool(
         description = "Freeze an engine session into an engine-session/1 record at a project-relative .json path: every logged call with its arguments and evaluated-state outcome, the embedded rig and clip documents, and the final evaluated state, sealed by a record SHA-256. The record is the replay artefact for engine_session_replay. Freezing neither closes nor alters the session, and a session may be frozen more than once (an existing record at the path is replaced).",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Freeze Engine Session", read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_session_freeze(
         &self,
@@ -2214,7 +2220,7 @@ impl Lumen {
 
     #[tool(
         description = "Load a lumen-rig/1 document (project-relative) and open an evaluator session (bounded: 8 live sessions, monotonic ids). Returns the session id and rig summary. A missing or invalid rig is a typed refusal.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Open Engine Session", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     fn engine_session_open(&self, Parameters(req): Parameters<EngineSessionOpenRequest>) -> String {
         let bytes = match self.read_engine_document(&req.rig_path) {
@@ -2279,7 +2285,7 @@ impl Lumen {
 
     #[tool(
         description = "Replay an engine-session/1 record (project-relative) against the deterministic evaluator: re-applies the record's logged calls to a fresh session over its embedded rig and clip documents and verifies every recorded outcome and the final state. Canon-gated deliveries are provenance-logged in the record and named as residue, never replayed. Tampering (record hash), divergence, and unparseable records are typed refusals. Opens no live session.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Replay Engine Session", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_session_replay(
         &self,
@@ -2294,7 +2300,7 @@ impl Lumen {
 
     #[tool(
         description = "Engine session status: rig summary, current frame, and the loaded clips with their freeze hashes.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(title = "Engine Session Status", read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     fn engine_session_status(&self, Parameters(req): Parameters<EngineSessionIdRequest>) -> String {
         let status = self.with_engine_session(req.session_id, |recorded| {
@@ -2341,7 +2347,7 @@ impl Lumen {
 
     #[tool(
         description = "Advance an engine session N frames (1..=3600, default 1) at the fixed step; returns the new frame and pose hash.",
-        annotations(read_only_hint = false, open_world_hint = false)
+        annotations(title = "Step Engine Session", read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
     )]
     fn engine_step(&self, Parameters(req): Parameters<EngineStepRequest>) -> String {
         let frames = req.frames.unwrap_or(1);

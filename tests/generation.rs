@@ -15,6 +15,12 @@
 //!   transplanted decide()) that the standalone atelier never had;
 //!   the fixture is re-pinned for exactly that property and the
 //!   tools are otherwise byte-identical to their baselines.
+//!   Second deliberate divergence, recorded 2026-12-12: the fleet
+//!   tool-annotations adoption (Owner ruling 2026-12-12, audit SS1)
+//!   put a title + all four hints on every lumen tool; the
+//!   fixture's 11 entries were re-pinned for exactly the
+//!   annotations objects (see the fixture's source string) and
+//!   are otherwise byte-identical to their baselines.
 //! - Under a fixture atelier config, `lumen_models` /
 //!   `lumen_status` answer with atelier's shapes, the lane profiles
 //!   and roster (vera/aria unimplemented) intact.
