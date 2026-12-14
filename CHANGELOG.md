@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fleet shape cure (2026-12-11): identity stamps in `server.json` and `.well-known/agent-card.json` refreshed to the current main tip (`27da6c0`). No code or tool-surface change.
 - **Visual evaluator bundle (veval)** — lumen bundles
   the visual-evaluator shared core as `lumen-veval`
   (lifted from `visual-evaluator-core`, 2026-12-07,

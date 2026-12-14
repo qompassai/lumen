@@ -53,6 +53,7 @@ pub const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 
 const PARSE_ERROR: i32 = -32700;
 const INVALID_REQUEST: i32 = -32600;
+const INVALID_PARAMS: i32 = -32602;
 const UNSUPPORTED_PROTOCOL_VERSION: i32 = -32022;
 
 /// Stdout shared by the guard (its own error frames) and the pump
@@ -171,6 +172,25 @@ fn classify(line: &[u8]) -> Action {
     }
     let id = object.get("id").cloned().unwrap_or(Value::Null);
     let method = object.get("method").and_then(Value::as_str).unwrap_or("");
+    if method == "resources/read" {
+        // Shape-validated at the guard (MCP Apps enabling fix,
+        // SEP-1865): a read without a string `uri` is refused
+        // here with -32602; a well-shaped read forwards verbatim
+        // and the handler owns the unknown-URI refusal.
+        let has_uri = object
+            .get("params")
+            .filter(|p| p.is_object())
+            .and_then(|p| p.get("uri"))
+            .and_then(Value::as_str)
+            .is_some_and(|u| !u.is_empty());
+        if !has_uri {
+            return Action::Respond(error_frame(
+                id,
+                INVALID_PARAMS,
+                "resources/read requires a uri",
+            ));
+        }
+    }
     if method == "initialize" {
         let requested = object
             .get("params")
@@ -422,6 +442,33 @@ mod tests {
                 Action::Forward(bytes) => assert_eq!(bytes, frame.as_bytes()),
                 other => panic!("expected forward for {frame}, got {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn resources_read_shape_is_validated_at_the_guard() {
+        for frame in [
+            "{\"id\":9,\"method\":\"resources/read\"}",
+            "{\"id\":9,\"method\":\"resources/read\",\"params\":{}}",
+            "{\"id\":9,\"method\":\"resources/read\",\"params\":{\"uri\":7}}",
+        ] {
+            match classify_str(frame) {
+                Action::Respond(f) => {
+                    assert_eq!(f["error"]["code"], INVALID_PARAMS);
+                    assert_eq!(f["error"]["message"], "resources/read requires a uri");
+                }
+                other => panic!("expected guard refusal for {frame}, got {other:?}"),
+            }
+        }
+        let ok = "{\"id\":9,\"method\":\"resources/read\",\"params\":{\"uri\":\"ui://lumen/engine-session\",\"_meta\":{}}}";
+        match classify_str(ok) {
+            Action::Forward(bytes) => assert_eq!(bytes, ok.as_bytes()),
+            other => panic!("expected forward, got {other:?}"),
+        }
+        let list = "{\"id\":10,\"method\":\"resources/list\",\"params\":{\"_meta\":{}}}";
+        match classify_str(list) {
+            Action::Forward(bytes) => assert_eq!(bytes, list.as_bytes()),
+            other => panic!("expected forward, got {other:?}"),
         }
     }
 }

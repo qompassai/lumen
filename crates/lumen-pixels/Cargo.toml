@@ -1,0 +1,16 @@
+[package]
+name = "lumen-pixels"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Deterministic sprite pixel operations for the estate sprite pipeline (shared core: lumen owns the tree; lumen and torogao each bundle and consume it independently). First operation: clean_rotate, the CleanEdge cluster-preserving rotation re-authored in Rust from the Clean Rotate Aseprite extension's Lua behavioural spec (Cody Claus / Astropulse, RUN2-31; no Lua code or artwork ships). The Adopt Pixels denoise port composes here as a sibling module when its lane lands."
+
+[lib]
+name = "lumen_pixels"
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
