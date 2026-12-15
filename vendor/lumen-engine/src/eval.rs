@@ -934,7 +934,7 @@ impl Evaluator {
 /// The frame a clip evaluates at: the session frame clamped
 /// into the clip range, wrapped into the loop range when the
 /// session frame runs past a looping clip's loop end.
-pub(crate) fn effective_frame(clip: &Clip, frame: i64) -> i64 {
+pub fn effective_frame(clip: &Clip, frame: i64) -> i64 {
     if let Some((start, end)) = clip.loop_range {
         if frame > end && end > start {
             return start + (frame - start).rem_euclid(end - start);

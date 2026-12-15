@@ -1,0 +1,15 @@
+[package]
+name = "lumen-scene"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Scene composition for lumen: several characters under one integer-frame clock, with shared parameters, cross-character cues, and whole-set override swaps. The mechanism is the shared motion-scene-core crate; this crate supplies lumen's own clip stack to it."
+
+[dependencies]
+lumen-engine = { version = "0.1.0", path = "../lumen-engine" }
+motion-scene-core = { version = "0.1.0", path = "../motion-scene-core" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,22 @@
+# Bundled by lumen and torogao byte-identically; neither engine
+# is a dependency of the other. The single source of truth lives
+# under vendor/, like the other vendored shared-core crates.
+
+[package]
+name = "motion-scene-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "Deterministic motion state layer and multi-character scene composition over an engine-supplied clip seam. MECHANISM ONLY - this crate contains no clips, state sets, or scenes; each engine bundles it and supplies its own clip stack."
+
+[lib]
+name = "motion_scene_core"
+path = "../../vendor/motion-scene-core/src/lib.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
