@@ -11,3 +11,7 @@
 pub mod clip_seam;
 pub mod motion_scene;
 pub mod motion_state;
+pub mod secondary;
+pub mod secondary_chain3d;
+pub mod secondary_convert;
+pub mod secondary_solve;
