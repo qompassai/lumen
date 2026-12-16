@@ -9,6 +9,7 @@
 //! [`clip_seam::ClipEngine`].
 
 pub mod clip_seam;
+pub mod grammar;
 pub mod motion_scene;
 pub mod motion_state;
 pub mod secondary;
