@@ -18,14 +18,14 @@ use crate::generation::template::{IRIS_IMG2IMG, Template};
 
 #[test]
 fn resolve_path_prefers_env() {
-    let path = resolve_path(Some("/etc/x.toml"), Some("/home/u")).expect("path");
+    let path = resolve_path(Some("/etc/x.toml"), Some("/home/u"), None).expect("path");
     assert_eq!(path, std::path::PathBuf::from("/etc/x.toml"));
 }
 
 #[test]
 fn resolve_path_defaults_under_home() {
     // Neither config present: the current (lumen) default is named.
-    let path = resolve_path(None, Some("/home/u")).expect("path");
+    let path = resolve_path(None, Some("/home/u"), None).expect("path");
     assert_eq!(
         path,
         std::path::PathBuf::from("/home/u/.config/lumen/lumen.toml")
@@ -38,11 +38,87 @@ fn resolve_path_defaults_under_home() {
     std::fs::create_dir_all(legacy.parent().expect("parent")).expect("mkdir legacy");
     std::fs::write(&legacy, b"").expect("write legacy");
     let home_str = home.to_str().expect("home utf8");
-    assert_eq!(resolve_path(None, Some(home_str)).expect("path"), legacy);
+    assert_eq!(
+        resolve_path(None, Some(home_str), None).expect("path"),
+        legacy
+    );
     let current = home.join(".config/lumen/lumen.toml");
     std::fs::create_dir_all(current.parent().expect("parent")).expect("mkdir current");
     std::fs::write(&current, b"").expect("write current");
-    assert_eq!(resolve_path(None, Some(home_str)).expect("path"), current);
+    assert_eq!(
+        resolve_path(None, Some(home_str), None).expect("path"),
+        current
+    );
+}
+
+#[test]
+fn resolve_path_xdg_absolute_wins_over_home() {
+    // An absolute $XDG_CONFIG_HOME alone names the config home:
+    // with nothing under it, the XDG current default is named even
+    // when the home config exists.
+    let tree = Tree::new();
+    let home = tree.path("home");
+    let current = home.join(".config/lumen/lumen.toml");
+    std::fs::create_dir_all(current.parent().expect("parent")).expect("mkdir current");
+    std::fs::write(&current, b"").expect("write current");
+    let xdg = tree.path("xdg");
+    std::fs::create_dir_all(&xdg).expect("mkdir xdg");
+    let home_str = home.to_str().expect("home utf8");
+    let xdg_str = xdg.to_str().expect("xdg utf8");
+    assert_eq!(
+        resolve_path(None, Some(home_str), Some(xdg_str)).expect("path"),
+        xdg.join("lumen/lumen.toml")
+    );
+    // A legacy-only XDG tree resolves to the legacy path, and once
+    // the XDG current config exists it wins, exactly as under home.
+    let legacy = xdg.join("atelier/atelier.toml");
+    std::fs::create_dir_all(legacy.parent().expect("parent")).expect("mkdir legacy");
+    std::fs::write(&legacy, b"").expect("write legacy");
+    assert_eq!(
+        resolve_path(None, Some(home_str), Some(xdg_str)).expect("path"),
+        legacy
+    );
+    let xdg_current = xdg.join("lumen/lumen.toml");
+    std::fs::create_dir_all(xdg_current.parent().expect("parent")).expect("mkdir xdg current");
+    std::fs::write(&xdg_current, b"").expect("write xdg current");
+    assert_eq!(
+        resolve_path(None, Some(home_str), Some(xdg_str)).expect("path"),
+        xdg_current
+    );
+}
+
+#[test]
+fn resolve_path_xdg_relative_is_ignored() {
+    // The XDG rule: a relative $XDG_CONFIG_HOME is ignored and the
+    // home fallback governs, for both default paths.
+    let path = resolve_path(None, Some("/home/u"), Some("relative/dir")).expect("path");
+    assert_eq!(
+        path,
+        std::path::PathBuf::from("/home/u/.config/lumen/lumen.toml")
+    );
+    let home = std::path::Path::new("/home/u");
+    assert_eq!(
+        crate::generation::config::default_path(home, Some("relative/dir")),
+        std::path::PathBuf::from("/home/u/.config/lumen/lumen.toml")
+    );
+    assert_eq!(
+        crate::generation::config::legacy_default_path(home, Some("/xdg")),
+        std::path::PathBuf::from("/xdg/atelier/atelier.toml")
+    );
+}
+
+#[test]
+fn resolve_path_xdg_absolute_needs_no_home() {
+    // With an absolute $XDG_CONFIG_HOME, $HOME is not needed to
+    // name the default config path.
+    let path = resolve_path(None, None, Some("/xdg-lumen-test")).expect("path");
+    assert_eq!(
+        path,
+        std::path::PathBuf::from("/xdg-lumen-test/lumen/lumen.toml")
+    );
+    // And with neither, resolution still fails closed.
+    assert!(resolve_path(None, None, None).is_err());
+    assert!(resolve_path(None, None, Some("relative/dir")).is_err());
 }
 
 #[test]

@@ -1,7 +1,9 @@
 //! Fail-closed TOML configuration.
 //!
 //! Contract: the file named by `$LUMEN_CONFIG`, else
-//! `~/.config/lumen/lumen.toml`, must exist, be at most
+//! the XDG default (`$XDG_CONFIG_HOME/lumen/lumen.toml` when
+//! `$XDG_CONFIG_HOME` is set and absolute, else
+//! `~/.config/lumen/lumen.toml`), must exist, be at most
 //! [`CONFIG_BYTES_MAX`] bytes, parse with no unknown keys, and validate
 //! completely. There is no built-in default configuration and no profile
 //! default: `profile` is required and both profile blocks must be present so
@@ -29,6 +31,10 @@ use crate::generation::error::{AtelierError, ErrorCode, Result, err};
 pub const CONFIG_BYTES_MAX: u64 = 64 * 1024;
 /// Environment variable naming an explicit config file.
 pub const CONFIG_ENV: &str = "LUMEN_CONFIG";
+/// Environment variable naming the XDG config home, honoured
+/// (when set, non-empty, and absolute) ahead of `~/.config` for
+/// both the current and the legacy default config paths.
+pub const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
 /// Pre-rename (D-1041) environment variable, honoured as a fallback
 /// when [`CONFIG_ENV`] is unset or empty.
 pub const LEGACY_CONFIG_ENV: &str = "ATELIER_CONFIG";
@@ -711,43 +717,85 @@ impl Config {
     }
 }
 
-/// The default config path under a home directory (D-1041).
-pub fn default_path(home: &Path) -> PathBuf {
-    home.join(".config/lumen/lumen.toml")
+/// The usable `$XDG_CONFIG_HOME` value: set, non-empty, and
+/// absolute. A relative value is ignored, per the XDG Base
+/// Directory specification.
+fn xdg_dir(xdg_config_home: Option<&str>) -> Option<PathBuf> {
+    xdg_config_home
+        .filter(|value| !value.is_empty())
+        .map(Path::new)
+        .filter(|path| path.is_absolute())
+        .map(Path::to_path_buf)
+}
+
+/// The config-home directory both default paths live under:
+/// `$XDG_CONFIG_HOME` when it is set, non-empty, and absolute,
+/// else `<home>/.config`.
+pub fn config_home(home: &Path, xdg_config_home: Option<&str>) -> PathBuf {
+    xdg_dir(xdg_config_home).unwrap_or_else(|| home.join(".config"))
+}
+
+/// The default config path (D-1041): `lumen/lumen.toml` under
+/// the config home ([`config_home`]).
+pub fn default_path(home: &Path, xdg_config_home: Option<&str>) -> PathBuf {
+    config_home(home, xdg_config_home).join("lumen/lumen.toml")
 }
 
 /// The pre-rename (D-1041) default config path, honoured as a
-/// fallback so an unmigrated install keeps working.
-pub fn legacy_default_path(home: &Path) -> PathBuf {
-    home.join(".config/atelier/atelier.toml")
+/// fallback so an unmigrated install keeps working:
+/// `atelier/atelier.toml` under the same config home.
+pub fn legacy_default_path(home: &Path, xdg_config_home: Option<&str>) -> PathBuf {
+    config_home(home, xdg_config_home).join("atelier/atelier.toml")
 }
 
-/// Resolve the config path: the env-named file if set, else the home
-/// default. The current default ([`default_path`]) wins when it
-/// exists; the legacy default ([`legacy_default_path`]) is used when
-/// it is the only one present. When neither exists the current
-/// default is returned, so the caller can name it as the path a
-/// config is expected at.
-pub fn resolve_path(env_value: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
+/// Pick between the current and legacy defaults under one config
+/// home: the current default wins when it exists; the legacy
+/// default is used when it is the only one present. When neither
+/// exists the current default is returned, so the caller can name
+/// it as the path a config is expected at.
+fn choose_default(current: PathBuf, legacy: PathBuf) -> PathBuf {
+    if current.exists() {
+        return current;
+    }
+    if legacy.exists() {
+        return legacy;
+    }
+    current
+}
+
+/// Resolve the config path: the env-named file if set, else the
+/// XDG-first default. When `$XDG_CONFIG_HOME` is set, non-empty,
+/// and absolute it alone names the config home; otherwise the
+/// config home is `<home>/.config`. The current default
+/// ([`default_path`]) wins when it exists; the legacy default
+/// ([`legacy_default_path`]) is used when it is the only one
+/// present.
+pub fn resolve_path(
+    env_value: Option<&str>,
+    home: Option<&str>,
+    xdg_config_home: Option<&str>,
+) -> Result<PathBuf> {
     if let Some(value) = env_value.filter(|value| !value.is_empty()) {
         return Ok(PathBuf::from(value));
+    }
+    if let Some(xdg) = xdg_dir(xdg_config_home) {
+        return Ok(choose_default(
+            xdg.join("lumen/lumen.toml"),
+            xdg.join("atelier/atelier.toml"),
+        ));
     }
     match home.filter(|value| !value.is_empty()) {
         Some(home) => {
             let home = Path::new(home);
-            let current = default_path(home);
-            if current.exists() {
-                return Ok(current);
-            }
-            let legacy = legacy_default_path(home);
-            if legacy.exists() {
-                return Ok(legacy);
-            }
-            Ok(current)
+            Ok(choose_default(
+                default_path(home, None),
+                legacy_default_path(home, None),
+            ))
         }
         None => err(
             ErrorCode::ConfigMissing,
-            "no $LUMEN_CONFIG and no $HOME for the default config path",
+            "no $LUMEN_CONFIG, no absolute $XDG_CONFIG_HOME, and no $HOME \
+             for the default config path",
         ),
     }
 }

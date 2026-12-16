@@ -119,7 +119,12 @@ pub fn load_config() -> Result<ConfigSetup, AtelierError> {
         .or_else(|| std::env::var(config::LEGACY_CONFIG_ENV).ok());
     let named = env_path.as_deref().is_some_and(|value| !value.is_empty());
     let home = std::env::var("HOME").ok();
-    let path = config::resolve_path(env_path.as_deref(), home.as_deref())?;
+    let xdg_config_home = std::env::var(config::XDG_CONFIG_HOME_ENV).ok();
+    let path = config::resolve_path(
+        env_path.as_deref(),
+        home.as_deref(),
+        xdg_config_home.as_deref(),
+    )?;
     if !named && !path.exists() {
         return Ok(ConfigSetup::Unconfigured {
             expected_path: path,
