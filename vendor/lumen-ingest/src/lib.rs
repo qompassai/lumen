@@ -17,7 +17,9 @@
 //! first two native readers — [`bvh`] and [`asfamc`] — which
 //! read foreign bytes into a [`motion::SourceMotion`] and
 //! call [`retarget::ingest`] (SMD and VMD remain later
-//! phases).
+//! phases). The FBX rung adds [`fbx`], a scene reader:
+//! hierarchy, geometry, materials, skinning, and animation
+//! curves into a typed scene plus its census record.
 //! Ingestion is not canonisation: the only output is a frozen
 //! motion-clip/2 document plus its ingest record.
 //!
@@ -30,11 +32,11 @@
 //! declaration — a profile whose declared handedness
 //! contradicts its derived basis determinant does not parse.
 
-
 pub mod asfamc;
 pub mod bvh;
 pub mod census;
 pub mod export;
+pub mod fbx;
 pub mod mapping;
 pub mod math;
 pub mod mocap;

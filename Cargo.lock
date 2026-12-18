@@ -3207,6 +3207,7 @@ dependencies = [
 name = "lumen-ingest"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "lumen-engine",
  "serde_json",
 ]
