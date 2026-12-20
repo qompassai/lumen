@@ -51,6 +51,7 @@ MCP_TO_CLI = {
     "bevy_discover": "discover",
     "engine_session_replay": "engine replay",
     "sprite_info": "sprite info",
+    "sprite_motion_run": "sprite-motion run",
     "validate_atlas": "atlas validate",
     "hf_dataset_upload": "hf upload",
 }

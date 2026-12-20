@@ -100,6 +100,12 @@ sinks = ["trusted", "loopback"]
 reads = ["low"]
 sink = "trusted"
 
+# Sprite-motion host workflow (G-38): local crate computation over a
+# preset or a project clip document; nothing leaves the host.
+[tools.sprite_motion_run]
+reads = ["low"]
+sink = "trusted"
+
 [tools.validate_atlas]
 reads = ["low"]
 sink = "trusted"

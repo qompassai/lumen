@@ -92,6 +92,7 @@ fn mcp_to_cli(verb: &str) -> Option<&'static str> {
         "bevy_discover" => "discover",
         "engine_session_replay" => "engine replay",
         "sprite_info" => "sprite info",
+        "sprite_motion_run" => "sprite-motion run",
         "validate_atlas" => "atlas validate",
         "hf_dataset_upload" => "hf upload",
         _ => return None,

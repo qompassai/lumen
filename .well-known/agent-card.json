@@ -46,6 +46,7 @@
             "run_wave_declare_config",
             "run_wave_declare_wave_table",
             "sprite_info",
+            "sprite_motion_run",
             "style_apply",
             "style_list",
             "validate_atlas",
@@ -83,7 +84,7 @@
       ]
     },
     {
-      "description": "Report a project sprite's dimensions, colour type, and alpha presence, and validate a PNG against the Light Show atlas contract (sprite_info, validate_atlas).",
+      "description": "Report a project sprite's dimensions, colour type, and alpha presence, and validate a PNG against the Light Show atlas contract (sprite_info, validate_atlas, sprite_motion_run).",
       "id": "sprite-and-atlas",
       "name": "Sprites and atlases",
       "tags": [

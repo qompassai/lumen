@@ -70,6 +70,12 @@ sha2 = "0.10"
 png = "0.17"
 mlua = { version = "0.11", features = ["vendored", "lua54"] }
 asefile = "0.3"
+# Sprite-motion host wiring (G-38, 2026-12-20): the root package
+# drives lumen's own in-tree folded crates — the SFW adapter
+# (crates/lumen-sprite-motion) over the in-tree core
+# (crates/sprite-motion-core) — from src/sprite_motion.rs.
+lumen-sprite-motion = { path = "crates/lumen-sprite-motion" }
+sprite-motion-core = { path = "crates/sprite-motion-core" }
 rectangle-pack = "0.4"
 imageproc = "0.25"
 clap = { version = "4", features = ["derive"] }

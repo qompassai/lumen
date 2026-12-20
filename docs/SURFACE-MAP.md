@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 32; CLI leaf faces of the `lumen` binary 25; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 104.
+Counts: MCP tools 33; CLI leaf faces of the `lumen` binary 26; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 106.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -209,7 +209,9 @@ Counts: MCP tools 32; CLI leaf faces of the `lumen` binary 25; standalone CLI ve
 | `split` | -- | `split` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `split-tags` | -- | `split-tags` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `sprite` | -- | `sprite` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `sprite-motion` | -- | `sprite-motion` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `sprite_info` | yes | `sprite info` | yes | triple-face: ruled dual-face (rewrite #5, shared face function); also A2A-registered |
+| `sprite_motion_run` | yes | `sprite-motion run` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `style_apply` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `style_list` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `text_measure` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |

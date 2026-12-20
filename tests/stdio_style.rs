@@ -160,6 +160,7 @@ fn stdio_tools_list_includes_style_ops() {
             "run_wave_declare_config",
             "run_wave_declare_wave_table",
             "sprite_info",
+            "sprite_motion_run",
             "style_apply",
             "style_list",
             "validate_atlas",

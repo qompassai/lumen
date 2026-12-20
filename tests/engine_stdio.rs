@@ -152,7 +152,7 @@ fn tools_list_serves_32_tools_with_the_12_engine_names() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 32, "tools/list serves 32 tools: {tools:?}");
+    assert_eq!(tools.len(), 33, "tools/list serves 33 tools: {tools:?}");
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("tool name"))

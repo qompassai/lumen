@@ -218,6 +218,11 @@ enum Command {
         #[command(subcommand)]
         action: SpriteAction,
     },
+    /// Sprite-motion workflow (CLI face of sprite_motion_run).
+    SpriteMotion {
+        #[command(subcommand)]
+        action: SpriteMotionAction,
+    },
     /// Atlas validation (CLI face of validate_atlas).
     Atlas {
         #[command(subcommand)]
@@ -253,6 +258,40 @@ enum SpriteAction {
         /// Project-relative path to a .png sprite.
         #[arg(long)]
         path: String,
+    },
+}
+
+/// CLI face of `sprite_motion_run`: field-for-field the MCP request
+/// struct (preset or clips document in, sampled pose + registration out).
+#[derive(Subcommand)]
+enum SpriteMotionAction {
+    /// Freeze and admit a sprite-motion clip, sample it fractionally,
+    /// and build its meister registration.
+    Run {
+        /// Character the clip is admitted for.
+        #[arg(long)]
+        character_id: String,
+        /// Built-in preset clip name (Idle, Walk, Run, Jump, Attack).
+        #[arg(long)]
+        preset: Option<String>,
+        /// Project-relative clips JSON document.
+        #[arg(long)]
+        clips_path: Option<String>,
+        /// Whole-frame index to sample at.
+        #[arg(long)]
+        frame: u32,
+        /// Sub-frame progress in [0, 1].
+        #[arg(long)]
+        progress: f64,
+        /// SHA-256 (lowercase hex) of the rig's canonical form.
+        #[arg(long)]
+        rig_hash: String,
+        /// SHA-256 (lowercase hex) of a source-art artefact (repeatable).
+        #[arg(long)]
+        art_hash: Vec<String>,
+        /// Freeze-chain provenance for the registration.
+        #[arg(long)]
+        provenance: String,
     },
 }
 
@@ -1365,6 +1404,18 @@ fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
     }
 }
 
+/// The shared face behind `sprite_motion_run` and
+/// `lumen sprite-motion run`: one library workflow, two surfaces.
+fn sprite_motion_run_face(
+    root: &Path,
+    req: lumen::sprite_motion::SpriteMotionRunRequest,
+) -> Result<String, String> {
+    match lumen::sprite_motion::run_sprite_motion(root, &req) {
+        Ok(result) => Ok(ok_json(&result)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 fn validate_atlas_face(root: &Path, path: &str) -> Result<String, String> {
     match validate_atlas(root, path) {
         Ok(info) => Ok(ok_json(&info)),
@@ -1513,6 +1564,20 @@ impl Lumen {
             Err(e) => return err_json(e),
         };
         sprite_info_face(&root, &req.path).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Run lumen's sprite-motion workflow over its in-tree folded crates: load a candidate clip (built-in preset by name, or a project-relative clips JSON document), freeze and admit it through the SFW adapter (lumen-sprite-motion over sprite-motion-core), sample it fractionally through the core's Fritsch-Butland sampler, and build the character's meister registration. Returns the spec hash, the sampled pose, and the registration manifest. Invalid input is refused by name."
+    )]
+    fn sprite_motion_run(
+        &self,
+        Parameters(req): Parameters<lumen::sprite_motion::SpriteMotionRunRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        sprite_motion_run_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2781,6 +2846,38 @@ fn run_cli_sprite(action: SpriteAction) -> i32 {
     }
 }
 
+/// CLI runner for the `sprite-motion` face group.
+fn run_cli_sprite_motion(action: SpriteMotionAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        SpriteMotionAction::Run {
+            character_id,
+            preset,
+            clips_path,
+            frame,
+            progress,
+            rig_hash,
+            art_hash,
+            provenance,
+        } => {
+            let req = lumen::sprite_motion::SpriteMotionRunRequest {
+                character_id,
+                preset,
+                clips_path,
+                frame,
+                progress,
+                rig_hash,
+                art_hashes: art_hash,
+                provenance,
+            };
+            print_face(sprite_motion_run_face(&root, req))
+        }
+    }
+}
+
 /// CLI runner for the `atlas` face group.
 fn run_cli_atlas(action: AtlasAction) -> i32 {
     let root = match project_root() {
@@ -2972,6 +3069,7 @@ async fn run_cli(command: Command) -> i32 {
             | Command::Discover { .. }
             | Command::Engine { .. }
             | Command::Sprite { .. }
+            | Command::SpriteMotion { .. }
             | Command::Atlas { .. }
             | Command::Hf { .. }
     ) {
@@ -2983,6 +3081,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
             Command::Engine { action } => run_cli_engine(action),
             Command::Sprite { action } => run_cli_sprite(action),
+            Command::SpriteMotion { action } => run_cli_sprite_motion(action),
             Command::Atlas { action } => run_cli_atlas(action),
             Command::Hf { action } => run_cli_hf(action).await,
             _ => unreachable!("guarded by matches! above"),
@@ -2997,6 +3096,7 @@ async fn run_cli(command: Command) -> i32 {
         | Command::Discover { .. }
         | Command::Engine { .. }
         | Command::Sprite { .. }
+        | Command::SpriteMotion { .. }
         | Command::Atlas { .. }
         | Command::Hf { .. } => unreachable!("handled above"),
         Command::Split {
