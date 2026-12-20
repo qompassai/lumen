@@ -1,0 +1,24 @@
+# lumen-sprite-motion -- lumen's SFW host adapter over lumen's own
+# in-tree sprite-motion-core (crates/sprite-motion-core in this repo).
+#
+# Lineage: folded under the Owner ruling of 2026-12-19 (see the core
+# crate's manifest). Every file under src/ and tests/ is byte-identical
+# to the Qompass sprite-motion workspace's crates/lumen-sprite-motion
+# at branch pax/meister-registration-20261219, commit 255d6e2; the
+# adapter's `sprite-motion-core` dependency now resolves to lumen's
+# in-tree copy instead of the source workspace's crate. This manifest
+# is the only difference (explicit package fields for lumen's root
+# workspace, as in the core crate's manifest).
+[package]
+name = "lumen-sprite-motion"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Lumen (SFW) host adapter for sprite-motion: project/asset registry wiring and workflow entry points over lumen's in-tree sprite-motion-core. Thin wiring only; no motion logic lives here."
+
+[dependencies]
+sprite-motion-core = { path = "../sprite-motion-core" }
+
+[lints]
+workspace = true

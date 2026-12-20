@@ -1,0 +1,37 @@
+# sprite-motion-core -- lumen's own in-tree copy of the sprite-motion
+# core, folded under the Owner ruling of 2026-12-19 (sprite-motion
+# folded into the fleet engines/makers, each with its OWN in-tree
+# implementation, no cross-org shared-core dependency).
+#
+# Lineage: every file under src/ and tests/ is byte-identical to the
+# Qompass sprite-motion workspace's crates/sprite-motion-core at
+# branch pax/meister-registration-20261219, commit 255d6e2 (primo
+# ~/.GH/Qompass/sprite-motion). This manifest is the only difference:
+# explicit package fields for lumen's root workspace (which carries
+# no [workspace.package]) and the clippy lints stated explicitly
+# below, reproducing the source workspace's [workspace.lints.clippy]
+# verbatim, with one named exception: lumen's pinned toolchain
+# (nightly-2026-09-25) puts clippy::manual_is_multiple_of in
+# clippy::all, while the source workspace's pinned toolchain
+# (nightly-2026-10-30), under which this code is clippy-clean,
+# does not flag it. The byte-identical sources use `%` remainder
+# checks, so that single lint is allowed here in the manifest --
+# the one file designated to differ -- rather than by editing a
+# folded source file. (Cargo does not allow a [lints] workspace
+# inheritance and a per-lint override in the same manifest, hence
+# the explicit table.) Following the torogao bundled-copy precedent
+# (torogao-sprite-motion-core, pax/sprite-motion-separation-20261219):
+# lumen carries no dependency into the sprite-motion workspace, and
+# that workspace carries none into lumen.
+[package]
+name = "sprite-motion-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Framework-free core for 2D sprite motion: rigs, calibration, motion filtering, clips, frame editing, and deterministic sprite-sheet/atlas export. Clean-room estate implementation."
+
+[lints.clippy]
+all = "deny"
+pedantic = "warn"
+manual_is_multiple_of = { level = "allow", priority = 1 }
