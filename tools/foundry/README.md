@@ -18,8 +18,12 @@ Phase 1 census of record.
 | `measure_factory.py` | The factory-route landmark instrument: reads a factory GLB (merged body + skeleton; parts recovered from skin weights) and emits the 27-landmark set in stature fractions. One instrument measures control and candidates alike. |
 | `gate.py` | The factory-route gate (below). |
 | `foundry_build.py` | The hand-runnable driver: convert + build one character. |
+| `spring_profiles.json` | `foundry-spring-profiles/1` — the Physics Atelier named spring profiles (per-part presets × feel tiers), landed as data under the Owner's 2026-12-19 ADAPT ruling. Values transcribed verbatim from the tool's source; provenance and the licence-absence note are in the file's `source` block. |
+| `derive_springs.py` | The R-6 named-profile deriver: resolves a spec's `physics.spring_profile_ref.named_profiles` (`atelier:<preset>/<feel>`) into the derivation record — derived values, bound by reference, never copied into the spec. CLI + importable `derive()`. |
+| `probe_springs.py` | The R-6 named-profile probe: hand-computed fixtures from the mechanism census, refusal controls (unknown preset/feel, malformed ref, undeclared region), the identity-feel invariant, and a determinism check. |
 | `deltas/` | Reference deltas: `template-female-165.json` (♀ at 1.65 m), `template-male-178.json` (♂ at 1.78 m). |
 | `reference/prima_spec.json` | The canonical reference spec (Prima, batch-1 production character) — the gate's control input and the canonical frame's spec of record. |
+| `reference/springs_named_profile_spec.json` | Demo spec for the springs route: three declared regions bound to named profiles (not a production character spec). |
 
 ## The two frames, honestly
 
@@ -66,6 +70,41 @@ spec's `proportion_projection` block. Nothing is silently dropped:
   quantity the converter transfers. Both figures are carried in the
   projection's `definition_notes`.
 
+## Springs — R-6 named profiles (Physics Atelier)
+
+The factory's R-6 spring derivation gains a named-profile route.
+A spec binds regions by reference —
+
+```json
+"physics": {
+  "soft_tissue_regions": ["thigh", "belly", "hip"],
+  "spring_profile_ref": {"named_profiles": {
+    "thigh": "atelier:thigh/standard",
+    "belly": "atelier:belly/very_soft",
+    "hip":   "atelier:hip/firm"}}}
+```
+
+— and `derive_springs.py` resolves each name against
+`spring_profiles.json`: the per-part presets (arm / thigh / belly /
+hip, with the hip left/right side spreads) × the four feel tiers
+(soft / very_soft / standard / firm — the source's indices 0–3,
+kept stable as the source keeps them). The derivation is the tool's
+own `applyMotion()` arithmetic (reach from the spec's height,
+per-axis multiplier matrices, angular spring at ×0.65, damping
+deltas under the source's caps), and the record it emits carries
+the canon pin (spec + profiles hashes) and the R-8-style
+declaration chain. Declared regions with no named profile are
+recorded UNBOUND — named, never defaulted; unknown names refuse.
+
+Boundaries, stated plainly: this is the *named-profile* route.
+The defaults-table route (`spring_profile_ref.keys` against
+one-import-defaults/1, softbody payload + SoftbodySim step-response
+probe) stays with the fleet derivers, unchanged. The derived sets
+here are the PMX authoring parameter set; emitting PMX rigid/joint
+records from them is the factory's follow-on step, not this
+landing's. Per-vertex costume mode from the same source is
+REFERENCE only (assessment ruling) and is not in the table.
+
 ## Use
 
 ```sh
@@ -75,6 +114,15 @@ python3 foundry_build.py --template proportion-template-female.json \
 
 # the gate: control + both references, 27 landmarks each
 python3 gate.py --out build/gate
+
+# springs: derive a spec's named profiles (no Blender needed)
+python3 derive_springs.py reference/springs_named_profile_spec.json \
+    build/spring_derivation.json
+python3 foundry_build.py --spec reference/springs_named_profile_spec.json \
+    --out build/springs --springs-only
+
+# the springs probe: fixtures + refusal controls + determinism
+python3 probe_springs.py
 ```
 
 Blender is resolved via `$FOUNDRY_BLENDER`, else
@@ -102,3 +150,11 @@ pipeline calls the kit yet (no lumen `LumenSpriteTo3D` / torogao
 foundry integration) — that integration is a follow-on commission in
 each tree. The kit's own route (converter → builder → instrument →
 gate) is complete and gated here.
+
+Springs residuals: the named-profile derivation emits the derived
+PMX parameter set in its record; PMX rigid/joint record emission
+from those sets, and the helper-bone local-jiggle authoring pattern
+(the assessment's second adoptable mechanism), are follow-on work,
+not this landing. The torogao tree carries its own equivalent of
+the profiles + derivation under the separation doctrine — landed
+by its own lane, gated independently; nothing here is shared code.

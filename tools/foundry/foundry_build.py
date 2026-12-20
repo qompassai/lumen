@@ -11,6 +11,10 @@ Build one character through the factory route, by hand:
     python3 foundry_build.py --spec reference/prima_spec.json \
         --out build/control
 
+    # springs only (R-6 named profiles; no Blender build):
+    python3 foundry_build.py --spec reference/springs_named_profile_spec.json \
+        --out build/springs --springs-only
+
 Runs the converter (template mode), then the D-654 builder under
 Blender, and verifies the build record. Blender is found at
 $FOUNDRY_BLENDER, else /opt/Blender/bin/blender, else `blender` on
@@ -72,6 +76,11 @@ def main(argv=None):
     ap.add_argument("--spec")
     ap.add_argument("--out", required=True)
     ap.add_argument("--blender")
+    ap.add_argument("--derive-springs", action="store_true",
+                    help="also derive the spec's named spring profiles "
+                         "(R-6) into <out>/spring_derivation.json")
+    ap.add_argument("--springs-only", action="store_true",
+                    help="derive springs only; do not run the builder")
     a = ap.parse_args(argv)
     spec_path = a.spec
     if a.template:
@@ -90,6 +99,28 @@ def main(argv=None):
         print("foundry_build: derived spec ->", spec_path)
     if not spec_path:
         ap.error("give --spec or --template/--delta")
+    if a.derive_springs or a.springs_only:
+        os.makedirs(a.out, exist_ok=True)
+        import hashlib
+
+        import derive_springs
+        with open(spec_path, "rb") as f:
+            spec_bytes = f.read()
+        profiles, profiles_hash = derive_springs.load_profiles()
+        try:
+            record = derive_springs.derive(
+                json.loads(spec_bytes), profiles,
+                spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
+                profiles_sha256=profiles_hash)
+        except derive_springs.SpringRefusal as e:
+            raise SystemExit("foundry_build: springs REFUSAL: %s" % e)
+        out_path = os.path.join(a.out, "spring_derivation.json")
+        with open(out_path, "wb") as f:
+            f.write(derive_springs.record_bytes(record))
+        print("foundry_build: spring derivation ->", out_path,
+              "regions:", ", ".join(sorted(record["regions"])))
+        if a.springs_only:
+            return 0
     build(spec_path, a.out, a.blender)
     return 0
 
