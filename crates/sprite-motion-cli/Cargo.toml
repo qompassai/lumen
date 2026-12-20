@@ -1,0 +1,30 @@
+# sprite-motion-cli -- folded into lumen with the rest of the sprite-motion
+# workspace under the Owner ruling of 2026-12-20 (extension of the
+# 2026-12-19 fold; see the core crate's manifest).
+#
+# Lineage: every file under src/ and tests/ is byte-identical to the
+# Qompass sprite-motion workspace's crates/sprite-motion-cli at branch
+# pax/meister-registration-20261219, commit 255d6e2 (primo
+# ~/.GH/Qompass/sprite-motion). This manifest is the only difference:
+# explicit package fields for lumen's root workspace (which carries
+# no [workspace.package]), as in the core crate's manifest; the
+# crate's `sprite-motion-core` dependency resolves to lumen's
+# in-tree copy.
+
+[package]
+name = "sprite-motion-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Command-line surface over sprite-motion-core: inspect rigs and clips, freeze motion data, and export sprite sheets with a JSON atlas."
+
+[[bin]]
+name = "sprite-motion"
+path = "src/main.rs"
+
+[dependencies]
+sprite-motion-core = { path = "../sprite-motion-core" }
+
+[lints]
+workspace = true
