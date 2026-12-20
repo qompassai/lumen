@@ -1,0 +1,29 @@
+[package]
+name = "lumen-avatar-transfer"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-avatar-transfer: avatar-to-avatar transfer for lumen, implemented in-tree — the transfer model and pipeline from the recovered specification, bound to lumen's factory GLB/VRM avatars (glTF scene graph, skins, morph-target panels, VRMC_vrm humanoid map)."
+
+# Standalone workspace, following the lumen-factory / lumen-rig-core /
+# boneguide precedent in this tree: this crate is deliberately NOT a
+# member of the lumen root workspace.
+[workspace]
+
+[dependencies]
+# In-tree implementation (Owner's engine-separation doctrine,
+# 2026-12-19): the transfer capability lives in lumen's own tree
+# with no cross-org or shared-core dependency. The model, matching,
+# transfer pipeline, and humanoid autofix under src/ are lumen's own
+# implementation of the recovered specification (SPEC.md in the
+# programme record dayzuke-dat-adapt-20261219).
+lumen-factory = { path = "../lumen-factory" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+# The gate verifies transferred GLBs through lumen's own panel census.
+lumen-facestate = { path = "../lumen-facestate" }
+
+[lints.rust]
+unsafe_code = "forbid"
