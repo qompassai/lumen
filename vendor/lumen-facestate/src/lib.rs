@@ -23,11 +23,32 @@
 //! fixture bytes torogao-format gates on, so drift between
 //! the two engines' bundles fails a gate instead of
 //! shipping.
+//!
+//! The crate also carries lumen's own implementations of
+//! the two DFEC mechanisms (gesture-matrix generation,
+//! [`gesture_matrix`], and the affected-vertex thumbnail
+//! mask, [`affected_mask`]) from the DFEC lane's spec of
+//! record (Owner ruling D14, 2026-12-19), written for
+//! lumen under the engine separation doctrine
+//! (2026-12-19): the spec is the shared contract, the
+//! implementations are separate, and this bundle depends
+//! on no other engine's tree. Equivalence with the
+//! torogao-side build is proven by gate, not by sharing
+//! code: the matrix canonical-text freeze hash and the
+//! mask's bit-exact oracle agreement reproduce the
+//! torogao-side numbers exactly.
 
+pub mod affected_mask;
 pub mod error;
 pub mod facestate;
+pub mod gesture_matrix;
 pub mod limits;
 
+pub use affected_mask::{
+    DARKEN_FLOOR, FULL_WEIGHT_FRACTION, INSIDE_TOLERANCE, MIN_DOUBLE_AREA, MaskField, MaskInput,
+    RECT_FRACTION, ViewportRect, WEIGHT_DEAD_ZONE, ZOOM_PADDING, affected_rect, composite_in_place,
+    compute_mask, darken_factor, vertex_weights, zoom_rect,
+};
 pub use error::{FacestateError, FacestateResult};
 pub use facestate::{
     BakedLine, BlinkDeclaration, BlinkRule, LIPSYNC_FORMAT, LineSequence, LipsyncAsset, LipsyncKey,
@@ -36,4 +57,10 @@ pub use facestate::{
     blink_suppressed, canonical_json, census_from_glb, parse_baked_line, parse_line_sequence,
     parse_panel_census, parse_recipe_table, player_load, player_sample, q6, require_valid,
     value_sha256, verify_table,
+};
+pub use gesture_matrix::{
+    CELL_COUNT, Condition, ExistingParam, GESTURE_COUNT, GESTURE_NAMES, GestureGrid,
+    LAYER_BASE_NAME, LayerSpec, MatrixConfig, PARAM_LEFT, PARAM_RIGHT, ParamKind, STATE_STEP_X,
+    STATE_STEP_Y, StateSpec, TransitionSpec, canonical_index, cell_index, generate_layer,
+    unique_layer_name,
 };
