@@ -3122,6 +3122,7 @@ version = "0.1.0"
 dependencies = [
  "lumen-exposure",
  "lumen-facestate",
+ "naga",
  "serde_json",
  "sha2",
 ]
@@ -3258,6 +3259,7 @@ dependencies = [
  "indicatif",
  "lumen-sprite-motion",
  "mlua",
+ "naga",
  "notify",
  "ort",
  "png 0.17.16",

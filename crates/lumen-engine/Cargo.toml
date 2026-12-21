@@ -17,6 +17,14 @@ path = "../../vendor/lumen-engine/src/lib.rs"
 # the clip census gate, 2026-11-30).
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
+# The clip validator's shader gate (parity cure, 2026-12-20):
+# full Naga parse + validation of clip shader modules, with
+# SPIR-V emission for the freeze block's `shader_spirv`
+# hashes. The version is pinned to torogao-format's — the
+# SPIR-V hash is defined across the pinned writer, so the
+# two engines' validators must run the same Naga; a bump is
+# a format event on both sides, never a local refresh.
+naga = { version = "30.0.2", features = ["wgsl-in", "spv-out"] }
 # The exposure-sheet track model (OpenToonz Item 1): a
 # self-contained shared-core crate this engine bundles; the
 # census and resolution live there, the clip validator and

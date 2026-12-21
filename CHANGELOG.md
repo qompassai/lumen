@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **Clip-validator Naga gate (shader programme Addendum B
+  cure, 2026-12-20)** — lumen's side of the shared
+  `torogao-motion-clip/2` contract now validates shader
+  modules at torogao parity: `clip::naga_validate` runs a
+  full Naga parse + validation (`ValidationFlags::all()`
+  minus bindings/struct-layouts, `Capabilities::all()`,
+  naga 30.0.2 `wgsl-in`/`spv-out`, pin-matched to
+  torogao-format) as the last step of shader-module
+  validation, refusing as `TG-CLIP-SHADER-NAGA`; freeze
+  records the SPIR-V word-stream SHA-256 as `shader_spirv`
+  and validation holds a recorded value to exact
+  reproduction (`TG-CLIP-FREEZE-SPIRV-MISMATCH`); freezes
+  without the field (pre-gate) still validate. The prior
+  substring contract scan stays as the earlier,
+  cheaper refusal layer. The root package compiles the
+  same `vendor/` sources as modules, so the naga pin is
+  declared in the root manifest too. Fixtures:
+  `crates/lumen-engine/tests/clip_shader_naga.rs` — five
+  miss classes the substring scan passes (undeclared
+  identifier, syntax error, type mismatch, duplicate
+  definition, assignment to a uniform) refuse at the new
+  gate, each proven a miss by a replica of the old scan;
+  torogao's frozen shader golden (embedded inline, per
+  the segments-census precedent) validates with its
+  freeze hash and SPIR-V hash reproducing exactly, and
+  torogao's naga-invalid fixture refuses with the same
+  code. Record: shader-capability-20261220/RECORD.md,
+  Addendum B landing section. Branch
+  `pax/lumen-naga-gate-20261220`.
+
 - Fleet shape cure (2026-12-11): identity stamps in `server.json` and `.well-known/agent-card.json` refreshed to the current main tip (`27da6c0`). No code or tool-surface change.
 - **Visual evaluator bundle (veval)** — lumen bundles
   the visual-evaluator shared core as `lumen-veval`

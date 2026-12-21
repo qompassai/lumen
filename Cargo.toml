@@ -67,6 +67,12 @@ base64 = "0.22"
 # The generation lane folded from atelier (D-143): sha2 pins model
 # admission hashes; png reads generated-image dimensions directly.
 sha2 = "0.10"
+# Naga (shader programme Addendum B cure, 2026-12-20): the
+# vendored clip validator parses + validates WGSL and emits
+# SPIR-V; the root package compiles the same vendor/ sources
+# as modules, so the pin is declared here as well as in
+# crates/lumen-engine (pin parity with torogao-format).
+naga = { version = "30.0.2", features = ["wgsl-in", "spv-out"] }
 png = "0.17"
 mlua = { version = "0.11", features = ["vendored", "lua54"] }
 asefile = "0.3"
