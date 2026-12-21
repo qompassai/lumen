@@ -1,0 +1,20 @@
+[package]
+name = "lumen-fit"
+version = "0.1.0"
+edition = "2024"
+description = "Character-fitting instruments for the lumen factory: two-direction surface agreement, band section profiles, morph sweeps, bounded least-squares proposals, and guarded foundry-spec writes. Clean-room implementations of the SK-0687 fitting operations."
+license = "Apache-2.0"
+
+[workspace]
+
+[dependencies]
+gltf = { version = "1", features = ["extras"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"
