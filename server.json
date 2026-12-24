@@ -5,7 +5,10 @@
       "ai.qompass/identity": {
         "about": "https://qompass.ai/about",
         "contact": "mailto:map@qompass.ai",
+        "cratesIoMaintainer": "https://crates.io/users/PhaedrusFlow",
+        "githubMaintainer": "https://github.com/PhaedrusFlow",
         "githubOrganization": "https://github.com/qompassai",
+        "gitlabMaintainer": "https://gitlab.com/PhaedrusFlow",
         "huggingFace": "https://huggingface.co/qompass",
         "mcpCatalog": "https://qompass.ai/solutions/mcp-servers/",
         "orcid": "https://orcid.org/0000-0002-0302-4812",
@@ -13,9 +16,9 @@
         "zenodoCommunity": "https://zenodo.org/communities/qompassai"
       },
       "ai.qompass/lumen/generated-from": {
-        "date": "2026-12-23",
-        "generator": "gunsmith 0.15.0",
-        "sourceCommit": "e99cfc9"
+        "date": "2026-12-24",
+        "generator": "gunsmith 0.16.0",
+        "sourceCommit": "38cfbc4"
       }
     }
   },
@@ -28,7 +31,7 @@
       "transport": {
         "type": "stdio"
       },
-      "version": "0.3.0"
+      "version": "0.4.0"
     }
   ],
   "repository": {
