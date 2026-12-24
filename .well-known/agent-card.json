@@ -7,7 +7,7 @@
           "generatedFrom": {
             "date": "2026-12-24",
             "generator": "gunsmith 0.16.0",
-            "sourceCommit": "3fe8613f"
+            "sourceCommit": "30571d4"
           },
           "implementation": "rmcp",
           "interface": "mcp",
