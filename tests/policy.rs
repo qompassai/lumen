@@ -124,6 +124,9 @@ fn modern_meta() -> Value {
 /// JSON-RPC responses for the tool calls, in order.
 fn stdio_session(project: &std::path::Path, calls: &[(&str, Value)]) -> Vec<Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_lumen"))
+        // --profile full: this suite exercises the full registered
+        // surface; a bare launch serves the core profile (0.5.0).
+        .args(["--profile", "full"])
         .env_remove("LUMEN_POLICY")
         .env_remove("LUMEN_ALLOW_REMOTE_BRP")
         // The folded generation lane reads a default config from

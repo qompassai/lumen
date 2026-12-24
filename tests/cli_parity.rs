@@ -60,7 +60,11 @@ const REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 impl RawServer {
     fn spawn(project: &Path) -> RawServer {
         let mut child = Command::new(lumen_bin())
+            // --profile full: this suite exercises the full registered
+            // surface; a bare launch serves the core profile (0.5.0).
+            .args(["--profile", "full"])
             .env_remove("LUMEN_POLICY")
+            .env_remove("XDG_CONFIG_HOME")
             .env_remove("LUMEN_ALLOW_REMOTE_BRP")
             .env_remove("LUMEN_CONFIG")
             .env_remove("ATELIER_CONFIG")
@@ -147,6 +151,10 @@ struct CliOutcome {
 fn run_cli(project: &Path, args: &[&str]) -> CliOutcome {
     let output = Command::new(lumen_bin())
         .args(args)
+        // XDG_CONFIG_HOME outranks HOME in the generation lane's
+        // config search; a session env would leak the user's real
+        // config into the unconfigured-parity tests (2026-12-23).
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("LUMEN_POLICY")
         .env_remove("LUMEN_ALLOW_REMOTE_BRP")
         .env_remove("LUMEN_CONFIG")

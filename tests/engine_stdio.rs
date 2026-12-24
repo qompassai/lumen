@@ -39,6 +39,9 @@ const REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 impl RawServer {
     fn spawn(project: &std::path::Path) -> RawServer {
         let mut child = Command::new(lumen_bin())
+            // --profile full: this suite exercises the full registered
+            // surface; a bare launch serves the core profile (0.5.0).
+            .args(["--profile", "full"])
             .env_remove("LUMEN_POLICY")
             .env_remove("LUMEN_ALLOW_REMOTE_BRP")
             .env_remove("ATELIER_CONFIG")

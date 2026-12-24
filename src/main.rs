@@ -44,6 +44,14 @@
 //! 2026-11-29 — the rename client registries had attributed to
 //! D-1041 (2026-11-05) had never landed in this source. Images only (D-144/D-145) — no video or music
 //! tools existed in atelier or are added here.
+//!
+//! As of 0.5.0 the server carries tool profiles (the core diet,
+//! 2026-12-23): a bare launch serves the CORE profile — the eleven
+//! D-143 fold tools, the server's everyday surface, inside the
+//! 2,500-token tools/list budget — and `--profile full` serves the
+//! complete registered surface. Tool definitions are identical
+//! under both profiles; the profile only selects which registered
+//! tools are listed and callable.
 
 #![forbid(unsafe_code)]
 
@@ -86,6 +94,63 @@ use rmcp::{
     transport::async_rw::AsyncRwTransport,
 };
 
+/// The tool profile a bare (subcommand-less) launch serves.
+///
+/// `Core` is the compiled default: the eleven D-143 fold tools
+/// (the original lumen seven plus the atelier generation four) —
+/// the everyday surface an MCP consumer needs, sized to the
+/// 2,500-token tools/list budget. `Full` serves every registered
+/// tool, including the canon factory, the engine session tools,
+/// and the backup/ingest specialists. The profile selects among
+/// registered tools only: definitions, the policy gate, and tool
+/// behaviour are identical under both profiles.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum Profile {
+    /// The eleven fold tools only (default).
+    #[default]
+    Core,
+    /// Every registered tool.
+    Full,
+}
+
+impl Profile {
+    /// The profile's wire name, for error payloads.
+    fn name(self) -> &'static str {
+        match self {
+            Profile::Core => "core",
+            Profile::Full => "full",
+        }
+    }
+
+    /// Whether this profile serves the named tool.
+    fn admits(self, tool: &str) -> bool {
+        match self {
+            Profile::Full => true,
+            Profile::Core => CORE_TOOLS.contains(&tool),
+        }
+    }
+}
+
+/// The core profile's tool set: exactly the eleven tools pinned
+/// byte-for-byte by the D-143 fold baselines
+/// (`tests/generation.rs::fold_tools_list_matches_both_baselines`).
+/// Measured served cost of this set: 2,217 tokens (cl100k over
+/// `json.dumps(tools)`), inside the 2,500 budget with the
+/// definitions — prose included — untouched.
+pub const CORE_TOOLS: &[&str] = &[
+    "bevy_discover",
+    "lumen_img2img",
+    "lumen_models",
+    "lumen_status",
+    "lumen_txt2img",
+    "sprite_info",
+    "style_apply",
+    "style_list",
+    "validate_atlas",
+    "vrm_grade",
+    "vrm_inspect",
+];
+
 #[derive(Parser)]
 #[command(
     name = "lumen",
@@ -93,6 +158,14 @@ use rmcp::{
     about = "Lux in motu — sprite artistry MCP server and pipeline CLI"
 )]
 struct Cli {
+    /// Tool profile for the MCP server (ignored by subcommands):
+    /// `core` serves the eleven fold tools, `full` serves every
+    /// registered tool. Deliberately NOT a global arg: the ingest
+    /// and sprite-motion CLI faces carry their own `--profile`
+    /// (a skeleton-profile document path), and a global flag of
+    /// the same name would collide with them.
+    #[arg(long, value_enum, default_value_t = Profile::Core)]
+    profile: Profile,
     /// Subcommand. With none, serves the MCP server on stdio.
     #[command(subcommand)]
     command: Option<Command>,
@@ -663,6 +736,8 @@ pub const ENGINE_SESSIONS_MAX: usize = 8;
 #[derive(Debug, Clone)]
 pub struct Lumen {
     tool_router: ToolRouter<Self>,
+    /// The tool profile this process serves (core or full).
+    profile: Profile,
     /// Policy check run before every tools/call; shared by clones so the
     /// session's label history is one per server process.
     enforcer: Arc<Enforcer>,
@@ -1535,7 +1610,7 @@ fn usage_error(message: &str) -> i32 {
 
 #[tool_router]
 impl Lumen {
-    pub fn new(enforcer: Arc<Enforcer>, generation: GenerationState) -> Self {
+    pub fn new(enforcer: Arc<Enforcer>, generation: GenerationState, profile: Profile) -> Self {
         let mut tool_router = Self::tool_router();
         // The MCP Apps link (SEP-1865): engine_session_status is
         // the view's primary backing tool; its DEFINITION carries
@@ -1545,6 +1620,7 @@ impl Lumen {
         }
         Self {
             tool_router,
+            profile,
             canon_roll: Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new())),
             enforcer,
             generation,
@@ -2443,6 +2519,19 @@ impl ServerHandler for Lumen {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        if !self.profile.admits(&request.name) {
+            return Ok(CallToolResult::error(
+                serde_json::json!({
+                    "error": "tool_not_in_profile",
+                    "tool": request.name,
+                    "profile": self.profile.name(),
+                    "detail": "this tool is not served under the core profile; relaunch the server with --profile full",
+                })
+                .to_string()
+                .into_contents(),
+            )
+            .into());
+        }
         if let Err(denial) = self
             .enforcer
             .admit(&request.name, request.arguments.as_ref())
@@ -2477,7 +2566,12 @@ impl ServerHandler for Lumen {
             .is_some_and(|version| version >= ProtocolVersion::V_2026_07_28);
         Ok(ListToolsResult {
             result_type: Some(ResultType::COMPLETE),
-            tools: self.tool_router.list_all(),
+            tools: self
+                .tool_router
+                .list_all()
+                .into_iter()
+                .filter(|tool| self.profile.admits(&tool.name))
+                .collect(),
             meta: None,
             next_cursor: None,
             ttl_ms: supports_cache_hints.then_some(0),
@@ -3195,7 +3289,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     }
-    let handler = Lumen::new(Arc::new(Enforcer::new(policy)), generation);
+    let handler = Lumen::new(Arc::new(Enforcer::new(policy)), generation, cli.profile);
     serve_modern(handler).await
 }
 

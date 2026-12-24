@@ -49,6 +49,10 @@ fn modern_meta() -> Value {
 /// returning the registered tool names.
 fn registered_tool_names(project: &std::path::Path) -> BTreeSet<String> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_lumen"))
+        // The census subject is the full registered surface the
+        // card declares; since 0.5.0 a bare launch serves the
+        // core profile, so the census spawns --profile full.
+        .args(["--profile", "full"])
         .env_remove("LUMEN_POLICY")
         .env_remove("LUMEN_ALLOW_REMOTE_BRP")
         .env_remove("ATELIER_CONFIG")

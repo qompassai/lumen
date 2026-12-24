@@ -49,6 +49,10 @@ fn modern_meta() -> Value {
 /// with `_meta` stamped in. Returns the JSON-RPC replies in order.
 fn stdio_session(env: &[(&str, &std::ffi::OsStr)], requests: &[(&str, Value)]) -> Vec<Value> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_lumen"));
+    // --profile full: the fold census and parity sessions run
+    // against the full registered surface; a bare launch serves
+    // the core profile (0.5.0).
+    command.args(["--profile", "full"]);
     command
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())
