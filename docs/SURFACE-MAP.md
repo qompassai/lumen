@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 33; CLI leaf faces of the `lumen` binary 26; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 106.
+Counts: MCP tools 35; CLI leaf faces of the `lumen` binary 28; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 108.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -130,6 +130,8 @@ Counts: MCP tools 33; CLI leaf faces of the `lumen` binary 26; standalone CLI ve
 | `canon_gate` | yes | `canon gate` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `canon_generate` | yes | `canon generate` | -- | ruled dual-face (rewrite #5, shared face function); field-set identical, representation differs (MCP nested required params object vs CLI flat optional flags; typed arrays vs JSON-text/@path) |
 | `canon_resolve` | yes | `canon resolve` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `cel_census` | yes | `cel census` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `cel_render` | yes | `cel render` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `clean` | -- | `clean` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `color_usage` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `compare_frames` | -- | -- | yes | A2A-only pipeline verb: no MCP counterpart -- ruled by this map (T4) |

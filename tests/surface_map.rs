@@ -77,6 +77,8 @@ fn enum_variants(text: &str, enum_name: &str) -> Vec<String> {
 
 fn mcp_to_cli(verb: &str) -> Option<&'static str> {
     Some(match verb {
+        "cel_census" => "cel census",
+        "cel_render" => "cel render",
         "canon_resolve" => "canon resolve",
         "canon_gate" => "canon gate",
         "canon_generate" => "canon generate",
@@ -198,9 +200,10 @@ fn render() -> String {
         }
     }
 
-    let containers: [(&str, &str, &str); 5] = [
+    let containers: [(&str, &str, &str); 6] = [
         ("Policy", "PolicyAction", "policy"),
         ("Canon", "CanonAction", "canon"),
+        ("Cel", "CelAction", "cel"),
         ("Ingest", "IngestAction", "ingest"),
         ("Gen", "GenAction", "gen"),
         ("RunWave", "RunWaveAction", "run-wave"),

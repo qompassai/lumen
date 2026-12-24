@@ -3093,6 +3093,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-cel"
+version = "0.1.0"
+dependencies = [
+ "image 0.25.10",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-composite"
 version = "0.1.0"
 dependencies = [
@@ -3247,7 +3257,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-mcp"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "asefile",
  "base64 0.22.1",

@@ -36,6 +36,8 @@ END = "<!-- END GENERATED SURFACE TABLES -->"
 
 # MCP verb -> CLI leaf path, for the ruled dual faces (rewrite #5).
 MCP_TO_CLI = {
+    "cel_census": "cel census",
+    "cel_render": "cel render",
     "canon_resolve": "canon resolve",
     "canon_gate": "canon gate",
     "canon_generate": "canon generate",
@@ -105,6 +107,7 @@ def extract(root: Path):
     containers = {
         "Policy": ("PolicyAction", "policy"),
         "Canon": ("CanonAction", "canon"),
+        "Cel": ("CelAction", "cel"),
         "Ingest": ("IngestAction", "ingest"),
         "Gen": ("GenAction", "gen"),
         "RunWave": ("RunWaveAction", "run-wave"),

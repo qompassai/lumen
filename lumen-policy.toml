@@ -414,6 +414,17 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Cel shading (src/cel.rs): local deterministic computation
+# over project documents; the rendered frame is written
+# inside the project root.
+[tools.cel_render]
+reads = ["low"]
+sink = "trusted"
+
+[tools.cel_census]
+reads = ["low"]
+sink = "trusted"
+
 # Ingest (src/ingest.rs). Caller-supplied documents in, frozen clip
 # out; no project files are read.
 [tools.lumen_ingest_clip]

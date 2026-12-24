@@ -11,9 +11,11 @@
 //!   over `json.dumps(tools)` — budget 2,500; full surface before
 //!   the split 8,171 tokens (33 tools, origin/main d242fdd); core
 //!   after 2,217 tokens (11 tools), definitions untouched.
-//! - `--profile full` serves all 33 registered tools, and every
-//!   core tool's definition under full is identical to its
-//!   definition under core (the split selects, it does not edit).
+//! - `--profile full` serves all 35 registered tools (33 at
+//!   0.5.0; cel_render + cel_census added by the cel
+//!   capability, 2026-12-24), and every core tool's definition
+//!   under full is identical to its definition under core
+//!   (the split selects, it does not edit).
 //! - A tools/call for a full-only tool under core is refused with
 //!   the typed `tool_not_in_profile` error, before routing.
 
@@ -163,11 +165,8 @@ fn core_is_the_default_and_stays_on_the_diet() {
 #[test]
 fn full_profile_serves_everything_and_core_definitions_are_identical() {
     let core = tools_of(&stdio_session(&[], &[("tools/list", json!({}))])[0]);
-    let full = tools_of(&stdio_session(
-        &["--profile", "full"],
-        &[("tools/list", json!({}))],
-    )[0]);
-    assert_eq!(full.len(), 33, "full profile serves the registered surface");
+    let full = tools_of(&stdio_session(&["--profile", "full"], &[("tools/list", json!({}))])[0]);
+    assert_eq!(full.len(), 35, "full profile serves the registered surface");
     for core_tool in &core {
         let name = core_tool["name"].as_str().expect("tool name");
         let full_tool = full

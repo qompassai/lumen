@@ -1,0 +1,24 @@
+[package]
+name = "lumen-cel"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen cel: the SK-0702 cel law as a deterministic CPU capability — frozen cel spec, banded toon shading of a posed mesh under a single key, inverted-hull outline, and the section-9 value-census gate. Sources live under vendor/lumen-cel/src/ (the vendoring terms of the 2026-12-02 ruling); this crate and the root package's cel_core module compile the identical text."
+
+[lib]
+name = "lumen_cel"
+path = "../../vendor/lumen-cel/src/lib.rs"
+
+[[bin]]
+name = "lumen-cel-still"
+path = "../../vendor/lumen-cel/src/bin/lumen-cel-still.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

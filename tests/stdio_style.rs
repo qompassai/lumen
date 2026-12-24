@@ -141,6 +141,8 @@ fn stdio_tools_list_includes_style_ops() {
             "canon_gate",
             "canon_generate",
             "canon_resolve",
+            "cel_census",
+            "cel_render",
             "engine_capture",
             "engine_clip_load",
             "engine_deliver_asset",

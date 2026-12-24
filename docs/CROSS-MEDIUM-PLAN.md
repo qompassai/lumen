@@ -74,7 +74,7 @@ scene record. [C] has the PMX import and GLB→ingest records that
 | Retargeting | PMX import → GLB, MMD mapping profile, `Fac_` channels; GLB → ingest record | [C] only | not on [M]; no retarget *quality* gate |
 | Emitters — 2D rig | `lumen-rig-core`: motion parser, evaluator, fade law; conformance fixtures; GL same-route oracle | [C] (93 tests at 1.0.0, per `MOTION-EVALUATOR.md`), oracle on [M] | model format-token divergence still open |
 | Emitters — 3D | GLB, VRM | [C], [D] (`vrm_grade`, `vrm_inspect`) | FBX / USD adapters not built |
-| Emitters — cel, GIF, composite | sprite/tag animation export in `src/export.rs`, `src/animation.rs` | [C] | `export_tag_animations` not registered as a tool; no 3D→cel or 3D→sprite emitter |
+| Emitters — cel, GIF, composite | sprite/tag animation export in `src/export.rs`, `src/animation.rs`; the cel core (`vendor/lumen-cel`) behind `cel_render` / `cel_census` | [C] | `export_tag_animations` not registered as a tool; no 3D→sprite emitter; ~~no 3D→cel emitter~~ — the 3D→cel emitter LANDED 2026-12-24 (lumen 0.6.0; see the Cel row in §2.4) |
 | Audio stack | none | — | see family A |
 | Torogao consumption contract | motion-format hand-off closed (G-L1); **no** contract for GLB + clip + skeleton def + channels, which is what the renderer actually loads | [C] | see family X |
 
@@ -206,7 +206,7 @@ it, nothing neural touches the artifact. Per medium in scope:
 | 2D rig (puppet) | pose and in-between candidates; texture drafts | rig model, parameter curves, fade law, evaluation (`lumen-rig-core`) | curve fit → motion file; texture accept → atlas | conformance suite + same-route oracle; bar comparison by the instrument's timing chart | evaluator gated; **bar comparison unverified** |
 | Sprite / pixel | palette and frame drafts (`lumen_txt2img` / `img2img`) | palette, sheet layout, tag timing, emitter (M3) | palette + sheet accept → PNG sheet + tag table | twin-run byte-identical PNGs; frame timing exact against the clip | emitter not built — **unverified** |
 | 3D skeletal | motion proposals from text or reference measurements (M2); texture and material drafts | skeleton, skin weights, morph targets, keyframes, channel tracks, timing of record | retarget + curve fit → clip + channels (X4); texture accept → atlas (F4) | renderer cast gates (X1); replay hash twice; bar instruments (family L) | cast gates exist renderer-side; **bar comparison unverified** |
-| Cel | line and fill drafts | 3D pose of record, toon ramp, outline rule, render | shading parameters accept → parameter file | twin-run identical frames; expected-vs-seen against the bar family cited | **no gate shape yet — unverified** |
+| Cel | line and fill drafts | 3D pose of record, toon ramp, outline rule, render | shading parameters accept → parameter file | twin-run identical frames; expected-vs-seen against the bar family cited | ~~**no gate shape yet — unverified**~~ **gate shape landed 2026-12-24** (lumen 0.6.0): the §9 value census over the delivered frame (SK-0702 §9) — ≤40 distinct subject values, top-8 share ≥95 %, ≥2 band colours per material, zero intermediates — plus twin-run byte-identical renders and the hull-shadow trap test, all in the cel core's proof suite (`crates/lumen-cel/tests/proof.rs`) |
 | GIF | none | frame selection, palette quantization, timing table | quantization → GIF bytes | twin-run identical bytes; timing exact | emitter not built — **unverified** |
 | Composite | background and effects-plate drafts | layer manifest, blend order, final composite | layer accept → manifest with per-layer hashes | layers recompose to the reference frame bit-exactly (M6) | not built — **unverified** |
 | Audio | line reads, vocal and effects drafts (engine per A2) | cue table, timing against frames, loudness targets | take accept → audio file + metrics record | file metrics; event-to-frame error (A6); silent QC only | engine route unruled — **unverified** |
@@ -480,6 +480,11 @@ PNGs; palette within the identity record.
 `export_tag_animations` (a tool shape that already exists in
 code; if registration counts as new surface, it stops at a design
 note). Gates: frame count and timing exact against the clip.
+Cel half LANDED 2026-12-24 (lumen 0.6.0): the 3D → cel emitter
+is the cel core (`vendor/lumen-cel`) behind the `cel_render` /
+`cel_census` tools, gated by the §9 value census. The GIF
+emitter and the `export_tag_animations` registration remain
+open.
 
 **M5 — 2D rig ↔ 3D correspondence.** One character, both forms,
 with a measured correspondence table (which 2D parameter is which
@@ -1085,9 +1090,11 @@ of record).
 - **Lane — resolved by D-1257.** The actions / reactions / effects
   family and two audio modules have moved to the NTRanch-lane
   document; this plan keeps pointers and the seam.
-- **Stages with no gate shape** (§2.4): cel has none at all; the
-  sprite, GIF, composite and audio rows have shapes on paper and
-  no emitter to run them on. All are reported unverified.
+- **Stages with no gate shape** (§2.4): ~~cel has none at all~~
+  cel's gate shape landed 2026-12-24 (the §9 value census; see
+  §2.4); the sprite, GIF, composite and audio rows have shapes
+  on paper and no emitter to run them on. All are reported
+  unverified.
 - **The union table** was not found on this machine; counts here
   are from commit messages. Where is it?
 - **Sub-bar comparison set for U4.** Which material is the

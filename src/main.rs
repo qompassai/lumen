@@ -77,6 +77,7 @@ use lumen::run_wave::{
     RunWaveDeclareCardOfferReq, RunWaveDeclareConfigReq, RunWaveDeclareWaveTableReq,
 };
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
+use lumen::cel::{CelCensusReq, CelRenderReq, cel_census, cel_render};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
 use rmcp::{
@@ -258,6 +259,11 @@ enum Command {
     Canon {
         #[command(subcommand)]
         action: CanonAction,
+    },
+    /// Cel shading (CLI faces of the cel_* tools).
+    Cel {
+        #[command(subcommand)]
+        action: CelAction,
     },
     /// Ingest / retarget (CLI face of lumen_ingest_clip).
     Ingest {
@@ -530,6 +536,39 @@ enum CanonAction {
         /// Measured metrics as a JSON object, or @path to a JSON file.
         #[arg(long)]
         measurements: String,
+    },
+}
+
+/// CLI face of the two `cel_*` tools: field-for-field the MCP
+/// request structs (src/cel.rs).
+#[derive(Subcommand)]
+enum CelAction {
+    /// Render a cel still from a scene + spec document pair;
+    /// the result carries the frame hash and its section-9
+    /// census verdict.
+    Render {
+        /// Project-relative lumen-cel-scene/1 JSON document.
+        #[arg(long)]
+        scene: String,
+        /// Project-relative lumen-cel-spec/1 JSON document.
+        #[arg(long)]
+        spec: String,
+        /// Project-relative output .png path.
+        #[arg(long)]
+        out: String,
+    },
+    /// Judge a rendered PNG frame by the section-9 census
+    /// against a spec + scene document pair.
+    Census {
+        /// Project-relative .png frame.
+        #[arg(long)]
+        png: String,
+        /// Project-relative lumen-cel-spec/1 JSON document.
+        #[arg(long)]
+        spec: String,
+        /// Project-relative lumen-cel-scene/1 JSON document.
+        #[arg(long)]
+        scene: String,
     },
 }
 
@@ -1826,6 +1865,39 @@ impl Lumen {
         }
     }
 
+    // Cel shading (SK-0702): lumen's native cel route — the
+    // cel core (vendor/lumen-cel) behind src/cel.rs. FULL
+    // profile only; the core set is untouched.
+    #[tool(
+        description = "Render a cel still: a lumen-cel-scene/1 posed mesh under a frozen lumen-cel-spec/1 (banded toon shading, single key, inverted-hull outline), written as a PNG with its section-9 census verdict.",
+        annotations(open_world_hint = false)
+    )]
+    async fn cel_render(&self, Parameters(req): Parameters<CelRenderReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match cel_render(&root, req).await {
+            Ok(rendered) => ok_json(&rendered),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Judge a PNG frame by the section-9 cel census against a lumen-cel-spec/1: distinct subject values, top-8 share, band presence per material, melt findings.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn cel_census(&self, Parameters(req): Parameters<CelCensusReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match cel_census(&root, req).await {
+            Ok(report) => ok_json(&report),
+            Err(e) => err_json(e),
+        }
+    }
+
     // Canon machinery (B2, D-292/D-312): lumen::canon over the
     // absorbed canon-record/1 crate. Four tools; canon_convert
     // landed with the 1.0 close-out (R-607) — handled conversion
@@ -2869,6 +2941,30 @@ fn run_cli_canon(action: CanonAction) -> i32 {
     }
 }
 
+/// CLI runner for the `cel` face group: builds the same
+/// request structs the MCP tools receive and runs the shared
+/// cel faces against the project root.
+async fn run_cli_cel(action: CelAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    match action {
+        CelAction::Render { scene, spec, out } => {
+            match cel_render(&root, CelRenderReq { scene, spec, out }).await {
+                Ok(result) => print_face(Ok(ok_json(&result))),
+                Err(e) => print_face(Err(err_json(e))),
+            }
+        }
+        CelAction::Census { png, spec, scene } => {
+            match cel_census(&root, CelCensusReq { png, spec, scene }).await {
+                Ok(report) => print_face(Ok(ok_json(&report))),
+                Err(e) => print_face(Err(err_json(e))),
+            }
+        }
+    }
+}
+
 /// CLI runner for the `ingest` face group: reads the four byte
 /// contracts from files and runs the shared ingest face.
 fn run_cli_ingest(action: IngestAction) -> i32 {
@@ -3157,6 +3253,7 @@ async fn run_cli(command: Command) -> i32 {
     if matches!(
         command,
         Command::Canon { .. }
+            | Command::Cel { .. }
             | Command::Ingest { .. }
             | Command::Gen { .. }
             | Command::RunWave { .. }
@@ -3169,6 +3266,7 @@ async fn run_cli(command: Command) -> i32 {
     ) {
         return match command {
             Command::Canon { action } => run_cli_canon(action),
+            Command::Cel { action } => run_cli_cel(action).await,
             Command::Ingest { action } => run_cli_ingest(action),
             Command::Gen { action } => run_cli_gen(action).await,
             Command::RunWave { action } => run_cli_run_wave(action),
@@ -3184,6 +3282,7 @@ async fn run_cli(command: Command) -> i32 {
     let result: Result<(), lumen::LumenError> = match command {
         Command::Policy { .. } => unreachable!("handled above"),
         Command::Canon { .. }
+        | Command::Cel { .. }
         | Command::Ingest { .. }
         | Command::Gen { .. }
         | Command::RunWave { .. }

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **Cel capability (SK-0702's designated SFW route,
+  2026-12-24)** — lumen's native cel shading lands as the
+  cel core: sources under `vendor/lumen-cel/src/`, compiled
+  into this package as `cel_core` and standalone as the
+  `lumen-cel` workspace crate (vendoring terms of the
+  2026-12-02 ruling). The frozen `lumen-cel-spec/1`
+  (banded toon law: 2/3/4 steps, hard terminators, gain
+  pinned to the measured sub-light maximum, single key,
+  ambient floor, one hard spec/rim band at most) and
+  `lumen-cel-scene/1` (a posed mesh as data) documents; a
+  deterministic CPU rasterizer (orthographic fit, light-
+  depth shadow pass with the inverted hull excluded from
+  it by construction, hull outline, per-pixel law); and
+  the §9 value census as the gate (≤40 distinct subject
+  values, top-8 ≥95 %, ≥2 band colours per material, zero
+  intermediates). Surfaces: the crate API, the
+  `lumen-cel-still` binary over the same documents, and
+  two FULL-profile tools — `cel_render` (render + census
+  verdict in the result) and `cel_census` — for a full
+  surface of 35 tools; the CORE profile is byte-unchanged
+  (11 tools). Proof: the three-subject fixture censuses
+  at exactly 10 distinct values with all bands present,
+  twin renders byte-identical, and the hull-shadow trap
+  test with its planted control, in
+  `crates/lumen-cel/tests/proof.rs`. Version 0.5.0 →
+  0.6.0. Record: lumen-cel-capability-20261224/RECORD.md
+  (lane seat).
+
 - **Clip-validator Naga gate (shader programme Addendum B
   cure, 2026-12-20)** — lumen's side of the shared
   `torogao-motion-clip/2` contract now validates shader

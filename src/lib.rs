@@ -16,6 +16,7 @@ pub mod animation;
 pub mod aseprite;
 pub mod bevy;
 pub mod canon;
+pub mod cel;
 pub mod cli;
 pub mod doc;
 pub mod dream;
@@ -68,6 +69,15 @@ pub mod facestate_core;
 // side of the Bloch line.
 #[path = "../vendor/lane-gate/src/lib.rs"]
 pub mod lane_gate_core;
+// The cel core (SK-0702), vendored 2026-12-24 on the same
+// terms: lumen's native cel capability — the frozen
+// lumen-cel-spec/1 and lumen-cel-scene/1 documents, the
+// deterministic CPU rasterizer, and the section-9 census —
+// consumed by src/cel.rs (the cel_render / cel_census
+// tools) and by the lumen-cel workspace crate, which
+// compiles the identical vendor/ sources standalone.
+#[path = "../vendor/lumen-cel/src/lib.rs"]
+pub mod cel_core;
 
 // The vendored sources address each other — and their own modules —
 // by the names they carry as standalone crates (`lumen_engine::…`, `lane_gate::…`,
@@ -80,6 +90,7 @@ extern crate self as lumen_facestate;
 extern crate self as lane_gate;
 
 pub use canon_record::{gate, handle, model, refusal, validate};
+pub use cel_core::{cel_error, census, law, render, scene, spec};
 pub use engine::{blend, canonical, clip, eval, face, faceseat, multiplane, rig};
 pub use exposure::*;
 pub use facestate_core::*;
