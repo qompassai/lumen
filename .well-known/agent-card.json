@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-11",
-            "generator": "gunsmith 0.5.0",
-            "sourceCommit": "27da6c0"
+            "date": "2026-12-23",
+            "generator": "gunsmith 0.15.0",
+            "sourceCommit": "e99cfc9"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -20,33 +20,11 @@
           "registryName": "ai.qompass/lumen",
           "tools": [
             "bevy_discover",
-            "canon_convert",
-            "canon_gate",
-            "canon_generate",
-            "canon_resolve",
-            "engine_capture",
-            "engine_clip_load",
-            "engine_deliver_asset",
-            "engine_face_state",
-            "engine_pose",
-            "engine_seek",
-            "engine_session_close",
-            "engine_session_freeze",
-            "engine_session_open",
-            "engine_session_replay",
-            "engine_session_status",
-            "engine_step",
-            "hf_dataset_upload",
             "lumen_img2img",
-            "lumen_ingest_clip",
             "lumen_models",
             "lumen_status",
             "lumen_txt2img",
-            "run_wave_declare_card_offer",
-            "run_wave_declare_config",
-            "run_wave_declare_wave_table",
             "sprite_info",
-            "sprite_motion_run",
             "style_apply",
             "style_list",
             "validate_atlas",
@@ -84,7 +62,7 @@
       ]
     },
     {
-      "description": "Report a project sprite's dimensions, colour type, and alpha presence, and validate a PNG against the Light Show atlas contract (sprite_info, validate_atlas, sprite_motion_run).",
+      "description": "Report a project sprite's dimensions, colour type, and alpha presence, and validate a PNG against the Light Show atlas contract (sprite_info, validate_atlas).",
       "id": "sprite-and-atlas",
       "name": "Sprites and atlases",
       "tags": [
@@ -100,25 +78,9 @@
       ]
     },
     {
-      "description": "Resolve canon handles, gate an artifact's measurements against a canon record, run anchored generation (canon_convert, canon_gate, canon_generate, canon_resolve).",
-      "id": "canon-factory",
-      "name": "Canon factory",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Probe a Bevy Remote Protocol endpoint and classify it (bevy_discover, hf_dataset_upload).",
+      "description": "Probe a Bevy Remote Protocol endpoint and classify it (bevy_discover).",
       "id": "engine-and-dataset",
       "name": "Engine discovery and dataset upload",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "engine_capture: Canonical pose snapshot of an engine session at its current frame, with its SHA-256: the replay artefact; engine_clip_load: Parse, validate and freeze-check a torogao-motion-clip/2 document (engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, lumen_ingest_clip, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table).",
-      "id": "lumen-surface",
-      "name": "lumen surface",
       "tags": [
         "mcp"
       ]
@@ -131,5 +93,5 @@
       "url": "/opt/lumen/bin/lumen"
     }
   ],
-  "version": "0.4.0"
+  "version": "0.5.0"
 }
