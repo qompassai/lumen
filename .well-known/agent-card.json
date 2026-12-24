@@ -7,7 +7,7 @@
           "generatedFrom": {
             "date": "2026-12-24",
             "generator": "gunsmith 0.16.0",
-            "sourceCommit": "38cfbc4"
+            "sourceCommit": "3fe8613f"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -57,6 +57,8 @@
                 "canon_gate",
                 "canon_generate",
                 "canon_resolve",
+                "cel_census",
+                "cel_render",
                 "engine_capture",
                 "engine_clip_load",
                 "engine_deliver_asset",
@@ -95,6 +97,8 @@
             "canon_gate",
             "canon_generate",
             "canon_resolve",
+            "cel_census",
+            "cel_render",
             "engine_capture",
             "engine_clip_load",
             "engine_deliver_asset",
@@ -138,7 +142,7 @@
   "defaultOutputModes": [
     "application/json"
   ],
-  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP. Serving is profile-scoped: the default launch serves 11 tools; the other declared launches (full) serve their own profile surfaces; together the declared profiles cover the complete 33-tool catalog. Every launch profile is declared under params.profiles with its own invocation (command, args, and environment where the launch is env-selected) and tool set; verification re-fetches every declared launch under its own invocation and diffs each declared set against that launch's live surface. Each skill below declares one profile group's tools.",
+  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP. Serving is profile-scoped: the default launch serves 11 tools; the other declared launches (full) serve their own profile surfaces; together the declared profiles cover the complete 35-tool catalog. Every launch profile is declared under params.profiles with its own invocation (command, args, and environment where the launch is env-selected) and tool set; verification re-fetches every declared launch under its own invocation and diffs each declared set against that launch's live surface. Each skill below declares one profile group's tools.",
   "documentationUrl": "https://github.com/qompassai/lumen",
   "name": "Lumen",
   "provider": {
@@ -155,7 +159,7 @@
       ]
     },
     {
-      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, hf_dataset_upload, lumen_ingest_clip, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, sprite_motion_run).",
+      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, cel_census, cel_render, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, hf_dataset_upload, lumen_ingest_clip, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, sprite_motion_run).",
       "id": "full-pack",
       "name": "full pack",
       "tags": [
@@ -170,5 +174,5 @@
       "url": "/opt/lumen/bin/lumen"
     }
   ],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }
