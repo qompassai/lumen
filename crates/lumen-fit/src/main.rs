@@ -41,6 +41,22 @@ fn print_json<T: serde::Serialize>(v: &T) -> Result<ExitCode, FitError> {
 fn run(args: &[String]) -> Result<ExitCode, FitError> {
     let cmd = need(args, 0, "subcommand")?.as_str();
     match cmd {
+        "refgap" => {
+            let load_points = |path: &str| -> Result<Vec<[f32; 3]>, FitError> {
+                let raw = read_file(path)?;
+                let v: serde_json::Value = serde_json::from_slice(&raw)
+                    .map_err(|e| FitError(format!("refgap points {path}: {e}")))?;
+                let arr = v.get("points").unwrap_or(&v);
+                let arr = arr.as_array().ok_or_else(|| FitError(format!("refgap points {path}: not an array")))?;
+                arr.iter().map(|p| {
+                    let a = p.as_array().filter(|a| a.len() == 3).ok_or_else(|| FitError("refgap point must be [x,y,z]".into()))?;
+                    Ok([a[0].as_f64().unwrap_or(f64::NAN) as f32, a[1].as_f64().unwrap_or(f64::NAN) as f32, a[2].as_f64().unwrap_or(f64::NAN) as f32])
+                }).collect()
+            };
+            let cand = load_points(need(args, 1, "candidate.json")?)?;
+            let refr = load_points(need(args, 2, "reference.json")?)?;
+            print_json(&lumen_fit::refgap::refgap(&cand, &refr)?)
+        }
         "agree" => {
             let model = load_model(&read_file(need(args, 1, "model.glb")?)?)?;
             let reference = load_model(&read_file(need(args, 2, "reference.glb")?)?)?;

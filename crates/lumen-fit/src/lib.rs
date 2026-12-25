@@ -6,10 +6,14 @@
 //! (`sections`), morph projected-area sweeps (`sweep`), bounded
 //! least-squares proposal steps (`propose`), and guarded foundry-spec
 //! reads/writes with optimistic-concurrency expected values
-//! (`spec_get` / `spec_set` / `spec_hash`).
+//! (`spec_get` / `spec_set` / `spec_hash`), and the reference-fit
+//! gap instrument (`refgap`): forward+reverse p95/max/RMS gaps
+//! with the density caveat carried in the result type.
 //!
 //! Every function is a pure function of its inputs; every report is
 //! deterministic JSON. Distances are reported in millimetres.
+
+pub mod refgap;
 
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -538,7 +542,7 @@ pub struct AgreeReport {
 }
 
 /// Deterministic sample set for a mesh: every vertex + every triangle centroid.
-fn mesh_samples(m: &MeshData) -> Vec<[f32; 3]> {
+pub(crate) fn mesh_samples(m: &MeshData) -> Vec<[f32; 3]> {
     let mut out = Vec::with_capacity(m.positions.len() + m.indices.len() / 3);
     out.extend_from_slice(&m.positions);
     for t in m.indices.as_chunks::<3>().0 {
