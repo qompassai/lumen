@@ -78,6 +78,131 @@ def ang_norm(a):
     return a
 
 
+def _lipschitz_floor(samples, slope_max, dz):
+    """The greatest slope-limited function at or below a dense 1-D
+    profile: L(z) = min_j (r_j + S|z - z_j|). One-sided by design:
+    it carves a too-steep descent into a ramp of slope S, and it
+    never raises any sample -- profile minima and plateaus (the
+    neck column itself, and with it every girth landmark) are
+    preserved exactly."""
+    n = len(samples)
+    return [min(samples[j] + slope_max * abs(i - j) * dz
+                for j in range(n)) for i in range(n)]
+
+
+def _pl_interp(pts, z):
+    """Piecewise-linear interpolation of sorted (z, value) points,
+    clamped at the ends."""
+    if z <= pts[0][0]:
+        return pts[0][1]
+    if z >= pts[-1][0]:
+        return pts[-1][1]
+    for i in range(len(pts) - 1):
+        z0, v0 = pts[i]
+        z1, v1 = pts[i + 1]
+        if z0 <= z <= z1:
+            t = (z - z0) / max(1e-12, z1 - z0)
+            return v0 * (1.0 - t) + v1 * t
+    return pts[-1][1]
+
+
+def continuous_neck_band(spec, slope_max=1.30):
+    """Factory Cure B -- continuous field application over the neck
+    band (Maren-vs-ZZZ census 2026-12-25, row 4 + disposition).
+
+    The torso and head section stacks meet at the neck ring. As
+    authored, the torso's shoulder slope plunges from chest width
+    to neck width over ~1 cm of loft rows (per-row radii steps of
+    up to 43% of the mean neck radius, against 21-24% on the
+    reference construction): a stepped silhouette -- the visible
+    neck folds. This pass treats the two stacks' radius profiles
+    as ONE continuous profile across the band, replaces it inside
+    the band by its slope-limited floor (max slope `slope_max`,
+    in scaled-frame metres per metre; the floor never raises a
+    sample, so the neck column and its girths are preserved
+    exactly and the shoulder mass is carved into a continuous
+    trapezius ramp), feathers the correction to zero at the band
+    edges, and re-samples both stacks from the processed profile.
+    The two join rings (torso top / head bottom, same z) are
+    anchored: they keep their authored radii exactly -- the neck
+    column's own ring is a governed spec value (the factory's
+    neck-girth landmark reads that ring), and the fold defect is
+    the slope that feeds it, not the column's size. Radii only:
+    section heights, segment counts, centres and every other spec
+    field are untouched, and outside the feathered band the
+    profile is byte-identical to the authored one."""
+    torso = [list(r) for r in spec["torso_sections"]]
+    head = [list(r) for r in spec["head_sections"]]
+    band_lo, band_hi = 1.36 * ZS, 1.56 * ZS
+    feather = 0.02
+    slope = slope_max * RS / ZS
+    step = 0.001
+
+    def rows(secs):
+        out = []
+        for r in secs:
+            n = r[4] if len(r) > 4 else 128
+            out.append((r[0], r[1], r[2], r[3], n))
+        return out
+
+    t_rows = sorted(rows(torso))
+    h_rows = sorted(rows(head))
+    rx_pts = {}
+    ry_pts = {}
+    for (z, rx, ry, cy, n) in t_rows + h_rows:
+        if z not in rx_pts or rx > rx_pts[z]:
+            rx_pts[z] = rx
+        if z not in ry_pts or ry > ry_pts[z]:
+            ry_pts[z] = ry
+    rx_line = sorted(rx_pts.items())
+    ry_line = sorted(ry_pts.items())
+    z0 = band_lo - feather - 0.03
+    z1 = band_hi + feather + 0.03
+    grid = []
+    z = z0
+    while z <= z1 + 1e-9:
+        grid.append(z)
+        z += step
+    rx_env = _lipschitz_floor([_pl_interp(rx_line, g) for g in grid],
+                              slope, step)
+    ry_env = _lipschitz_floor([_pl_interp(ry_line, g) for g in grid],
+                              slope, step)
+    env_rx = list(zip(grid, rx_env))
+    env_ry = list(zip(grid, ry_env))
+
+    def final(z):
+        w = sstep(band_lo - feather, band_lo + feather, z) \
+            * (1.0 - sstep(band_hi - feather, band_hi + feather, z))
+        if w <= 0.0:
+            return None
+        return (_pl_interp(rx_line, z) * (1.0 - w)
+                + _pl_interp(env_rx, z) * w,
+                _pl_interp(ry_line, z) * (1.0 - w)
+                + _pl_interp(env_ry, z) * w)
+
+    join_zs = (max(z for (z, rx, ry, cy, n) in t_rows),
+               min(z for (z, rx, ry, cy, n) in h_rows))
+
+    def process(secs, rows_sorted):
+        out = []
+        for (z, rx, ry, cy, n) in rows_sorted:
+            f = final(z)
+            anchored = any(abs(z - jz) < 1e-6 for jz in join_zs)
+            if f is not None and not anchored:
+                rx, ry = f
+            out.append([z, rx, ry, cy, n])
+        keep4 = len(secs[0]) == 4
+        res = []
+        for (z, rx, ry, cy, n) in out:
+            res.append([z, rx, ry, cy] if keep4 else [z, rx, ry, cy, n])
+        res.sort(key=lambda r: r[0],
+                 reverse=(secs[0][0] > secs[-1][0]))
+        return res
+
+    spec["torso_sections"] = process(torso, t_rows)
+    spec["head_sections"] = process(head, h_rows)
+
+
 class Part:
     """Plain-python geometry accumulator: verts, faces (with material
     name), per-vertex zone tags, per-vertex weight dicts, UVs."""
@@ -151,19 +276,19 @@ def loft(part, sections, mat_fn, zone_fn, weight_fn, cap_bottom=False,
                       lambda k, upper, si=si: mat_fn(si, k, upper))
     if cap_bottom:
         z, rx, ry, cy, n = sections[0]
-        c = part.add_vert(Vector((0.0, cy, z - 0.008)), "SKIN",
-                          weight_fn(0, 0, 0.0, Vector((0, cy, z))) if weight_fn else {},
-                          (0.5, 0.0))
         for k in range(n):
+            c = part.add_vert(Vector((0.0, cy, z - 0.008)), "SKIN",
+                              weight_fn(0, 0, 0.0, Vector((0, cy, z))) if weight_fn else {},
+                              (0.5, 0.0))
             part.add_face((c, rings[0][(k + 1) % n], rings[0][k]),
                           mat_fn(0, k, False))
     if cap_top:
         z, rx, ry, cy, n = sections[-1]
-        c = part.add_vert(Vector((0.0, cy, z + 0.010)), "SKIN",
-                          weight_fn(len(sections) - 1, 0, 0.0,
-                                    Vector((0, cy, z))) if weight_fn else {},
-                          (0.5, 1.0))
         for k in range(n):
+            c = part.add_vert(Vector((0.0, cy, z + 0.010)), "SKIN",
+                              weight_fn(len(sections) - 1, 0, 0.0,
+                                        Vector((0, cy, z))) if weight_fn else {},
+                              (0.5, 1.0))
             part.add_face((c, rings[-1][k], rings[-1][(k + 1) % n]),
                           mat_fn(len(sections) - 1, k, True))
     return rings
@@ -1585,6 +1710,19 @@ def make_object(part, name, mats, morphs=None):
     me.from_pydata([tuple(v) for v in part.verts], [],
                    [tuple(idxs) for idxs, _ in part.faces])
     me.update()
+    # Factory Cure A -- welded emission (Maren-vs-ZZZ census
+    # 2026-12-25, rows 1 + 9). The Part accumulator's topology is
+    # welded (lofts/tubes share ring vertices), but with flat
+    # shading the glTF exporter must split every vertex per face
+    # to carry per-face normals, fragmenting the export into
+    # thousands of single-face components (hair: 4,526 components
+    # for 8,820 triangles; garments: 9,301-18,141). Smooth shading
+    # lets the exporter keep the accumulator's shared vertices;
+    # the export then splits only at genuine seams (material,
+    # UV, skinning), which is the reference construction's class
+    # (tens of shells per system).
+    for poly in me.polygons:
+        poly.use_smooth = True
     order = []
     for _, m in part.faces:
         if m not in order:
@@ -1640,6 +1778,9 @@ def make_object(part, name, mats, morphs=None):
                 if d.length_squared > 0.0:
                     kb.data[i].co = part.verts[i] + d
     return ob
+
+
+continuous_neck_band(SPEC)
 
 
 def main():
