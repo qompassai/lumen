@@ -1,0 +1,19 @@
+[package]
+name = "lumen-pbd"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-pbd: deterministic position-based-dynamics deform core — ribbon/rectangle mesh generation, a fixed-step PBD solver with distance/fix/volume/angle-limit/angle-motor/joint constraints, sphere/capsule/box colliders, a generated-bone handoff, and byte-identical freeze/bake. ZZZ PBDDeform capability-gap foundation B3 (2026-12-25), lumen's own implementation."
+
+[lib]
+name = "lumen_pbd"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
