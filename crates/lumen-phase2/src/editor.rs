@@ -1,5 +1,29 @@
-//! The editor core: document, named commands, undo/redo,
+//! The editor core: document, named commands, delta undo/redo,
 //! op-log, persistent state (cross-process continuity).
+//!
+//! Cure C-1 (Phase 2 grill, 2026-12-25):
+//! (a) Undo records are DELTA records: each command stores the
+//!     minimal before/after image of the fields it touches, not
+//!     a document clone; undo applies the inverse delta, redo
+//!     the forward delta. `MAX_UNDO` now bounds delta records.
+//! (b) Document identity is an INCREMENTAL DIGEST: per-section
+//!     digests (rig / weights / correctives / IK / blend layer)
+//!     are maintained as commands dirty sections and recomposed
+//!     into the document hash. A section digest is an
+//!     LtHash-style wrapping sum of per-entry SHA-256 digests
+//!     over the section's canonical fragments (for the blend
+//!     layer, a single value, the SHA-256 of its canonical
+//!     fragment); the document hash is the SHA-256 of the five
+//!     section digests in canonical field order, prefixed by
+//!     the format digest. The canonical serialisation of the
+//!     document does not change (`canonical_bytes` is
+//!     untouched); only the digest's computation cost changes
+//!     — a command recomputes only the entries it touches.
+//!     A monolithic SHA-256 over the canonical bytes cannot
+//!     serve as the per-command digest at factory scale: it
+//!     measures 450 us/op over the 828,334-byte factory
+//!     document on primo, a ~2,200 ops/s ceiling against the
+//!     falsifier leg's 10,000 ops/s bar.
 
 use std::collections::BTreeMap;
 
@@ -21,7 +45,8 @@ pub const CAPABILITIES: [&str; 8] = [
     "editor.redo",
 ];
 
-/// Bounded undo depth (Tiger Style: bounded work).
+/// Bounded undo depth (Tiger Style: bounded work). Bounds
+/// delta records since cure C-1.
 pub const MAX_UNDO: usize = 128;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,6 +70,84 @@ pub struct IkAuth {
     pub target_milli: [i64; 3],
 }
 
+/// A 256-bit digest accumulator (four wrapping u64 lanes).
+type Acc = [u64; 4];
+
+fn leaf_digest(fragment: &[u8]) -> Acc {
+    let d = Sha256::digest(fragment);
+    let mut out = [0u64; 4];
+    for (i, lane) in out.iter_mut().enumerate() {
+        *lane = u64::from_be_bytes(d[i * 8..i * 8 + 8].try_into().expect("digest lane"));
+    }
+    out
+}
+
+fn acc_add(acc: &mut Acc, leaf: &Acc) {
+    for i in 0..4 {
+        acc[i] = acc[i].wrapping_add(leaf[i]);
+    }
+}
+
+fn acc_sub(acc: &mut Acc, leaf: &Acc) {
+    for i in 0..4 {
+        acc[i] = acc[i].wrapping_sub(leaf[i]);
+    }
+}
+
+/// Index-bound leaf for ordered (Vec) sections: the leaf binds
+/// the entry's position as well as its canonical fragment, so
+/// reordering a section changes its digest.
+fn indexed_leaf(index: usize, fragment: &[u8]) -> Acc {
+    let mut buf = Vec::with_capacity(8 + fragment.len());
+    buf.extend_from_slice(&(index as u64).to_be_bytes());
+    buf.extend_from_slice(fragment);
+    leaf_digest(&buf)
+}
+
+fn fragment<T: Serialize>(value: &T) -> Vec<u8> {
+    serde_json::to_string(value).expect("section value serialises").into_bytes()
+}
+
+/// The canonical fragment of one weights entry, exactly as it
+/// appears inside the weights object's canonical serialisation
+/// (`"key":value`).
+fn weight_fragment(key: &str, value: i64) -> Vec<u8> {
+    let mut f = serde_json::to_string(key).expect("key serialises").into_bytes();
+    f.push(b':');
+    f.extend_from_slice(value.to_string().as_bytes());
+    f
+}
+
+/// Per-section digests of the document, maintained
+/// incrementally by the editor (cure C-1b). Not serialised:
+/// the state file stores the document and the delta stacks;
+/// digests are recomputed in full on load (a cold path).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DocDigest {
+    pub valid: bool,
+    pub rig: Acc,
+    pub weights: Acc,
+    pub correctives: Acc,
+    pub ik: Acc,
+    pub blend: [u8; 32],
+    pub hash: String,
+}
+
+impl DocDigest {
+    /// Recompose the document hash from the section digests.
+    fn recompose(&mut self) {
+        let mut h = Sha256::new();
+        h.update(Sha256::digest(DOC_FORMAT.as_bytes()));
+        for acc in [&self.rig, &self.weights, &self.correctives, &self.ik] {
+            for lane in acc {
+                h.update(lane.to_be_bytes());
+            }
+        }
+        h.update(self.blend);
+        self.hash = format!("{:x}", h.finalize());
+    }
+}
+
 /// The editor document: rig + weights + correctives + IK
 /// authoring + the Phase 1 blend layer as data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +159,10 @@ pub struct EditorDoc {
     pub correctives: Vec<Corrective>,
     pub ik: Vec<IkAuth>,
     pub blend: BlendSpec,
+    /// Incremental digest cache (cure C-1b); never serialised,
+    /// so the canonical bytes are unchanged.
+    #[serde(skip)]
+    pub digest: DocDigest,
 }
 
 pub const DOC_FORMAT: &str = "lumen-editor-doc/1";
@@ -93,7 +200,7 @@ fn default_blend() -> BlendSpec {
 
 impl Default for EditorDoc {
     fn default() -> Self {
-        EditorDoc {
+        let mut doc = EditorDoc {
             format: DOC_FORMAT.to_string(),
             bones: vec![
                 Bone { name: "root".into(), parent: None, offset_milli: [0, 0, 0] },
@@ -107,7 +214,10 @@ impl Default for EditorDoc {
             correctives: vec![],
             ik: vec![],
             blend: default_blend(),
-        }
+            digest: DocDigest::default(),
+        };
+        doc.refresh_digest();
+        doc
     }
 }
 
@@ -115,11 +225,112 @@ impl EditorDoc {
     pub fn canonical_bytes(&self) -> Vec<u8> {
         serde_json::to_string(self).expect("doc serialises").into_bytes()
     }
-    pub fn hash(&self) -> String {
-        let mut h = Sha256::new();
-        h.update(self.canonical_bytes());
-        format!("{:x}", h.finalize())
+
+    /// Compute every section digest from the document content
+    /// (the cold path: construction and state load).
+    fn compute_sections(&self) -> DocDigest {
+        let mut d = DocDigest { valid: true, ..Default::default() };
+        for (i, b) in self.bones.iter().enumerate() {
+            acc_add(&mut d.rig, &indexed_leaf(i, &fragment(b)));
+        }
+        for (k, v) in &self.weights {
+            acc_add(&mut d.weights, &leaf_digest(&weight_fragment(k, *v)));
+        }
+        for (i, c) in self.correctives.iter().enumerate() {
+            acc_add(&mut d.correctives, &indexed_leaf(i, &fragment(c)));
+        }
+        for (i, a) in self.ik.iter().enumerate() {
+            acc_add(&mut d.ik, &indexed_leaf(i, &fragment(a)));
+        }
+        d.blend = Sha256::digest(fragment(&self.blend)).into();
+        d.recompose();
+        d
     }
+
+    /// Recompute and store all section digests from content.
+    pub fn refresh_digest(&mut self) {
+        self.digest = self.compute_sections();
+    }
+
+    /// The document hash: the recomposed incremental digest
+    /// (cure C-1b). O(1) for editor-maintained documents; a
+    /// document whose cache was never built (e.g. freshly
+    /// deserialised outside `Editor::load_state`) computes the
+    /// same recomposition from content on the spot.
+    pub fn hash(&self) -> String {
+        if self.digest.valid {
+            self.digest.hash.clone()
+        } else {
+            self.compute_sections().hash
+        }
+    }
+
+    // -- Incremental digest updates (cure C-1b). Each adjusts
+    // only the section the mutation dirtied, then recomposes.
+    // No-ops when the cache was never built; `hash()` then
+    // computes the same value from content.
+
+    fn digest_bone_appended(&mut self, index: usize, bone: &Bone) {
+        if self.digest.valid {
+            acc_add(&mut self.digest.rig, &indexed_leaf(index, &fragment(bone)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_bone_removed(&mut self, index: usize, bone: &Bone) {
+        if self.digest.valid {
+            acc_sub(&mut self.digest.rig, &indexed_leaf(index, &fragment(bone)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_bone_changed(&mut self, index: usize, before: &Bone, after: &Bone) {
+        if self.digest.valid {
+            acc_sub(&mut self.digest.rig, &indexed_leaf(index, &fragment(before)));
+            acc_add(&mut self.digest.rig, &indexed_leaf(index, &fragment(after)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_weight_changed(&mut self, key: &str, before: Option<i64>, after: Option<i64>) {
+        if self.digest.valid {
+            if let Some(b) = before {
+                acc_sub(&mut self.digest.weights, &leaf_digest(&weight_fragment(key, b)));
+            }
+            if let Some(a) = after {
+                acc_add(&mut self.digest.weights, &leaf_digest(&weight_fragment(key, a)));
+            }
+            self.digest.recompose();
+        }
+    }
+    fn digest_corrective_appended(&mut self, index: usize, c: &Corrective) {
+        if self.digest.valid {
+            acc_add(&mut self.digest.correctives, &indexed_leaf(index, &fragment(c)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_corrective_removed(&mut self, index: usize, c: &Corrective) {
+        if self.digest.valid {
+            acc_sub(&mut self.digest.correctives, &indexed_leaf(index, &fragment(c)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_ik_appended(&mut self, index: usize, a: &IkAuth) {
+        if self.digest.valid {
+            acc_add(&mut self.digest.ik, &indexed_leaf(index, &fragment(a)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_ik_removed(&mut self, index: usize, a: &IkAuth) {
+        if self.digest.valid {
+            acc_sub(&mut self.digest.ik, &indexed_leaf(index, &fragment(a)));
+            self.digest.recompose();
+        }
+    }
+    fn digest_blend_changed(&mut self) {
+        if self.digest.valid {
+            self.digest.blend = Sha256::digest(fragment(&self.blend)).into();
+            self.digest.recompose();
+        }
+    }
+
     /// The viewport MODEL (GUI face): bones with gizmo offsets
     /// as data. No rasterisation is claimed.
     pub fn viewport_model(&self) -> String {
@@ -167,13 +378,36 @@ impl EditorCommand {
     }
 }
 
-/// The editor: document + bounded undo/redo + op-log. The whole
-/// struct is the persistent state file's content.
+/// A delta undo record (cure C-1a): the minimal before/after
+/// image of the fields one command touched. Undo applies the
+/// before-image, redo the after-image; neither clones the
+/// document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Delta {
+    /// A bone was appended; undo removes it, redo re-appends.
+    BoneAdded { bone: Bone },
+    /// A bone's gizmo offset changed in place.
+    BoneOffset { index: usize, before: [i64; 3], after: [i64; 3] },
+    /// One weight entry was set; `before` is its prior value
+    /// (`None` = the entry did not exist).
+    WeightSet { key: String, before: Option<i64>, after: i64 },
+    /// A corrective was appended; undo removes it.
+    CorrectiveAdded { value: Corrective },
+    /// An IK authoring entry was appended; undo removes it.
+    IkAdded { value: IkAuth },
+    /// A blend track's start changed.
+    TrackStart { track: usize, before: i64, after: i64 },
+}
+
+/// The editor: document + bounded delta undo/redo + op-log.
+/// The whole struct is the persistent state file's content
+/// (since cure C-1 the stacks store delta records, not
+/// document clones).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Editor {
     pub doc: EditorDoc,
-    pub undo_stack: Vec<EditorDoc>,
-    pub redo_stack: Vec<EditorDoc>,
+    pub undo_stack: Vec<Delta>,
+    pub redo_stack: Vec<Delta>,
     pub op_log: Vec<String>,
 }
 
@@ -190,14 +424,19 @@ impl Editor {
     pub fn capabilities(&self) -> [&'static str; 8] {
         CAPABILITIES
     }
-    fn bone_mut(&mut self, name: &str) -> Result<&mut Bone, String> {
+    fn bone_index(&self, name: &str) -> Result<usize, String> {
         self.doc
             .bones
-            .iter_mut()
-            .find(|b| b.name == name)
+            .iter()
+            .position(|b| b.name == name)
             .ok_or_else(|| format!("EditorUnknownBone: bone {name:?} is not in the document"))
     }
-    fn apply(&mut self, cmd: &EditorCommand) -> Result<(), String> {
+
+    /// Validate and apply one authoring command, returning its
+    /// delta record. Refusals are by name and are raised before
+    /// any mutation, so a refused command leaves the document
+    /// and its digest untouched.
+    fn apply(&mut self, cmd: &EditorCommand) -> Result<Delta, String> {
         match cmd {
             EditorCommand::RigVariant { bone, parent } => {
                 if self.doc.bones.iter().any(|b| &b.name == bone) {
@@ -208,19 +447,23 @@ impl Editor {
                 {
                     return Err(format!("EditorUnknownBone: parent {p:?} is not in the document"));
                 }
-                self.doc.bones.push(Bone {
-                    name: bone.clone(),
-                    parent: parent.clone(),
-                    offset_milli: [0, 0, 0],
-                });
-                Ok(())
+                let b = Bone { name: bone.clone(), parent: parent.clone(), offset_milli: [0, 0, 0] };
+                let index = self.doc.bones.len();
+                self.doc.digest_bone_appended(index, &b);
+                self.doc.bones.push(b.clone());
+                Ok(Delta::BoneAdded { bone: b })
             }
             EditorCommand::GizmoTransform { bone, delta_milli } => {
-                let b = self.bone_mut(bone)?;
+                let index = self.bone_index(bone)?;
+                let before_bone = self.doc.bones[index].clone();
+                let mut after_bone = before_bone.clone();
                 for i in 0..3 {
-                    b.offset_milli[i] += delta_milli[i];
+                    after_bone.offset_milli[i] += delta_milli[i];
                 }
-                Ok(())
+                let (before, after) = (before_bone.offset_milli, after_bone.offset_milli);
+                self.doc.digest_bone_changed(index, &before_bone, &after_bone);
+                self.doc.bones[index] = after_bone;
+                Ok(Delta::BoneOffset { index, before, after })
             }
             EditorCommand::WeightPaint { vertex, bone, weight_milli } => {
                 if !(0..=1000).contains(weight_milli) {
@@ -231,39 +474,158 @@ impl Editor {
                 if !self.doc.bones.iter().any(|b| &b.name == bone) {
                     return Err(format!("EditorUnknownBone: bone {bone:?} is not in the document"));
                 }
-                self.doc.weights.insert(format!("v{vertex}:{bone}"), *weight_milli);
-                Ok(())
+                let key = format!("v{vertex}:{bone}");
+                let before = self.doc.weights.get(&key).copied();
+                self.doc.digest_weight_changed(&key, before, Some(*weight_milli));
+                self.doc.weights.insert(key.clone(), *weight_milli);
+                Ok(Delta::WeightSet { key, before, after: *weight_milli })
             }
             EditorCommand::CorrectiveAuthor { pose, channel, delta_milli } => {
-                self.doc.correctives.push(Corrective {
-                    pose: pose.clone(),
-                    channel: channel.clone(),
-                    delta_milli: *delta_milli,
-                });
-                Ok(())
+                let c = Corrective { pose: pose.clone(), channel: channel.clone(), delta_milli: *delta_milli };
+                let index = self.doc.correctives.len();
+                self.doc.digest_corrective_appended(index, &c);
+                self.doc.correctives.push(c.clone());
+                Ok(Delta::CorrectiveAdded { value: c })
             }
             EditorCommand::IkAuthor { name, target_milli } => {
                 if self.doc.ik.iter().any(|c| &c.name == name) {
                     return Err(format!("EditorDuplicateIk: constraint {name:?} already exists"));
                 }
-                self.doc.ik.push(IkAuth { name: name.clone(), target_milli: *target_milli });
-                Ok(())
+                let a = IkAuth { name: name.clone(), target_milli: *target_milli };
+                let index = self.doc.ik.len();
+                self.doc.digest_ik_appended(index, &a);
+                self.doc.ik.push(a.clone());
+                Ok(Delta::IkAdded { value: a })
             }
             EditorCommand::BlendRetime { track, start_us } => {
-                let t = self.doc.blend.tracks.get_mut(*track).ok_or_else(|| {
-                    format!("EditorUnknownTrack: track index {track} out of range")
-                })?;
-                if *start_us < 0 || *start_us > self.doc.blend.duration_us {
-                    return Err(format!(
-                        "EditorRetimeOutOfRange: start {start_us} outside the blend duration"
-                    ));
-                }
-                t.start_us = *start_us;
-                self.doc.blend.validate().map_err(|r| r.to_string())?;
-                Ok(())
+                let before = {
+                    let t = self.doc.blend.tracks.get(*track).ok_or_else(|| {
+                        format!("EditorUnknownTrack: track index {track} out of range")
+                    })?;
+                    if *start_us < 0 || *start_us > self.doc.blend.duration_us {
+                        return Err(format!(
+                            "EditorRetimeOutOfRange: start {start_us} outside the blend duration"
+                        ));
+                    }
+                    t.start_us
+                };
+                // Validate the would-be spec before mutating, so
+                // a refusal leaves the document untouched.
+                let mut probe = self.doc.blend.clone();
+                probe.tracks[*track].start_us = *start_us;
+                probe.validate().map_err(|r| r.to_string())?;
+                self.doc.blend.tracks[*track].start_us = *start_us;
+                self.doc.digest_blend_changed();
+                Ok(Delta::TrackStart { track: *track, before, after: *start_us })
             }
             EditorCommand::Undo | EditorCommand::Redo => {
                 Err("EditorInternal: undo/redo route through execute".to_string())
+            }
+        }
+    }
+
+    /// Apply a delta record in the undo direction (restore the
+    /// before-image of the fields it touches).
+    fn apply_inverse(&mut self, delta: &Delta) -> Result<(), String> {
+        match delta {
+            Delta::BoneAdded { bone } => {
+                let popped = self.doc.bones.pop().ok_or("EditorInternal: delta undo on an empty rig")?;
+                if popped.name != bone.name {
+                    return Err("EditorInternal: delta undo bone mismatch".to_string());
+                }
+                let index = self.doc.bones.len();
+                self.doc.digest_bone_removed(index, &popped);
+                Ok(())
+            }
+            Delta::BoneOffset { index, before, .. } => {
+                let cur = self.doc.bones.get(*index).ok_or("EditorInternal: delta undo bone index")?.clone();
+                let mut restored = cur.clone();
+                restored.offset_milli = *before;
+                self.doc.digest_bone_changed(*index, &cur, &restored);
+                self.doc.bones[*index] = restored;
+                Ok(())
+            }
+            Delta::WeightSet { key, before, .. } => {
+                let cur = self.doc.weights.get(key).copied();
+                self.doc.digest_weight_changed(key, cur, *before);
+                match before {
+                    Some(v) => {
+                        self.doc.weights.insert(key.clone(), *v);
+                    }
+                    None => {
+                        self.doc.weights.remove(key);
+                    }
+                }
+                Ok(())
+            }
+            Delta::CorrectiveAdded { value } => {
+                let popped = self.doc.correctives.pop().ok_or("EditorInternal: delta undo on empty correctives")?;
+                if popped != *value {
+                    return Err("EditorInternal: delta undo corrective mismatch".to_string());
+                }
+                let index = self.doc.correctives.len();
+                self.doc.digest_corrective_removed(index, &popped);
+                Ok(())
+            }
+            Delta::IkAdded { value } => {
+                let popped = self.doc.ik.pop().ok_or("EditorInternal: delta undo on empty ik")?;
+                if popped != *value {
+                    return Err("EditorInternal: delta undo ik mismatch".to_string());
+                }
+                let index = self.doc.ik.len();
+                self.doc.digest_ik_removed(index, &popped);
+                Ok(())
+            }
+            Delta::TrackStart { track, before, .. } => {
+                let t = self.doc.blend.tracks.get_mut(*track).ok_or("EditorInternal: delta undo track")?;
+                t.start_us = *before;
+                self.doc.digest_blend_changed();
+                Ok(())
+            }
+        }
+    }
+
+    /// Apply a delta record in the redo direction (restore the
+    /// after-image of the fields it touches).
+    fn apply_forward(&mut self, delta: &Delta) -> Result<(), String> {
+        match delta {
+            Delta::BoneAdded { bone } => {
+                let index = self.doc.bones.len();
+                self.doc.digest_bone_appended(index, bone);
+                self.doc.bones.push(bone.clone());
+                Ok(())
+            }
+            Delta::BoneOffset { index, after, .. } => {
+                let cur = self.doc.bones.get(*index).ok_or("EditorInternal: delta redo bone index")?.clone();
+                let mut next = cur.clone();
+                next.offset_milli = *after;
+                self.doc.digest_bone_changed(*index, &cur, &next);
+                self.doc.bones[*index] = next;
+                Ok(())
+            }
+            Delta::WeightSet { key, after, .. } => {
+                let cur = self.doc.weights.get(key).copied();
+                self.doc.digest_weight_changed(key, cur, Some(*after));
+                self.doc.weights.insert(key.clone(), *after);
+                Ok(())
+            }
+            Delta::CorrectiveAdded { value } => {
+                let index = self.doc.correctives.len();
+                self.doc.digest_corrective_appended(index, value);
+                self.doc.correctives.push(value.clone());
+                Ok(())
+            }
+            Delta::IkAdded { value } => {
+                let index = self.doc.ik.len();
+                self.doc.digest_ik_appended(index, value);
+                self.doc.ik.push(value.clone());
+                Ok(())
+            }
+            Delta::TrackStart { track, after, .. } => {
+                let t = self.doc.blend.tracks.get_mut(*track).ok_or("EditorInternal: delta redo track")?;
+                t.start_us = *after;
+                self.doc.digest_blend_changed();
+                Ok(())
             }
         }
     }
@@ -274,25 +636,30 @@ impl Editor {
     pub fn execute(&mut self, cmd: &EditorCommand) -> Result<String, String> {
         match cmd {
             EditorCommand::Undo => {
-                let prev = self
+                let delta = self
                     .undo_stack
                     .pop()
                     .ok_or("EditorNothingToUndo: the undo stack is empty")?;
-                let cur = std::mem::replace(&mut self.doc, prev);
-                self.redo_stack.push(cur);
+                if let Err(e) = self.apply_inverse(&delta) {
+                    self.undo_stack.push(delta);
+                    return Err(e);
+                }
+                self.redo_stack.push(delta);
             }
             EditorCommand::Redo => {
-                let next = self
+                let delta = self
                     .redo_stack
                     .pop()
                     .ok_or("EditorNothingToRedo: the redo stack is empty")?;
-                let cur = std::mem::replace(&mut self.doc, next);
-                self.undo_stack.push(cur);
+                if let Err(e) = self.apply_forward(&delta) {
+                    self.redo_stack.push(delta);
+                    return Err(e);
+                }
+                self.undo_stack.push(delta);
             }
             _ => {
-                let before = self.doc.clone();
-                self.apply(cmd)?;
-                self.undo_stack.push(before);
+                let delta = self.apply(cmd)?;
+                self.undo_stack.push(delta);
                 if self.undo_stack.len() > MAX_UNDO {
                     self.undo_stack.remove(0);
                 }
@@ -304,12 +671,17 @@ impl Editor {
         Ok(hash)
     }
 
-    /// Serialise the full state (document + stacks + op-log).
+    /// Serialise the full state (document + delta stacks +
+    /// op-log).
     pub fn save_state(&self) -> String {
         serde_json::to_string(self).expect("editor state serialises")
     }
-    /// Resume from a state file written by any process.
+    /// Resume from a state file written by any process. The
+    /// document digest cache is rebuilt from content on load.
     pub fn load_state(text: &str) -> Result<Editor, String> {
-        serde_json::from_str(text).map_err(|e| format!("EditorStateParse: {e}"))
+        let mut ed: Editor =
+            serde_json::from_str(text).map_err(|e| format!("EditorStateParse: {e}"))?;
+        ed.doc.refresh_digest();
+        Ok(ed)
     }
 }

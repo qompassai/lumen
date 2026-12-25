@@ -16,7 +16,7 @@ home copy is retained as the programme working copy.
 |---|---|---|
 | 0 — Foundations & baselines | **CLOSED (2026-12-25)** | Phase 0 CLOSED by Pax declaration 2026-12-25 08:39 PT (Phase 0 RECORD §12): all five grill cures landed (census restated at 16 with the lumen-factory addendum; both ledgers in-tree; lumen probe artefact banked `efd1182d…`; falsifier wording cured; stand-in fixture built and frozen `a976a235…` and the suite run once at task level, baselines.md §6), R1 landed, R2 ratified. This closure entry is entered in-tree as Phase 1's first act, per §12. |
 | 1 — Three-surface retrofit + blending core (FIRST LANDING) | **CLOSED (2026-12-25)** — grill (§11.2, Grill family) PASSED with cures; account in the Phase 1 RECORD (hatch `~/workspace/engine-programme-phase1-20261225/RECORD.md`, grill section). Both halves landed and verified at the grill (batteries re-run firsthand: lumen-phase1 18/18, lumen-cel 24/24; torogao-phase1 18/18); the Phase 1 falsifier did not fire (double-compile byte-identical in both trees). Closure carries the named residuals below (items 1–6 from the landing, 7–9 named by the grill) — closure with residuals carried is the Phase 0 precedent, not a claim that they are done. | New crate `crates/lumen-phase1` (lumen's own implementation of the shared behaviour spec; no code shared with torogao). LANDED: (i) register election enforced in `lumen-production-spec/1` — `register` REQUIRED, part of the spec hash, `MissingRegister` refusal by name, contamination refusals (a)–(f) each naming register + key + law, per-scene overrides recorded in the compilation record, declared composites gated as composites; battery 11/11 (valid spec per register + one planted refusal per rule). (ii) Blending core (D-1397): clips / weight curves / normal+additive / transition windows / NLA tracks as data, two-bone analytic + chain fixed-iteration IK as spec-level constraints solved by the compiler; compile is a pure function to a frozen hashed output; battery 5/5 incl. double-compile byte-identical on the multi-clip multi-track fixture and the boundary continuity metric bounded by the named threshold `CONTINUITY_MAX_STEP_MILLI = 500`. (iii) Capability core + three faces over ONE command stack for the Phase 1 set (`spec.validate`, `blend.compile`, `ik.solve`, `register.check`): headless CLI (`lumen-phase1-cli`), TUI (`lumen-phase1-tui`, line-drivable), GUI face seeded as the Phase 2 editor foundation in the form of a MINIMAL command-stack shell (`lumen-phase1-gui`) — a shell, not the full editor. Surface-parity battery 2/2: the same scripted task through all three faces is byte-identical and the capability census is identical per face. (iv) Cel census adjudication — see the Phase 1 capability rows and the adjudication note below. Phase 1 stays OPEN pending its grill (§11.2); residuals by name below. |
-| 2 — By-hand authoring: the editor (FIRST LANDING) | **LANDED (2026-12-25), grill outstanding** — Phase 2 does NOT close with this landing; closure is the grill's. New crate `crates/lumen-phase2` (lumen's own implementation; no code shared with torogao): editor document over the Phase 1 core (its blend layer IS a Phase 1 `BlendSpec`), gizmo transforms / weight painting / corrective-shape authoring / IK-constraint authoring as NAMED COMMANDS on the one command stack (census of 8: the six authoring commands + undo + redo). Full undo/redo with CROSS-PROCESS op-log continuity: the whole editor state (document + undo/redo stacks + op-log) is one state file; battery 6/6 incl. two further real process invocations resuming, undoing and redoing the first process's work. Four faces + MCP over the one stack (code, CLI, TUI, GUI at viewport-MODEL level, MCP line-JSON tools); MCP tool census == command census (proven in-process and as a spawned process). Four-task authoring battery (rig variant, shoulder weight repaint, corrective for the named pose `reach`, blend retime) byte-identical through code/CLI/TUI/GUI/MCP. Register bound into `lumen-cel-spec/1` AND `lumen-cel-scene/1`: `register` REQUIRED in both, cel-only, refusals by name (`MissingRegister`, `CelSpecRegisterMismatch` LMN-CEL-011; `MissingRegister`, `SceneRegisterMismatch` LMN-CEL-111); the two cel fixtures carry `register: cel`. G-1 discharged at corpus scale: 64-spec deterministic corpus, double-compile byte-identical, max boundary step 30 milli, max contact error vs per-clip baselines 0 milli. G-4 discharged: measured `boundary_max_step_milli` = **30** (bound 500, positive assert in the measure leg). G-2: lumen's subject-primary reference vector produced (see the Phase 2 note below). FALSIFIER LEG FIRED in part: editor command throughput on a factory-scale document (2,002 bones, 30,000 weights) measured at **97 ops/s release (102 s for 10,000 ops; an earlier release run read 112) / 21 ops/s debug** on primo — below the 10,000 ops/s interactive bar set for the leg; per-command cost is O(document) (snapshot undo + full-document hash per command). Recorded as a finding, not papered over; Phase 2 residual 2 below. |
+| 2 — By-hand authoring: the editor (FIRST LANDING) | **LANDED (2026-12-25); grill (§11.2) PASS WITH CURES; cures C-1 + F-1 + F-2 LANDED 2026-12-25** — closure completes with the coordinator's closure addendum to the Phase 2 RECORD (forthcoming, same date), per the grill's pre-approval of the C-1 gate. New crate `crates/lumen-phase2` (lumen's own implementation; no code shared with torogao): editor document over the Phase 1 core (its blend layer IS a Phase 1 `BlendSpec`), gizmo transforms / weight painting / corrective-shape authoring / IK-constraint authoring as NAMED COMMANDS on the one command stack (census of 8: the six authoring commands + undo + redo). Full undo/redo with CROSS-PROCESS op-log continuity: the whole editor state (document + undo/redo stacks + op-log) is one state file; battery 6/6 incl. two further real process invocations resuming, undoing and redoing the first process's work. Four faces + MCP over the one stack (code, CLI, TUI, GUI at viewport-MODEL level, MCP line-JSON tools); MCP tool census == command census (proven in-process and as a spawned process). Four-task authoring battery (rig variant, shoulder weight repaint, corrective for the named pose `reach`, blend retime) byte-identical through code/CLI/TUI/GUI/MCP. Register bound into `lumen-cel-spec/1` AND `lumen-cel-scene/1`: `register` REQUIRED in both, cel-only, refusals by name (`MissingRegister`, `CelSpecRegisterMismatch` LMN-CEL-011; `MissingRegister`, `SceneRegisterMismatch` LMN-CEL-111); the two cel fixtures carry `register: cel`. G-1 double-compile discharged at corpus scale: 64-spec deterministic corpus, double-compile byte-identical, max boundary step 30 milli. The landing's contact wording ("max contact error vs per-clip baselines 0 milli") was VACUOUS BY CONSTRUCTION (grill finding F-1: constant normal contact channel, identically-zero additive contact channel, specs varying only in `arm.l`, error sampled at a single index) — corrected here and cured in the Phase 2 continuation below; the generated corpus was likewise a substitution for the frozen clip corpus of the DESIGN gate words (grill finding F-2), cured by the freeze below. G-4 discharged: measured `boundary_max_step_milli` = **30** (bound 500, positive assert in the measure leg). G-2: lumen's subject-primary reference vector produced (see the Phase 2 note below). FALSIFIER LEG FIRED in part: editor command throughput on a factory-scale document (2,002 bones, 30,000 weights) measured at **97 ops/s release (102 s for 10,000 ops; an earlier release run read 112) / 21 ops/s debug** on primo — below the 10,000 ops/s interactive bar set for the leg; per-command cost is O(document) (snapshot undo + full-document hash per command). Recorded as a finding, not papered over; Phase 2 residual 2 below. CURED 2026-12-25 by cure C-1 (delta undo records + incremental per-section digest): re-measured at **589,693 ops/s release** (16 ms for 10,000 ops, `falsifier_interactive_reached: true`) — see the C-1 landing note under Phase 2 notes. |
 | 0 — R1 foundry landing | LANDED (2026-12-25) | Owner ruling 2026-12-25 08:10 PT ("Land base + springs in both repos, one act"). Base kit `0cb3ac86` + stacked spring branch `38602ba0` merged into main (merge `171b548`) + README landed-wording cure (`913a5ea`); main tip **`913a5ea97c278f8d19ba49be1894af34780fd616`**, read back on `origin`. Gates re-run on the landing tip: factory `gate.py` PASS (27/27 landmarks, both references, Blender 5.3.0 route; derived specs byte-identical to torogao's run — cross-tree equivalence in substance, sole gate_result.json differences are the seat output paths); `probe_springs.py` all PASS (fixtures, refusal controls, determinism; output artefact banked under grill cure 3 — Phase 0 record §11). Spring mechanism is per-tree (named-profile resolution here vs PMX-record derivation in torogao) — recorded as equivalent-capability, different-mechanism per the landing package §2. |
 | 0 — Ledger in-tree landing (grill cure 2, G-7) | LANDED (2026-12-25) | This ledger landed in-tree at `docs/programme/parity-ledger.md` in the lumen tree, under the Owner's plain-words go-ahead for the primo cure seat (2026-12-25 08:27 PT). Landing recorded in the Phase 0 record §11. |
 
@@ -172,7 +172,7 @@ viewport remains open by name;
 (5) cross-process undo/op-log continuity — LANDED (state-file
 route, proven by separate process invocations);
 (6) approach-frame `hair_b` — untouched, stands;
-(7) G-1 corpus-scale blend gate — LANDED (above);
+(7) G-1 corpus-scale blend gate — double-compile LANDED (above); the contact leg was found vacuous at the Phase 2 grill (F-1) and the corpus was generated rather than frozen (F-2) — both cured in the Phase 2 continuation below;
 (8) G-2 segmentation reconciliation — lumen vector produced
 (above); torogao-side reconciliation is torogao's act;
 (9) G-4 continuity reporting — LANDED (value 30 milli, above).
@@ -183,12 +183,13 @@ route, proven by separate process invocations);
    no rasterised viewport, no pointer-driven gizmo drag.
    Disposition: Phase 2 continuation (viewport infrastructure
    is the DESIGN §11.6 named capability gap).
-2. **Editor throughput falsifier finding**: 97 ops/s release
-   on the factory-scale document vs the leg's 10,000 ops/s
-   bar — snapshot undo + full-document hashing make each
-   command O(document). Disposition: Phase 2 continuation —
-   inverse-command undo records + incremental artefact
-   hashing; the measurement stands until a cure re-measures.
+2. **Editor throughput falsifier finding** — CURED
+   2026-12-25 by cure C-1 (landing note below): delta undo
+   records + an incremental per-section digest replaced
+   snapshot undo + full-document hashing; re-measured at
+   589,693 ops/s release against the leg's 10,000 ops/s bar
+   (`falsifier_interactive_reached: true`), with the full
+   battery + continuity suites re-run green.
 3. **Pre-existing capability retrofit** (Phase 1 residual 1)
    remains open beyond the editor/Phase 1 set.
 4. **Root MCP server integration**: the editor MCP face is a
@@ -200,6 +201,122 @@ route, proven by separate process invocations);
    `editor.blend-retime` command on every face, but no
    dope-sheet/graph VISUAL surface exists. Disposition:
    Phase 2 continuation, with the rasterised viewport (1).
+6. **Shared two-subject G-2 fixture of record** (grill
+   finding F-3): a shared fixture with at least 9 distinct
+   values per subject, spatially masked, run through both
+   trees' censuses. Disposition: next fixture revision —
+   carried, not landed with the C-1 continuation.
+
+**C-1 + F-1 + F-2 landing (2026-12-25, Phase 2
+continuation).** Landed on `main` from the Phase 2 seat
+(branch `pax/phase2-lumen-20261225`); gate evidence in the
+seat's `evidence/measure-release.json` (post-cure) and
+`evidence/c1-precure/` (pre-cure snapshot + post-cure probe).
+
+- **C-1(a) Delta undo records.** Each command now stores the
+  minimal before/after image of the fields it touches
+  (`Delta`: appended bone/corrective/IK entry, bone offset,
+  one weight entry, one track start); undo applies the
+  before-image, redo the after-image. No command clones the
+  document. `MAX_UNDO = 128` stands, now bounding delta
+  records. The editor state file's history serialisation
+  changed accordingly (it stores deltas); the document's
+  canonical serialisation did not change.
+- **C-1(b) Incremental digest.** Per-section digests (rig /
+  weights / correctives / IK / blend layer) are maintained
+  as commands dirty sections and recomposed into the
+  document hash: a section digest is a wrapping (LtHash-style)
+  sum of per-entry SHA-256 digests over the section's
+  canonical fragments (the blend layer, a single value,
+  carries the SHA-256 of its canonical fragment), and the
+  document hash is the SHA-256 of the five section digests
+  in canonical field order, prefixed by the format digest.
+  Only the entries a command touches are recomputed.
+  **Recorded plainly:** the pre-cure document hash was a
+  monolithic SHA-256 over the canonical bytes, and its
+  absolute values do NOT reproduce under the recomposed
+  digest (Step 0 snapshot vs post-cure probe, hash-by-hash,
+  in the seat evidence `c1-precure/`). The canonical bytes
+  themselves are byte-identical, and every relational hash
+  property in the landed battery, continuity and op-log
+  evidence reproduces exactly: all faces agree on every
+  hash, cross-process undo restores the pre-retime hash,
+  redo restores the battery hash. The value change is
+  forced by the gate itself: a monolithic SHA-256 over the
+  828,334-byte factory document measures 450 µs/op on primo
+  (a ~2,200 ops/s ceiling for the hash alone, before any
+  editing work), so no implementation of the monolithic
+  digest can reach the falsifier leg's 10,000 ops/s bar;
+  the recomposition above is the cure the grill specified.
+- **C-1(c) Re-measurement (grill pre-approved gate).** The
+  same falsifier leg (factory-scale document, 2,002 bones /
+  30,000 weights, 10,000 ops, release build on primo) reads
+  **589,693 ops/s** (16 ms elapsed;
+  `falsifier_interactive_reached: true`) against the
+  10,000 ops/s bar — the cured path clears it ~59x. The
+  full battery + continuity suites re-ran green with
+  byte-identical artefacts across faces (the document
+  canonical bytes are unchanged; see C-1(b) for the digest
+  composition note).
+- **F-1 code cure (G-1 contact leg).** The corpus was
+  rebuilt to the torogao standard in `lumen_phase2::corpus`:
+  contact curves vary per spec AND per clip (three clips —
+  walk/wave/step — each with its own varying `foot.contact`
+  curve), the baseline is the dominant normal clip (walk)
+  compiled alone, and the error is sampled at EVERY blend
+  boundary (50,000 µs and 120,000 µs; 128 samples over the
+  corpus). Cured measured values over the frozen files:
+  double-compile byte-identical 64/64, max contact error
+  **50 milli**, mean **15.797 milli**, max boundary step
+  106 milli, G-4 value (spec 0) **64 milli** (bound 500).
+  Planted control: a spec whose contact deliberately slides
+  reads **720 milli** — nonzero, asserted in the measure leg
+  and in `tests/corpus.rs`, excluded from the gate
+  statistics. These values replace the vacuous 0 milli.
+- **F-2 freeze.** The clip corpus of record is frozen as
+  files at `crates/lumen-phase2/fixtures/clip-corpus/`:
+  64 spec files (`spec-00.json` … `spec-63.json`) +
+  `MANIFEST.sha256` + `FREEZE.md`. Freeze hash (SHA-256 of
+  the manifest):
+  `f23a9ec1fd90b1a6c5004a0b06d074e34603a754f0ede825bf2a6b5f888723c7`.
+  The G-1 measure leg runs over the files (file-driven mode
+  is the gate run, `g1_corpus_mode: files`); a provenance
+  test asserts the generator still reproduces the frozen
+  bytes exactly. The earlier generated-corpus substitution
+  wording is struck by this entry.
+- **F-3 G-2 cross-tree comparison (run at the grill,
+  recorded here).** The rule parameters are identical in
+  both trees (per-segment top-8, bar 0.95, band floor 0.01,
+  melt global zero-tolerance) and the statistic is the same
+  (sum of the 8 largest value counts / segment pixels);
+  subject-primary segmentation holds in both trees and the
+  split-material divergence is measured and pinned in
+  torogao. The vectors are not commensurable as vectors —
+  different fixtures. Vector-strength asymmetry: lumen's
+  vector saturates top-8 (at most 8 distinct values per
+  segment — A 6, B 6), so it proves segment accounting but
+  cannot detect a top-8 cutoff error; torogao's 9-value
+  fixture exercises the cutoff and pins the split-material
+  divergence. Fixture-construction difference: lumen
+  segments subjects by colour value (a segment is a set of
+  materials), torogao by spatial mask + label; lumen's
+  fixture buffer holds 11,200 px in a frame declared
+  100x100 (the census reads the buffer, so the numbers are
+  consistent, but the fixture is not a geometrically
+  coherent frame). The shared two-subject fixture of
+  record (at least 9 distinct values per subject,
+  spatially masked, run through both censuses) is assigned
+  to the next fixture revision — Phase 2 residual 6 above,
+  carried, not landed here.
+- **Phase 2 entry.** This landing plus the re-measurement
+  above complete cure C-1 and the F-1/F-2/F-3 naming cures
+  for this tree under the grill's pre-approval (on landing
+  with the gate green, Phase 2 closes without a second
+  grill). The formal closure is the coordinator's closure
+  addendum to the Phase 2 RECORD (hatch
+  `~/workspace/engine-programme-phase2-20261225/RECORD.md`),
+  forthcoming the same date; this entry cites it, it does
+  not declare closure itself.
 
 ## Reconciliation vs torogao ledger
 

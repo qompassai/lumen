@@ -1,85 +1,76 @@
 //! Phase 2 measurement legs, as one JSON document:
-//!  G-1 corpus-scale blend gate: a deterministic corpus of
-//!    blend specs over the frozen clip set; every spec is
-//!    double-compiled (byte-identical required) and its
-//!    boundary contact error is measured against the per-clip
-//!    single-track baseline.
+//!  G-1 corpus-scale blend gate (cures F-1 + F-2): the frozen
+//!    clip corpus of record — 64 blend-spec FILES under
+//!    `fixtures/clip-corpus/` — is read from disk; every spec
+//!    is double-compiled (byte-identical required) and its
+//!    contact error against the dominant normal clip compiled
+//!    alone is sampled at every blend boundary. The planted
+//!    control (deliberately sliding contact) must read
+//!    nonzero and is excluded from the gate statistics.
 //!  G-4 continuity: the measured boundary_max_step_milli of
-//!    the Phase 1 multi-clip fixture shape, reported as a
+//!    corpus spec 0 (from its frozen file), reported as a
 //!    value (asserted positive and within CONTINUITY bound).
 //!  G-2 reference vector: lumen's subject-primary segmented
 //!    cel census on the two-subject fixture, for torogao to
 //!    reconcile against.
 //!  Falsifier leg: editor command throughput on a
-//!    factory-scale document (2,000 bones, 20,000 weights).
-use std::collections::BTreeMap;
+//!    factory-scale document (2,002 bones, 30,000 weights).
 use std::time::Instant;
 
 use lumen_cel::census::{SegmentSpec, census_frame_segmented};
 use lumen_cel::render::CelFrame;
 use lumen_cel::spec::{CelMaterial, CelSpec};
-use lumen_phase1::blend::{BlendMode, BlendSpec, Clip, Key, Track, CONTINUITY_MAX_STEP_MILLI};
+use lumen_phase1::blend::{BlendSpec, CONTINUITY_MAX_STEP_MILLI};
+use lumen_phase2::corpus::{contact_error, control_spec};
 use lumen_phase2::editor::{Editor, EditorCommand};
 
-fn key(t: i64, v: i64) -> Key { Key { t_us: t, v_milli: v } }
-
-fn corpus_spec(i: i64) -> BlendSpec {
-    let mut a = BTreeMap::new();
-    a.insert("arm.l".into(), vec![key(0, i % 500), key(100_000, 300 + i % 200)]);
-    a.insert("foot.contact".into(), vec![key(0, 1000), key(100_000, 1000)]);
-    let mut b = BTreeMap::new();
-    b.insert("arm.l".into(), vec![key(0, 0), key(50_000, 400)]);
-    b.insert("foot.contact".into(), vec![key(0, 0), key(50_000, 0)]);
-    BlendSpec {
-        format: "lumen-blend-spec/1".into(),
-        duration_us: 200_000,
-        clips: vec![
-            Clip { name: "walk".into(), channels: a },
-            Clip { name: "wave".into(), channels: b },
-        ],
-        tracks: vec![
-            Track { clip: "walk".into(), start_us: 0, weight: vec![key(0, 1000)], mode: BlendMode::Normal, transition: None },
-            Track {
-                clip: "wave".into(),
-                start_us: 50_000,
-                weight: vec![key(0, 800)],
-                mode: BlendMode::Additive,
-                transition: Some(lumen_phase1::blend::Transition {
-                    window_us: 50_000,
-                    curve: vec![key(0, 0), key(50_000, 1000)],
-                }),
-            },
-        ],
-        ik: vec![],
-    }
-}
-
 fn main() {
-    // ---- G-1 corpus gate
-    let corpus_n = 64i64;
+    // ---- G-1 corpus gate, over the frozen files (F-2)
+    let corpus_dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join("clip-corpus");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&corpus_dir)
+        .expect("frozen corpus dir reads")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name().map(|n| n.to_string_lossy().starts_with("spec-")).unwrap_or(false)
+        })
+        .collect();
+    files.sort();
+    assert_eq!(files.len(), 64, "the frozen corpus holds exactly 64 spec files");
     let mut max_boundary = 0i64;
     let mut max_contact_err = 0i64;
+    let mut contact_sum = 0i64;
+    let mut contact_samples = 0usize;
     let mut all_identical = true;
-    for i in 0..corpus_n {
-        let spec = corpus_spec(i);
+    let mut first_spec: Option<BlendSpec> = None;
+    for path in &files {
+        let text = std::fs::read_to_string(path).expect("corpus file reads");
+        let spec = BlendSpec::parse(&text).expect("corpus file parses and validates");
+        if first_spec.is_none() {
+            first_spec = Some(spec.clone());
+        }
         let f1 = spec.compile().expect("corpus spec compiles");
         let f2 = spec.compile().expect("corpus spec recompiles");
-        if f1.canonical_bytes() != f2.canonical_bytes() { all_identical = false; }
+        if f1.canonical_bytes() != f2.canonical_bytes() {
+            all_identical = false;
+        }
         max_boundary = max_boundary.max(f1.boundary_max_step_milli);
-        // Per-clip baseline: walk alone; contact error at the
-        // boundary = blended contact step minus baseline step.
-        let mut base = corpus_spec(i);
-        base.tracks.truncate(1);
-        let fb = base.compile().expect("baseline compiles");
-        let blended = f1.channels.get("foot.contact").expect("contact channel");
-        let basec = fb.channels.get("foot.contact").expect("baseline contact");
-        let idx = 5usize; // 50_000 us / 10_000 sample step
-        let err = ((blended[idx] - blended[idx - 1]) - (basec[idx] - basec[idx - 1])).abs();
-        max_contact_err = max_contact_err.max(err);
+        let (max, sum, n) = contact_error(&spec);
+        max_contact_err = max_contact_err.max(max);
+        contact_sum += sum;
+        contact_samples += n;
     }
-    // ---- G-4: the same corpus spec 0 IS the fixture shape;
-    // report its measured boundary value.
-    let g4 = corpus_spec(0).compile().expect("fixture compiles");
+    let corpus_n = files.len() as i64;
+    let mean_contact_err =
+        if contact_samples > 0 { contact_sum as f64 / contact_samples as f64 } else { 0.0 };
+    // Planted control (F-1): deliberately sliding contact must
+    // read NONZERO; excluded from the gate statistics above.
+    let (control_max, _, _) = contact_error(&control_spec());
+    assert!(control_max > 0, "planted control must read nonzero contact error");
+
+    // ---- G-4: corpus spec 0 (frozen file) IS the fixture
+    // shape; report its measured boundary value.
+    let g4 = first_spec.expect("corpus holds spec 0").compile().expect("fixture compiles");
     let g4_value = g4.boundary_max_step_milli;
     assert!(g4_value > 0, "continuity value must be positive");
     assert!(g4_value <= CONTINUITY_MAX_STEP_MILLI);
@@ -156,9 +147,13 @@ fn main() {
         "{}",
         serde_json::json!({
             "g1_corpus_specs": corpus_n,
+            "g1_corpus_mode": "files",
             "g1_double_compile_byte_identical": all_identical,
             "g1_max_boundary_step_milli": max_boundary,
             "g1_max_contact_error_milli": max_contact_err,
+            "g1_mean_contact_error_milli": mean_contact_err,
+            "g1_contact_samples": contact_samples,
+            "g1_contact_control_error_milli": control_max,
             "continuity_bound_milli": CONTINUITY_MAX_STEP_MILLI,
             "g4_boundary_max_step_milli": g4_value,
             "g2_two_subject_pass": rep.pass,
