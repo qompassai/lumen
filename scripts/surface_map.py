@@ -48,6 +48,7 @@ MCP_TO_CLI = {
     "run_wave_declare_card_offer": "run-wave declare-card-offer",
     "shot_timing_check": "shot-timing check",
     "shot_timing_preset": "shot-timing preset",
+    "shot_execute": "shot-execute run",
     "lumen_status": "gen status",
     "lumen_models": "gen models",
     "lumen_txt2img": "gen txt2-img",
@@ -114,6 +115,7 @@ def extract(root: Path):
         "Gen": ("GenAction", "gen"),
         "RunWave": ("RunWaveAction", "run-wave"),
         "ShotTiming": ("ShotTimingAction", "shot-timing"),
+        "ShotExecute": ("ShotExecuteAction", "shot-execute"),
     }
     for variant in enum_variants(main, "Command"):
         if variant in containers:

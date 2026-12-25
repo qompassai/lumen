@@ -159,7 +159,7 @@
       ]
     },
     {
-      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, cel_census, cel_render, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, hf_dataset_upload, lumen_ingest_clip, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, shot_timing_check, shot_timing_preset, sprite_motion_run).",
+      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, cel_census, cel_render, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, hf_dataset_upload, lumen_ingest_clip, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, shot_execute, shot_timing_check, shot_timing_preset, sprite_motion_run).",
       "id": "full-pack",
       "name": "full pack",
       "tags": [

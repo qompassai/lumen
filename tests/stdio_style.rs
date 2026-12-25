@@ -164,6 +164,7 @@ fn stdio_tools_list_includes_style_ops() {
             "run_wave_declare_card_offer",
             "run_wave_declare_config",
             "run_wave_declare_wave_table",
+            "shot_execute",
             "shot_timing_check",
             "shot_timing_preset",
             "sprite_info",

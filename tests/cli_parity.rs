@@ -1206,3 +1206,69 @@ fn shot_timing_preset_planted_refusal_parity() {
         "refusal names the code: {mcp}"
     );
 }
+
+// Q1 shot execution binding (2026-12-25): parity for the
+// shot_execute face (`shot-execute run`). Fixture values are
+// synthetic.
+// ---------------------------------------------------------------------------
+
+const SHOT_EXECUTE_REQ: &str = r#"{
+  "shots": [{
+    "id": "talk", "route": "spec_timeline",
+    "identity_ref": "keeper/hero", "frames": 12, "drawings": 3,
+    "keys": [
+      {"kind": "first", "drawing": 1},
+      {"kind": "extreme", "drawing": 3},
+      {"kind": "last", "drawing": 2}
+    ],
+    "holds": [
+      {"drawing": 1, "from_frame": 0, "frames": 3},
+      {"drawing": 2, "from_frame": 3, "frames": 3},
+      {"drawing": 3, "from_frame": 6, "frames": 3},
+      {"drawing": 2, "from_frame": 9, "frames": 3}
+    ]
+  }]
+}"#;
+
+#[test]
+fn shot_execute_parity() {
+    let project = temp_dir("shot-execute");
+    std::fs::write(project.join("scene.json"), SHOT_EXECUTE_REQ).expect("write scene request");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "shot_execute",
+        serde_json::from_str::<serde_json::Value>(SHOT_EXECUTE_REQ).expect("request JSON"),
+    );
+    server.shutdown();
+    let req_path = project.join("scene.json").to_string_lossy().into_owned();
+    let cli = run_cli(&project, &["shot-execute", "run", "--request", &req_path]);
+    assert_eq!(cli.code, 0, "CLI compile must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["summary"]["frames"], 12);
+    assert_eq!(parse(&mcp)["summary"]["drawings_measured"], 3);
+}
+
+#[test]
+fn shot_execute_planted_refusal_parity() {
+    // Planted control: an unknown route must be refused
+    // identically (E_SHOTBIND_NO_ROUTE) on both faces.
+    let project = temp_dir("shot-execute-refusal");
+    let req = SHOT_EXECUTE_REQ.replace("spec_timeline", "claymation");
+    std::fs::write(project.join("scene.json"), &req).expect("write scene request");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "shot_execute",
+        serde_json::from_str::<serde_json::Value>(&req).expect("request JSON"),
+    );
+    server.shutdown();
+    let req_path = project.join("scene.json").to_string_lossy().into_owned();
+    let cli = run_cli(&project, &["shot-execute", "run", "--request", &req_path]);
+    assert_eq!(cli.code, 1, "CLI compile must refuse: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        mcp.contains("E_SHOTBIND_NO_ROUTE"),
+        "refusal names the code: {mcp}"
+    );
+}

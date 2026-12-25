@@ -89,6 +89,7 @@ fn mcp_to_cli(verb: &str) -> Option<&'static str> {
         "run_wave_declare_card_offer" => "run-wave declare-card-offer",
         "shot_timing_check" => "shot-timing check",
         "shot_timing_preset" => "shot-timing preset",
+        "shot_execute" => "shot-execute run",
         "lumen_status" => "gen status",
         "lumen_models" => "gen models",
         "lumen_txt2img" => "gen txt2-img",
@@ -202,7 +203,7 @@ fn render() -> String {
         }
     }
 
-    let containers: [(&str, &str, &str); 7] = [
+    let containers: [(&str, &str, &str); 8] = [
         ("Policy", "PolicyAction", "policy"),
         ("Canon", "CanonAction", "canon"),
         ("Cel", "CelAction", "cel"),
@@ -210,6 +211,7 @@ fn render() -> String {
         ("Gen", "GenAction", "gen"),
         ("RunWave", "RunWaveAction", "run-wave"),
         ("ShotTiming", "ShotTimingAction", "shot-timing"),
+        ("ShotExecute", "ShotExecuteAction", "shot-execute"),
     ];
     let mut cli_leaves = BTreeSet::new();
     for variant in enum_variants(&main, "Command") {

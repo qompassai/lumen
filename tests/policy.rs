@@ -28,6 +28,7 @@ const REGISTERED: &[&str] = &[
     "run_wave_declare_wave_table",
     "shot_timing_check",
     "shot_timing_preset",
+    "shot_execute",
     "bevy_discover",
     "canon_convert",
     "canon_gate",
@@ -381,7 +382,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 37"));
+    assert!(out.contains("registered tools: 38"));
 }
 
 #[test]

@@ -455,6 +455,13 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Shot execution binding (src/shotbind.rs). Caller-supplied shot
+# records in, a deterministic execution document out; no project
+# files are read.
+[tools.shot_execute]
+reads = ["low"]
+sink = "trusted"
+
 # Inspection (src/inspect.rs).
 [tools.inspect_sprite]
 reads = ["low"]

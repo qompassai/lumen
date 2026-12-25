@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 37; CLI leaf faces of the `lumen` binary 30; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 110.
+Counts: MCP tools 38; CLI leaf faces of the `lumen` binary 31; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 111.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -208,6 +208,7 @@ Counts: MCP tools 37; CLI leaf faces of the `lumen` binary 30; standalone CLI ve
 | `set_frame_mod` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `set_layer_props` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `set_pixel` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `shot_execute` | yes | `shot-execute run` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `shot_timing_check` | yes | `shot-timing check` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `shot_timing_preset` | yes | `shot-timing preset` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `split` | -- | `split` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |

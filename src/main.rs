@@ -62,6 +62,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
+use lumen::cel::{CelCensusReq, CelRenderReq, cel_census, cel_render};
 use lumen::cli::{self, CLI_DEFAULT_HEIGHT, CLI_DEFAULT_WIDTH};
 use lumen::engine::eval::EngineSession;
 use lumen::engine::rig::Rig;
@@ -76,9 +77,9 @@ use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::run_wave::{
     RunWaveDeclareCardOfferReq, RunWaveDeclareConfigReq, RunWaveDeclareWaveTableReq,
 };
-use lumen::timing::{ShotTimingCheckReq, ShotTimingPresetReq};
+use lumen::shotbind::ShotExecuteReq;
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
-use lumen::cel::{CelCensusReq, CelRenderReq, cel_census, cel_render};
+use lumen::timing::{ShotTimingCheckReq, ShotTimingPresetReq};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
 use lumen::{bevy_discover, project_root, sprite_info, validate_atlas};
 use rmcp::{
@@ -285,6 +286,11 @@ enum Command {
     ShotTiming {
         #[command(subcommand)]
         action: ShotTimingAction,
+    },
+    /// Shot execution binding (CLI face of the shot_execute tool).
+    ShotExecute {
+        #[command(subcommand)]
+        action: ShotExecuteAction,
     },
     /// Probe a Bevy Remote Protocol endpoint (CLI face of bevy_discover).
     Discover {
@@ -650,6 +656,19 @@ enum ShotTimingAction {
         /// Preset name.
         #[arg(long)]
         name: String,
+    },
+}
+
+/// CLI face of the shot_execute tool: `run` takes its request
+/// as a JSON file (the same object the MCP tool receives as
+/// arguments).
+#[derive(Subcommand)]
+enum ShotExecuteAction {
+    /// Compile a scene of shot records (shot-execute request, JSON file).
+    Run {
+        /// Compile request (JSON file).
+        #[arg(long)]
+        request: PathBuf,
     },
 }
 
@@ -1550,6 +1569,13 @@ fn shot_timing_preset_face(req: &ShotTimingPresetReq) -> Result<String, String> 
     }
 }
 
+fn shot_execute_face(req: &ShotExecuteReq) -> Result<String, String> {
+    match lumen::shotbind::execute_scene(req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
     match sprite_info(root, path) {
         Ok(info) => Ok(ok_json(&info)),
@@ -1804,6 +1830,19 @@ impl Lumen {
     )]
     fn shot_timing_preset(&self, Parameters(req): Parameters<ShotTimingPresetReq>) -> String {
         shot_timing_preset_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    // Shot execution binding (anime-studio quality plan Q1,
+    // 2026-12-25): shot records compile to the deterministic
+    // shot-execution/1 frame schedule, in src/shotbind.rs.
+    // A stateless records-in/document-out form, so it carries
+    // the CLI face `lumen shot-execute run` through the same
+    // face function (dual-face, rewrite #5).
+    #[tool(
+        description = "Compile a scene of shot records to its deterministic execution document (shot-execution/1): per shot the route, identity reference, frame count and measured distinct-drawing count; per frame the global and shot-local indices, the drawing, the hold-span index, and the route annotation (layer_stack on layered_code frames, layout on stage3d frames, key first/extreme/last on spec_timeline key frames). The report carries the document as canonical JSON text plus its SHA-256; compiling the same scene twice yields byte-identical documents. Refuses by name: an unknown route, hold spans that do not tile a shot exactly, a measured drawing count differing from the declared one, a duplicate shot id, a malformed key set, or a spec_timeline extreme key naming a drawing no span holds."
+    )]
+    fn shot_execute(&self, Parameters(req): Parameters<ShotExecuteReq>) -> String {
+        shot_execute_face(&req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2897,6 +2936,21 @@ fn run_cli_shot_timing(action: ShotTimingAction) -> i32 {
     }
 }
 
+/// CLI runner for the `shot-execute` face group: reads its
+/// request file as JSON (the same object the MCP tool receives
+/// as arguments) and runs the shared compile face.
+fn run_cli_shot_execute(action: ShotExecuteAction) -> i32 {
+    match action {
+        ShotExecuteAction::Run { request } => match std::fs::read_to_string(&request) {
+            Ok(text) => match serde_json::from_str::<ShotExecuteReq>(&text) {
+                Ok(req) => print_face(shot_execute_face(&req)),
+                Err(e) => usage_error(&format!("parse {}: {e}", request.display())),
+            },
+            Err(e) => usage_error(&format!("read {}: {e}", request.display())),
+        },
+    }
+}
+
 /// CLI runner for the `canon` face group: builds the same
 /// request structs the MCP tools receive and runs the shared
 /// canon faces against the project root.
@@ -3335,6 +3389,7 @@ async fn run_cli(command: Command) -> i32 {
             | Command::Gen { .. }
             | Command::RunWave { .. }
             | Command::ShotTiming { .. }
+            | Command::ShotExecute { .. }
             | Command::Discover { .. }
             | Command::Engine { .. }
             | Command::Sprite { .. }
@@ -3349,6 +3404,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::Gen { action } => run_cli_gen(action).await,
             Command::RunWave { action } => run_cli_run_wave(action),
             Command::ShotTiming { action } => run_cli_shot_timing(action),
+            Command::ShotExecute { action } => run_cli_shot_execute(action),
             Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
             Command::Engine { action } => run_cli_engine(action),
             Command::Sprite { action } => run_cli_sprite(action),
@@ -3366,6 +3422,7 @@ async fn run_cli(command: Command) -> i32 {
         | Command::Gen { .. }
         | Command::RunWave { .. }
         | Command::ShotTiming { .. }
+        | Command::ShotExecute { .. }
         | Command::Discover { .. }
         | Command::Engine { .. }
         | Command::Sprite { .. }

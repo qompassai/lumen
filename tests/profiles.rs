@@ -166,7 +166,7 @@ fn core_is_the_default_and_stays_on_the_diet() {
 fn full_profile_serves_everything_and_core_definitions_are_identical() {
     let core = tools_of(&stdio_session(&[], &[("tools/list", json!({}))])[0]);
     let full = tools_of(&stdio_session(&["--profile", "full"], &[("tools/list", json!({}))])[0]);
-    assert_eq!(full.len(), 37, "full profile serves the registered surface");
+    assert_eq!(full.len(), 38, "full profile serves the registered surface");
     for core_tool in &core {
         let name = core_tool["name"].as_str().expect("tool name");
         let full_tool = full
