@@ -424,6 +424,21 @@ entry, against its 16,667 µs frame bar).
   count is unchanged vs HEAD (102, pre-existing drift —
   none folded).
 
+- **G1 ruling (Owner, 2026-12-25 14:36 PT) — option 1:
+  the recomposition is permanent.** The Owner ruled on the
+  case above: the C-1 recomposition is lumen's PERMANENT
+  identity definition. Measured basis, as recorded above:
+  restoring the monolithic definition ceilings at
+  ~2,200–2,600 ops/s against the leg's 10,000 ops/s bar —
+  definition-preserving monolithic identity and lumen's
+  falsifier bar are jointly unsatisfiable. Consequence:
+  G1 is held for lumen in the recomposed form permanently;
+  the identity-definition difference against torogao
+  (monolithic SHA-256) is a named permanent fact, not an
+  open gap. No further identity work is commissioned; the
+  "NOT landed — the G1 gap" case above is closed by this
+  ruling.
+
 ## Reconciliation vs torogao ledger
 
 At opening, lumen trails torogao on: editor existence (none vs
