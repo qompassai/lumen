@@ -1,9 +1,13 @@
 # tools/foundry — the parametric character factory
 
-One self-contained kit, landed byte-identical in both engine trees
+One self-contained kit, carried byte-identical in both engine trees
 (lumen / Qompass AI, torogao / NTRanch) under the engine separation
 doctrine: equivalent tooling in each org's own tree, no cross-org
-dependency. Commissioned by the Owner 2026-12-19 ("Yes — process the
+dependency. Landed on both repos' mains by the R1 landing act of
+2026-12-25 (base kit + stacked R-6 spring branches merged in one
+act per repo). Before that act the kit lived on stacked branches
+only; the branch-state wording that already called it "landed"
+was an overclaim, cured by this note. Commissioned by the Owner 2026-12-19 ("Yes — process the
 primo worktree content for the character-builder programme.") on the
 Phase 1 census of record.
 
