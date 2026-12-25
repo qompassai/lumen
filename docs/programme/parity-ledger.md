@@ -41,3 +41,9 @@ G partial), renderer programme depth, probed tool surface.
 Lumen-only leads: none recorded at opening. Every shared
 capability row must reconcile at each phase gate; divergence
 is recorded here, never silently.
+
+## ZZZ capability-gap foundations (2026-12-25)
+
+| Foundation | State | Entry |
+|---|---|---|
+| B1 batch curve sampler | LANDED (2026-12-25) | lumen-batch-sampler: clips by name, flat index/parent bones, curve-ID curves, weighted multi-clip batch sampling, Animage-shaped component contract (typed params in, last-frame state in, posed bones out); 8/8 tests, twin-run pose-hash identity. Deferred: B1 Animage graph semantics — programme item (Phase 1/4). |

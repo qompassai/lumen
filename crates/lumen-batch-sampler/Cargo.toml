@@ -1,0 +1,18 @@
+[package]
+name = "lumen-batch-sampler"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-batch-sampler: deterministic batch curve sampler — clips registered by name, bones as flat index/parent arrays, curves addressed by generic curve IDs, weighted multi-clip sampling producing posed bone arrays, plus the Animage-shaped component contract (typed control params in, last-frame bone state in, posed bones out). ZZZ NapAnimator/Animage capability-gap foundation B1 (2026-12-25), lumen's own implementation."
+
+[lib]
+name = "lumen_batch_sampler"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

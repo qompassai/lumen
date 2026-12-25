@@ -3065,6 +3065,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-batch-sampler"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-battle"
 version = "0.1.0"
 dependencies = [
@@ -3103,6 +3111,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-cine"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "lumen-composite"
 version = "0.1.0"
 dependencies = [
@@ -3120,6 +3135,16 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+]
+
+[[package]]
+name = "lumen-crowd"
+version = "0.1.0"
+dependencies = [
+ "lumen-batch-sampler",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -3164,6 +3189,15 @@ dependencies = [
  "exr",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "lumen-face-conductor"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -3292,6 +3326,15 @@ dependencies = [
 
 [[package]]
 name = "lumen-parallax"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "lumen-pbd"
 version = "0.1.0"
 dependencies = [
  "serde",
