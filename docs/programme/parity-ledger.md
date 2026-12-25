@@ -510,8 +510,15 @@ are the verification of record.
   stroke-log replay byte-identical **5/5 at 17,954, 33,930
   and 249,571 verts** (the 249,836-class stress fixture as
   generated). (ii) Interactive rate at 33,930 verts: mean
-  **493.6 µs/command (2,025.9 commands/s)** over 120 Draw
-  commands against the 16,667 µs (≥ 60/s) bar — PASS.
+  **475.1 µs/command (2,104.6 commands/s)** over 120 Draw
+    commands against the 16,667 µs (≥ 60/s) bar — PASS.
+  (First run on the pre-rebase tip read 493.6 µs /
+  2,025.9 cmd/s; the figure above is the rebased tip
+  34e1739s artefact, of record in measure-step1.json. The
+  landing was rebased onto main 4fbe1cc — four unrelated
+  commits landed by other lanes during the build — and the
+  targeted batteries re-ran green on the rebased tip
+  before the push.)
   (iii) Delta bound: one Draw stroke (radius 0.35) records
   6,960 delta bytes / 348 touched at 17,954 verts and
   97,260 B / 4,863 touched at 249,571 verts — delta tracks
