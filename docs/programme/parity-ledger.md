@@ -16,6 +16,7 @@ home copy is retained as the programme working copy.
 |---|---|---|
 | 0 — Foundations & baselines | **CLOSED (2026-12-25)** | Phase 0 CLOSED by Pax declaration 2026-12-25 08:39 PT (Phase 0 RECORD §12): all five grill cures landed (census restated at 16 with the lumen-factory addendum; both ledgers in-tree; lumen probe artefact banked `efd1182d…`; falsifier wording cured; stand-in fixture built and frozen `a976a235…` and the suite run once at task level, baselines.md §6), R1 landed, R2 ratified. This closure entry is entered in-tree as Phase 1's first act, per §12. |
 | 1 — Three-surface retrofit + blending core (FIRST LANDING) | **CLOSED (2026-12-25)** — grill (§11.2, Grill family) PASSED with cures; account in the Phase 1 RECORD (hatch `~/workspace/engine-programme-phase1-20261225/RECORD.md`, grill section). Both halves landed and verified at the grill (batteries re-run firsthand: lumen-phase1 18/18, lumen-cel 24/24; torogao-phase1 18/18); the Phase 1 falsifier did not fire (double-compile byte-identical in both trees). Closure carries the named residuals below (items 1–6 from the landing, 7–9 named by the grill) — closure with residuals carried is the Phase 0 precedent, not a claim that they are done. | New crate `crates/lumen-phase1` (lumen's own implementation of the shared behaviour spec; no code shared with torogao). LANDED: (i) register election enforced in `lumen-production-spec/1` — `register` REQUIRED, part of the spec hash, `MissingRegister` refusal by name, contamination refusals (a)–(f) each naming register + key + law, per-scene overrides recorded in the compilation record, declared composites gated as composites; battery 11/11 (valid spec per register + one planted refusal per rule). (ii) Blending core (D-1397): clips / weight curves / normal+additive / transition windows / NLA tracks as data, two-bone analytic + chain fixed-iteration IK as spec-level constraints solved by the compiler; compile is a pure function to a frozen hashed output; battery 5/5 incl. double-compile byte-identical on the multi-clip multi-track fixture and the boundary continuity metric bounded by the named threshold `CONTINUITY_MAX_STEP_MILLI = 500`. (iii) Capability core + three faces over ONE command stack for the Phase 1 set (`spec.validate`, `blend.compile`, `ik.solve`, `register.check`): headless CLI (`lumen-phase1-cli`), TUI (`lumen-phase1-tui`, line-drivable), GUI face seeded as the Phase 2 editor foundation in the form of a MINIMAL command-stack shell (`lumen-phase1-gui`) — a shell, not the full editor. Surface-parity battery 2/2: the same scripted task through all three faces is byte-identical and the capability census is identical per face. (iv) Cel census adjudication — see the Phase 1 capability rows and the adjudication note below. Phase 1 stays OPEN pending its grill (§11.2); residuals by name below. |
+| 2 — By-hand authoring: the editor (FIRST LANDING) | **LANDED (2026-12-25), grill outstanding** — Phase 2 does NOT close with this landing; closure is the grill's. New crate `crates/lumen-phase2` (lumen's own implementation; no code shared with torogao): editor document over the Phase 1 core (its blend layer IS a Phase 1 `BlendSpec`), gizmo transforms / weight painting / corrective-shape authoring / IK-constraint authoring as NAMED COMMANDS on the one command stack (census of 8: the six authoring commands + undo + redo). Full undo/redo with CROSS-PROCESS op-log continuity: the whole editor state (document + undo/redo stacks + op-log) is one state file; battery 6/6 incl. two further real process invocations resuming, undoing and redoing the first process's work. Four faces + MCP over the one stack (code, CLI, TUI, GUI at viewport-MODEL level, MCP line-JSON tools); MCP tool census == command census (proven in-process and as a spawned process). Four-task authoring battery (rig variant, shoulder weight repaint, corrective for the named pose `reach`, blend retime) byte-identical through code/CLI/TUI/GUI/MCP. Register bound into `lumen-cel-spec/1` AND `lumen-cel-scene/1`: `register` REQUIRED in both, cel-only, refusals by name (`MissingRegister`, `CelSpecRegisterMismatch` LMN-CEL-011; `MissingRegister`, `SceneRegisterMismatch` LMN-CEL-111); the two cel fixtures carry `register: cel`. G-1 discharged at corpus scale: 64-spec deterministic corpus, double-compile byte-identical, max boundary step 30 milli, max contact error vs per-clip baselines 0 milli. G-4 discharged: measured `boundary_max_step_milli` = **30** (bound 500, positive assert in the measure leg). G-2: lumen's subject-primary reference vector produced (see the Phase 2 note below). FALSIFIER LEG FIRED in part: editor command throughput on a factory-scale document (2,002 bones, 30,000 weights) measured at **97 ops/s release (102 s for 10,000 ops; an earlier release run read 112) / 21 ops/s debug** on primo — below the 10,000 ops/s interactive bar set for the leg; per-command cost is O(document) (snapshot undo + full-document hash per command). Recorded as a finding, not papered over; Phase 2 residual 2 below. |
 | 0 — R1 foundry landing | LANDED (2026-12-25) | Owner ruling 2026-12-25 08:10 PT ("Land base + springs in both repos, one act"). Base kit `0cb3ac86` + stacked spring branch `38602ba0` merged into main (merge `171b548`) + README landed-wording cure (`913a5ea`); main tip **`913a5ea97c278f8d19ba49be1894af34780fd616`**, read back on `origin`. Gates re-run on the landing tip: factory `gate.py` PASS (27/27 landmarks, both references, Blender 5.3.0 route; derived specs byte-identical to torogao's run — cross-tree equivalence in substance, sole gate_result.json differences are the seat output paths); `probe_springs.py` all PASS (fixtures, refusal controls, determinism; output artefact banked under grill cure 3 — Phase 0 record §11). Spring mechanism is per-tree (named-profile resolution here vs PMX-record derivation in torogao) — recorded as equivalent-capability, different-mechanism per the landing package §2. |
 | 0 — Ledger in-tree landing (grill cure 2, G-7) | LANDED (2026-12-25) | This ledger landed in-tree at `docs/programme/parity-ledger.md` in the lumen tree, under the Owner's plain-words go-ahead for the primo cure seat (2026-12-25 08:27 PT). Landing recorded in the Phase 0 record §11. |
 
@@ -145,6 +146,60 @@ Phase 1 set above is landed; the remainder is:
    (torogao's does). Disposition: Phase 1 continuation
    battery touch-up — report the measured value in the
    landing evidence and add the positivity assert.
+
+## Phase 2 — notes and residuals
+
+**G-2 reference vector (lumen, subject-primary segmentation).**
+Two-subject fixture of record (measure leg
+`lumen-phase2-measure`, deterministic synthetic frame over the
+law-default 4-material spec cloth/skin/hair/torso): segments
+`A:6000:6:1.000000`, `B:5200:6:1.000000` (name:pixels:distinct:
+top8_share), subject pixels 11,200, segmented census PASS.
+Torogao reconciles its subject segmentation against this
+vector. An empty `shared` segment is a named finding
+(`cel_census_segment_empty`), so the vector carries the two
+subject segments only.
+
+**Phase 1 residuals — disposition after Phase 2:**
+(1) retrofit of pre-existing capabilities — still open, the
+Phase 2 editor covers the Phase 1 set + editor commands only;
+(2) MCP face — LANDED for the Phase 2 editor census (the root
+lumen MCP server package remains untouched; the editor MCP
+face is `lumen-phase2-mcp` over the same stack);
+(3) register in cel/scene specs — LANDED (above);
+(4) GUI depth — viewport-MODEL level landed; the rasterised
+viewport remains open by name;
+(5) cross-process undo/op-log continuity — LANDED (state-file
+route, proven by separate process invocations);
+(6) approach-frame `hair_b` — untouched, stands;
+(7) G-1 corpus-scale blend gate — LANDED (above);
+(8) G-2 segmentation reconciliation — lumen vector produced
+(above); torogao-side reconciliation is torogao's act;
+(9) G-4 continuity reporting — LANDED (value 30 milli, above).
+
+**Phase 2 residuals — by name:**
+1. **Rasterised GUI viewport**: the GUI face is the editor
+   surface at viewport-model level (gizmo/bone model as data);
+   no rasterised viewport, no pointer-driven gizmo drag.
+   Disposition: Phase 2 continuation (viewport infrastructure
+   is the DESIGN §11.6 named capability gap).
+2. **Editor throughput falsifier finding**: 97 ops/s release
+   on the factory-scale document vs the leg's 10,000 ops/s
+   bar — snapshot undo + full-document hashing make each
+   command O(document). Disposition: Phase 2 continuation —
+   inverse-command undo records + incremental artefact
+   hashing; the measurement stands until a cure re-measures.
+3. **Pre-existing capability retrofit** (Phase 1 residual 1)
+   remains open beyond the editor/Phase 1 set.
+4. **Root MCP server integration**: the editor MCP face is a
+   standalone binary in `lumen-phase2`; folding the editor
+   census into the root `lumen-mcp` server's tool list is not
+   landed. Disposition: Phase 2 continuation.
+5. **Timeline/dope-sheet/graph surfaces** over the blend
+   data: the blend layer is edited by the named
+   `editor.blend-retime` command on every face, but no
+   dope-sheet/graph VISUAL surface exists. Disposition:
+   Phase 2 continuation, with the rasterised viewport (1).
 
 ## Reconciliation vs torogao ledger
 

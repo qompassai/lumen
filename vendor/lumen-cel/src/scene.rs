@@ -25,6 +25,11 @@ pub const FRAME_PIXELS_MAX: u64 = 16_777_216;
 pub struct CelScene {
     /// Format tag: [`SCENE_FORMAT`].
     pub format: String,
+    /// Register election bound into `lumen-cel-scene/1`
+    /// (Phase 2, Phase 1 residual 3): REQUIRED, no default.
+    /// A cel scene's register is `cel`.
+    #[serde(default)]
+    pub register: Option<String>,
     /// Vertex positions, world units.
     pub vertices: Vec<[f32; 3]>,
     /// Per-vertex normals (need not be unit; the renderer
@@ -180,6 +185,24 @@ impl CelScene {
                 format!("format {:?} is not {SCENE_FORMAT:?}", self.format),
             ));
         }
+        match self.register.as_deref() {
+            None => {
+                return Err(err(
+                    "LMN-CEL-111",
+                    "MissingRegister: key \"register\" is absent: register election is required in lumen-cel-scene/1, with no default and no silent fallback (register law SS2.1 rule 1)"
+                        .to_string(),
+                ));
+            }
+            Some("cel") => {}
+            Some(other) => {
+                return Err(err(
+                    "LMN-CEL-111",
+                    format!(
+                        "SceneRegisterMismatch: register {other:?} in a lumen-cel-scene/1 document: the cel scene layer carries the cel register only (register law SS2.3)"
+                    ),
+                ));
+            }
+        }
         if self.vertices.is_empty() || self.normals.len() != self.vertices.len() {
             return Err(err(
                 "LMN-CEL-102",
@@ -305,6 +328,7 @@ mod tests {
     fn tiny_scene() -> CelScene {
         CelScene {
             format: SCENE_FORMAT.into(),
+            register: Some("cel".to_string()),
             vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             normals: vec![[0.0, 0.0, 1.0]; 3],
             triangles: vec![[0, 1, 2]],

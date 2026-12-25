@@ -1,5 +1,6 @@
 {
  "format": "lumen-cel-scene/1",
+ "register": "cel",
  "vertices": [
   [
    0.0,

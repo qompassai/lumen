@@ -1,0 +1,17 @@
+[package]
+name = "lumen-phase2"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen Phase 2 editor: command-stack editor core over the Phase 1 capability core — editor document, gizmo/weight-paint/corrective/IK authoring as named commands, full undo/redo with cross-process op-log continuity, and code/CLI/TUI/GUI/MCP faces over the one command stack (DESIGN SS3, SS6 Phase 2). Lumen's own implementation; no code shared with torogao."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+lumen-phase1 = { path = "../lumen-phase1" }
+lumen-cel = { path = "../lumen-cel" }
+
+[lints.rust]
+unsafe_code = "forbid"

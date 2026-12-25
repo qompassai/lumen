@@ -82,6 +82,12 @@ pub struct CelMaterial {
 pub struct CelSpec {
     /// Format tag: [`SPEC_FORMAT`].
     pub format: String,
+    /// Register election bound into `lumen-cel-spec/1`
+    /// (Phase 2, Phase 1 residual 3): REQUIRED, no default,
+    /// part of the governed document. A cel spec's register
+    /// is `cel`; anything else is refused by name.
+    #[serde(default)]
+    pub register: Option<String>,
     /// Band count per material: 2, 3, or 4.
     pub steps: u8,
     /// Band thresholds in normalised post-gain space: the
@@ -148,6 +154,7 @@ impl CelSpec {
         };
         CelSpec {
             format: SPEC_FORMAT.to_string(),
+            register: Some("cel".to_string()),
             steps,
             thresholds,
             ratios: Ratios::default(),
@@ -230,6 +237,24 @@ impl CelSpec {
                 "LMN-CEL-001",
                 format!("format {:?} is not {SPEC_FORMAT:?}", self.format),
             ));
+        }
+        match self.register.as_deref() {
+            None => {
+                return Err(err(
+                    "LMN-CEL-011",
+                    "MissingRegister: key \"register\" is absent: register election is required in lumen-cel-spec/1, with no default and no silent fallback (register law SS2.1 rule 1)"
+                        .to_string(),
+                ));
+            }
+            Some("cel") => {}
+            Some(other) => {
+                return Err(err(
+                    "LMN-CEL-011",
+                    format!(
+                        "CelSpecRegisterMismatch: register {other:?} in a lumen-cel-spec/1 document: the cel spec layer carries the cel register only; per-register spec sets are separate governed artefacts (register law SS2.3)"
+                    ),
+                ));
+            }
         }
         if !(2..=4).contains(&self.steps) {
             return Err(err(

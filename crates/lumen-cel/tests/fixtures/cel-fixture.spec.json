@@ -1,5 +1,6 @@
 {
  "format": "lumen-cel-spec/1",
+ "register": "cel",
  "steps": 3,
  "thresholds": [
   0.12,
