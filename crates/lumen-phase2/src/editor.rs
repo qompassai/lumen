@@ -24,8 +24,24 @@
 //!     measures 450 us/op over the 828,334-byte factory
 //!     document on primo, a ~2,200 ops/s ceiling against the
 //!     falsifier leg's 10,000 ops/s bar.
+//!
+//! Profile cure (2026-12-25, torogao-parity commission):
+//! a measured profile of the post-C-1 editor on the factory
+//! document put a single-entry paint at 1.0 us/op — except
+//! when the named bone sits late in the rig, where the
+//! linear bone-existence scan added ~3.2 us (4.2 us/op
+//! total). The scan is replaced by a name->index cache
+//! (`EditorDoc::bone_lookup`): bones are only appended and
+//! popped at the end of the rig, so the cache is maintained
+//! exactly at those points and rebuilt wherever the digest
+//! is refreshed. The cache is never serialised, so the
+//! canonical bytes and the document identity are unchanged;
+//! a lookup miss falls back to the scan, so a stale cache
+//! could only cost speed, never correctness. The digest
+//! equivalence this cache must never disturb is pinned by
+//! `tests/digest_equivalence.rs`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -163,6 +179,12 @@ pub struct EditorDoc {
     /// so the canonical bytes are unchanged.
     #[serde(skip)]
     pub digest: DocDigest,
+    /// Bone name -> index cache (profile cure, 2026-12-25);
+    /// never serialised, so the canonical bytes are unchanged.
+    /// Maintained at the rig's append/pop points and rebuilt
+    /// by `refresh_digest` (the cold path).
+    #[serde(skip)]
+    pub bone_lookup: HashMap<String, usize>,
 }
 
 pub const DOC_FORMAT: &str = "lumen-editor-doc/1";
@@ -215,6 +237,7 @@ impl Default for EditorDoc {
             ik: vec![],
             blend: default_blend(),
             digest: DocDigest::default(),
+            bone_lookup: HashMap::new(),
         };
         doc.refresh_digest();
         doc
@@ -248,8 +271,25 @@ impl EditorDoc {
     }
 
     /// Recompute and store all section digests from content.
+    /// Also rebuilds the bone lookup cache: this is the cold
+    /// path every document construction and state load takes.
     pub fn refresh_digest(&mut self) {
+        self.bone_lookup.clear();
+        for (i, b) in self.bones.iter().enumerate() {
+            self.bone_lookup.insert(b.name.clone(), i);
+        }
         self.digest = self.compute_sections();
+    }
+
+    /// The index of the bone named `name`, if any. Cache hit
+    /// first; a miss falls back to the linear scan, so the
+    /// result is the scan's result whether or not the cache
+    /// is warm.
+    fn lookup_bone(&self, name: &str) -> Option<usize> {
+        match self.bone_lookup.get(name) {
+            Some(&i) => Some(i),
+            None => self.bones.iter().position(|b| b.name == name),
+        }
     }
 
     /// The document hash: the recomposed incremental digest
@@ -426,9 +466,7 @@ impl Editor {
     }
     fn bone_index(&self, name: &str) -> Result<usize, String> {
         self.doc
-            .bones
-            .iter()
-            .position(|b| b.name == name)
+            .lookup_bone(name)
             .ok_or_else(|| format!("EditorUnknownBone: bone {name:?} is not in the document"))
     }
 
@@ -439,11 +477,11 @@ impl Editor {
     fn apply(&mut self, cmd: &EditorCommand) -> Result<Delta, String> {
         match cmd {
             EditorCommand::RigVariant { bone, parent } => {
-                if self.doc.bones.iter().any(|b| &b.name == bone) {
+                if self.doc.lookup_bone(bone).is_some() {
                     return Err(format!("EditorDuplicateBone: bone {bone:?} already exists"));
                 }
                 if let Some(p) = parent
-                    && !self.doc.bones.iter().any(|b| &b.name == p)
+                    && self.doc.lookup_bone(p).is_none()
                 {
                     return Err(format!("EditorUnknownBone: parent {p:?} is not in the document"));
                 }
@@ -451,6 +489,7 @@ impl Editor {
                 let index = self.doc.bones.len();
                 self.doc.digest_bone_appended(index, &b);
                 self.doc.bones.push(b.clone());
+                self.doc.bone_lookup.insert(b.name.clone(), index);
                 Ok(Delta::BoneAdded { bone: b })
             }
             EditorCommand::GizmoTransform { bone, delta_milli } => {
@@ -471,7 +510,7 @@ impl Editor {
                         "EditorWeightOutOfRange: weight {weight_milli} outside 0..=1000 milli"
                     ));
                 }
-                if !self.doc.bones.iter().any(|b| &b.name == bone) {
+                if self.doc.lookup_bone(bone).is_none() {
                     return Err(format!("EditorUnknownBone: bone {bone:?} is not in the document"));
                 }
                 let key = format!("v{vertex}:{bone}");
@@ -535,6 +574,7 @@ impl Editor {
                 }
                 let index = self.doc.bones.len();
                 self.doc.digest_bone_removed(index, &popped);
+                self.doc.bone_lookup.remove(&popped.name);
                 Ok(())
             }
             Delta::BoneOffset { index, before, .. } => {
@@ -593,6 +633,7 @@ impl Editor {
                 let index = self.doc.bones.len();
                 self.doc.digest_bone_appended(index, bone);
                 self.doc.bones.push(bone.clone());
+                self.doc.bone_lookup.insert(bone.name.clone(), index);
                 Ok(())
             }
             Delta::BoneOffset { index, after, .. } => {

@@ -318,6 +318,112 @@ seat's `evidence/measure-release.json` (post-cure) and
   forthcoming the same date; this entry cites it, it does
   not declare closure itself.
 
+
+**Torogao-parity follow-on (2026-12-25, Owner commission
+"get lumen faster to the level of torogao using ponytail").**
+The bar was defined before anything was measured: torogao's
+level is three guarantees held simultaneously — (G1)
+definition-preserving document identity (the hash is the
+original monolithic SHA-256 over the canonical bytes;
+incremental maintenance pinned byte-equal to the cold
+definition after every command class), (G2) bounded delta
+undo (256 records), (G3) cross-process op-log continuity —
+at 3,176 µs/cmd on its falsifier leg (256 bones / 16,384
+vertices, region strokes touching 4,096 entries; re-measured
+this session at 3,660 µs/cmd by its bench bin and
+3,804 µs/cmd by the cross-run harness, 0.93 µs per touched
+entry, against its 16,667 µs frame bar).
+
+- **Cross-runs (same accounting, release on primo).**
+  Lumen's falsifier shape through torogao: 2,002 bones /
+  30,000 vertices, canonical 2,622,146 B → 7,177 µs/cmd
+  (0.96 µs/entry) — torogao's per-command cost is
+  O(document bytes) and stays under its frame bar even at
+  lumen's shape. Torogao's shape through lumen: 257 bones /
+  16,384 weight entries, canonical 315,420 B → single-entry
+  paint 1.00 µs/op; a stroke-equivalent (4,096 single
+  paints) costs 4,220–4,340 µs against torogao's
+  3,660–3,804 µs per stroke command (1.03–1.06 vs
+  0.93 µs/entry) — torogao's one-command batching wins the
+  stroke; lumen has no stroke command, and adding one is an
+  authoring-surface question, not a speed cure (named, not
+  built). On single touches lumen sits at ~1.0 µs/op where
+  torogao's cheapest command is a full stroke. Lumen's own
+  leg re-measured at 986,318–1,024,366 ops/s against its
+  10,000 ops/s bar.
+- **Profile (factory document, per-op, post-C-1).** A
+  single-entry paint costs 1.01 µs with the named bone
+  early in the rig — and 4.21 µs with the bone last (index
+  2,001): the linear bone-existence scan added ~3.2 µs and
+  was the profile's one dominant avoidable cost. Gizmo
+  transform on the last bone: 3.82 µs (same scan). Blend
+  retime 1.36 µs, undo/redo 0.88 µs — no other component
+  justified a change (Ponytail: the rest of the op is
+  ~1 µs against a 100 µs/op budget).
+- **Landed (no identity change).** (i) The scan is replaced
+  by a name->index cache on the document (`bone_lookup`,
+  never serialised): bones are only appended/popped at the
+  rig's end, so the cache is maintained at exactly those
+  points and rebuilt by `refresh_digest` (the cold path);
+  a miss falls back to the scan, so a stale cache could
+  cost speed, never correctness. Post-cure: paint on the
+  last bone 1.07 µs/op, gizmo 0.96 µs/op — flat across rig
+  position; the falsifier leg is unchanged (986,318 ops/s;
+  its bone sits at index 1). Canonical bytes byte-identical
+  (the battery's cross-face byte comparisons stand), the
+  document hash definition untouched, Phase 1 artefact
+  hashes unchanged. (ii) The equivalence pin torogao
+  carries for its digest now exists for lumen's: new
+  `tests/digest_equivalence.rs` (3 tests) asserts after
+  every command in a mixed sequence (all six authoring
+  commands + undo/redo + a state save/load) that the
+  maintained digest equals the from-content recomputation,
+  and that the bone cache tracks append/undo/redo with
+  refusals by name.
+- **NOT landed — the G1 gap, stated for an Owner ruling.**
+  Lumen still does not hold G1: its identity is the C-1
+  recomposition the Owner accepted at Phase 2 closure, not
+  the original monolithic definition torogao kept.
+  Restoring the monolithic definition was re-measured end
+  to end this session: SHA-256 over the factory document's
+  828,334 canonical bytes costs ~450 µs (318 µs measured
+  over 588,334 B, linear), and the strongest incremental
+  variant (resume the hash at the dirtied section's
+  boundary — a weight paint still pays the suffix from the
+  weights section, ~380 µs at factory scale) ceilings at
+  ~2,200–2,600 ops/s against the leg's 10,000 ops/s bar.
+  Definition-preserving identity and lumen's falsifier bar
+  are jointly unsatisfiable, exactly as C-1 measured; the
+  trade is between the identity definition and the bar, and
+  both are ruling-grade. No part of this entry redefines
+  either. The case is brought back to the Owner with these
+  numbers; until ruled, lumen's position is: G2 + G3 held,
+  per-command speed at or beyond torogao's level on every
+  comparable axis, G1 held in the recomposed form the
+  closure accepted.
+
+- **Gate (this landing).** Full workspace via the primo
+  heavy broker (gate script byte-verified, sha256
+  `0dfcd60f…`): 256 suites, **1,716 passed / 1 failed /
+  12 ignored** — the delta against the C-1 baseline
+  (255 suites, 1,714 / 0 / 12) is exactly this entry's
+  +1 suite (+3 tests, passing) plus one failure in
+  `lumen-engine`'s `clip_shader_naga`
+  (`torogao_frozen_shader_clip_validates_and_its_hashes_reproduce`,
+  SPIR-V freeze reproduction), a crate this change does
+  not touch. The failure reproduces identically on
+  unmodified HEAD in this seat (stash-verified), so it is
+  not a regression of this landing; it passed at the C-1
+  gate, so an environment delta since then is implicated
+  (the visible candidate is today's `/opt` Slang install
+  changing the shader toolchain the freeze reproduction
+  compiles with — named, unproven, outside this
+  commission). Scoped gates: lumen-phase2 battery 6/6,
+  corpus 3/3, digest_equivalence 3/3; clippy introduces no
+  new findings in the touched files; the package fmt-diff
+  count is unchanged vs HEAD (102, pre-existing drift —
+  none folded).
+
 ## Reconciliation vs torogao ledger
 
 At opening, lumen trails torogao on: editor existence (none vs
