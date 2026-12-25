@@ -1,0 +1,19 @@
+[package]
+name = "lumen-face-conductor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-face-conductor: dual-track facial conductor over lumen-viseme + lumen-facestate — phoneme and emotion tracks with independent set/update/cache semantics and a combined set, clip-form and frame-form authoring, shape-manager channel values, dedicated eye channels and a blink track, phoneme markers with dialogue-timing positions, and deterministic baked-sequence artefacts with a reproducing player. ZZZ miHoYoEmotion capability-gap foundation B2 (2026-12-25), lumen's own implementation."
+
+[lib]
+name = "lumen_face_conductor"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

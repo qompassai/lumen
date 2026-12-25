@@ -47,3 +47,4 @@ is recorded here, never silently.
 | Foundation | State | Entry |
 |---|---|---|
 | B1 batch curve sampler | LANDED (2026-12-25) | lumen-batch-sampler: clips by name, flat index/parent bones, curve-ID curves, weighted multi-clip batch sampling, Animage-shaped component contract (typed params in, last-frame state in, posed bones out); 8/8 tests, twin-run pose-hash identity. Deferred: B1 Animage graph semantics — programme item (Phase 1/4). |
+| B2 dual-track facial conductor | LANDED (2026-12-25) | lumen-face-conductor over lumen-viseme + lumen-facestate: phoneme/emotion tracks with independent set/cache generations + atomic combined set, clip-form and frame-form authoring, shape-manager combined channels, eye keys + eye control, blink track, phoneme markers with dialogue timing, baked-sequence artefact + hash-verified player; 8/8 tests, twin-bake byte-identity. Deferred: B2 phoneme inventory/viseme map/shape layout — programme item (Phase 4). |
