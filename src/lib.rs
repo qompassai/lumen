@@ -38,6 +38,7 @@ pub mod sprite_motion;
 pub mod sprite_ops;
 pub mod style;
 pub mod text;
+pub mod timing;
 pub mod upscale;
 pub mod vrm;
 

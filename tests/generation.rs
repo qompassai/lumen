@@ -261,14 +261,15 @@ fn fold_tools_list_matches_both_baselines() {
     // `lane` property — the one ruled divergence, see the header).
     assert_eq!(
         tools.len(),
-        35,
+        37,
         "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), \
          plus hf_dataset_upload (Decision 24 re-registration), \
          plus 12 engine tools (U1 + U2 + U3 + engine-session/1 \
          records, dual-usability rewrite #11, 2026-12-01), \
          plus lumen_ingest_clip (C-03 S7 parity wiring, 2026-11-30), \
          plus 3 run_wave_declare_* tools (M-41 lumen mirror, 2026-12-07), \n         plus sprite_motion_run (G-38 host wiring, 2026-12-20), \
-         plus cel_render and cel_census (SK-0702 cel capability, 2026-12-24)"
+         plus cel_render and cel_census (SK-0702 cel capability, 2026-12-24), \
+         plus shot_timing_check and shot_timing_preset (anime-studio intake Phase 3, 2026-12-25)"
     );
     let baseline: Value =
         serde_json::from_str(include_str!("fixtures/generation-baseline-tools.json"))

@@ -1123,3 +1123,86 @@ fn run_wave_card_offer_planted_refusal_parity() {
         "refusal names the code: {mcp}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Anime-studio intake Phase 3 (2026-12-25): parity for the shot
+// timing faces (`shot-timing check`, `shot-timing preset`). The
+// check request is a JSON object (the same object the MCP tool
+// receives as arguments); the preset takes its name as a flag.
+// ---------------------------------------------------------------------------
+
+const SHOT_TIMING_CHECK_DOC: &str = r#"{
+  "fps": 24, "shot_frames": 34,
+  "spans": [
+    {"drawing": 1, "from_frame": 0, "frames": 8, "role": "wind-up"},
+    {"drawing": 2, "from_frame": 8, "frames": 1, "role": "smear"},
+    {"drawing": 3, "from_frame": 9, "frames": 2, "role": "impact"},
+    {"drawing": 4, "from_frame": 11, "frames": 6, "role": "freeze"},
+    {"drawing": 5, "from_frame": 17, "frames": 17}
+  ]
+}"#;
+
+#[test]
+fn shot_timing_check_parity() {
+    let project = temp_dir("shot-timing-check");
+    std::fs::write(project.join("check.json"), SHOT_TIMING_CHECK_DOC).expect("write check doc");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "shot_timing_check",
+        serde_json::json!({
+            "fps": 24, "shot_frames": 34,
+            "spans": [
+                {"drawing": 1, "from_frame": 0, "frames": 8, "role": "wind-up"},
+                {"drawing": 2, "from_frame": 8, "frames": 1, "role": "smear"},
+                {"drawing": 3, "from_frame": 9, "frames": 2, "role": "impact"},
+                {"drawing": 4, "from_frame": 11, "frames": 6, "role": "freeze"},
+                {"drawing": 5, "from_frame": 17, "frames": 17}
+            ]
+        }),
+    );
+    server.shutdown();
+    let doc_path = project.join("check.json").to_string_lossy().into_owned();
+    let cli = run_cli(&project, &["shot-timing", "check", "--request", &doc_path]);
+    assert_eq!(cli.code, 0, "CLI check must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["verdict"], "PASS");
+    assert_eq!(parse(&mcp)["span_sum"], 34);
+}
+
+#[test]
+fn shot_timing_preset_parity() {
+    let project = temp_dir("shot-timing-preset");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "shot_timing_preset",
+        serde_json::json!({"name": "HIT_34"}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["shot-timing", "preset", "--name", "HIT_34"]);
+    assert_eq!(cli.code, 0, "CLI preset must succeed: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert_eq!(parse(&mcp)["total_frames"], 34);
+}
+
+#[test]
+fn shot_timing_preset_planted_refusal_parity() {
+    // Planted control: an unknown preset name must be refused
+    // identically (E_TIMING_PRESET) on both faces.
+    let project = temp_dir("shot-timing-preset-refusal");
+    let mut server = RawServer::spawn(&project);
+    let mcp = server.call_tool(
+        1,
+        "shot_timing_preset",
+        serde_json::json!({"name": "HIT_35"}),
+    );
+    server.shutdown();
+    let cli = run_cli(&project, &["shot-timing", "preset", "--name", "HIT_35"]);
+    assert_eq!(cli.code, 1, "CLI preset must refuse: {}", cli.stdout);
+    assert_eq!(parse(&mcp), parse(cli.stdout.trim_end()));
+    assert!(
+        mcp.contains("E_TIMING_PRESET"),
+        "refusal names the code: {mcp}"
+    );
+}

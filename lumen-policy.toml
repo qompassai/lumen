@@ -445,6 +445,16 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Shot timing (src/timing.rs). Caller-supplied span tables in,
+# findings and preset expansions out; no project files are read.
+[tools.shot_timing_check]
+reads = ["low"]
+sink = "trusted"
+
+[tools.shot_timing_preset]
+reads = ["low"]
+sink = "trusted"
+
 # Inspection (src/inspect.rs).
 [tools.inspect_sprite]
 reads = ["low"]

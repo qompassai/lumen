@@ -76,6 +76,7 @@ use lumen::policy::{self, DEFAULT_POLICY_TOML, Enforcer, Policy, PolicyError};
 use lumen::run_wave::{
     RunWaveDeclareCardOfferReq, RunWaveDeclareConfigReq, RunWaveDeclareWaveTableReq,
 };
+use lumen::timing::{ShotTimingCheckReq, ShotTimingPresetReq};
 use lumen::style::{StyleApplyReq, StyleListReq, style_apply, style_list};
 use lumen::cel::{CelCensusReq, CelRenderReq, cel_census, cel_render};
 use lumen::vrm::{VrmGradeReq, VrmInspectReq, vrm_grade, vrm_inspect};
@@ -279,6 +280,11 @@ enum Command {
     RunWave {
         #[command(subcommand)]
         action: RunWaveAction,
+    },
+    /// Shot timing (CLI faces of the shot_timing_* tools).
+    ShotTiming {
+        #[command(subcommand)]
+        action: ShotTimingAction,
     },
     /// Probe a Bevy Remote Protocol endpoint (CLI face of bevy_discover).
     Discover {
@@ -625,6 +631,25 @@ enum RunWaveAction {
         /// Card-offer document (JSON file).
         #[arg(long)]
         document: PathBuf,
+    },
+}
+
+/// CLI faces of the two shot-timing instruments: `check` takes its
+/// request as a JSON file (the same object the MCP tool receives
+/// as arguments); `preset` takes the preset name directly.
+#[derive(Subcommand)]
+enum ShotTimingAction {
+    /// Check a hold-span table (shot-timing check request, JSON file).
+    Check {
+        /// Check request (JSON file).
+        #[arg(long)]
+        request: PathBuf,
+    },
+    /// Expand a named timing preset (HIT_34, BLINK, TALK_THREES).
+    Preset {
+        /// Preset name.
+        #[arg(long)]
+        name: String,
     },
 }
 
@@ -1511,6 +1536,20 @@ fn run_wave_declare_card_offer_face(req: &RunWaveDeclareCardOfferReq) -> Result<
     }
 }
 
+fn shot_timing_check_face(req: &ShotTimingCheckReq) -> Result<String, String> {
+    match lumen::timing::check_timing(req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn shot_timing_preset_face(req: &ShotTimingPresetReq) -> Result<String, String> {
+    match lumen::timing::timing_preset(req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
     match sprite_info(root, path) {
         Ok(info) => Ok(ok_json(&info)),
@@ -1746,6 +1785,25 @@ impl Lumen {
         Parameters(req): Parameters<RunWaveDeclareCardOfferReq>,
     ) -> String {
         run_wave_declare_card_offer_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    // Shot timing (anime-studio intake Phase 3, 2026-12-25): the
+    // frame-accounting instruments of the production workflow, in
+    // src/timing.rs. Stateless tables-in/reports-out forms, so each
+    // carries the CLI face `lumen shot-timing ...` through the same
+    // face function (dual-face, rewrite #5).
+    #[tool(
+        description = "Check a shot's hold-span table against the production timing law. Arithmetic leg: spans contiguous from frame 0, lengths summing exactly to the shot's frame count. Vocabulary leg: wind-up 6-10, smear 1-2, impact 1-2, freeze 4-8, settle 8-14 frames. Takes fps, the shot frame count, and the spans (drawing, from_frame, frames, optional role). Returns both legs' verdicts with per-role findings as data. Malformed input (fps 0, over 4096 spans, a zero-length span, an unknown role) is refused by name."
+    )]
+    fn shot_timing_check(&self, Parameters(req): Parameters<ShotTimingCheckReq>) -> String {
+        shot_timing_check_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Expand a named canonical timing into its segment table: HIT_34 (wind-up 8, smear 1, impact 2, freeze 6, debris-settle 17 = 34 frames), BLINK (close 2, shut 2, open 3), TALK_THREES (the closed/half/open mouth cycle, each state held three frames). Unknown preset names are refused by name."
+    )]
+    fn shot_timing_preset(&self, Parameters(req): Parameters<ShotTimingPresetReq>) -> String {
+        shot_timing_preset_face(&req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2820,6 +2878,25 @@ fn run_cli_run_wave(action: RunWaveAction) -> i32 {
     }
 }
 
+/// CLI runner for the `shot-timing` face group: `check` reads its
+/// request file as JSON (the same object the MCP tool receives as
+/// arguments) and `preset` builds its request from the name flag;
+/// both run the shared timing faces.
+fn run_cli_shot_timing(action: ShotTimingAction) -> i32 {
+    match action {
+        ShotTimingAction::Check { request } => match std::fs::read_to_string(&request) {
+            Ok(text) => match serde_json::from_str::<ShotTimingCheckReq>(&text) {
+                Ok(req) => print_face(shot_timing_check_face(&req)),
+                Err(e) => usage_error(&format!("parse {}: {e}", request.display())),
+            },
+            Err(e) => usage_error(&format!("read {}: {e}", request.display())),
+        },
+        ShotTimingAction::Preset { name } => {
+            print_face(shot_timing_preset_face(&ShotTimingPresetReq { name }))
+        }
+    }
+}
+
 /// CLI runner for the `canon` face group: builds the same
 /// request structs the MCP tools receive and runs the shared
 /// canon faces against the project root.
@@ -3257,6 +3334,7 @@ async fn run_cli(command: Command) -> i32 {
             | Command::Ingest { .. }
             | Command::Gen { .. }
             | Command::RunWave { .. }
+            | Command::ShotTiming { .. }
             | Command::Discover { .. }
             | Command::Engine { .. }
             | Command::Sprite { .. }
@@ -3270,6 +3348,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::Ingest { action } => run_cli_ingest(action),
             Command::Gen { action } => run_cli_gen(action).await,
             Command::RunWave { action } => run_cli_run_wave(action),
+            Command::ShotTiming { action } => run_cli_shot_timing(action),
             Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
             Command::Engine { action } => run_cli_engine(action),
             Command::Sprite { action } => run_cli_sprite(action),
@@ -3286,6 +3365,7 @@ async fn run_cli(command: Command) -> i32 {
         | Command::Ingest { .. }
         | Command::Gen { .. }
         | Command::RunWave { .. }
+        | Command::ShotTiming { .. }
         | Command::Discover { .. }
         | Command::Engine { .. }
         | Command::Sprite { .. }
