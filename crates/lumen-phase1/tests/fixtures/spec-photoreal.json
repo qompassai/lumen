@@ -1,0 +1,1 @@
+{"composite":null,"features":{"band_quantisation":false,"hair":"strand-physical","ramp_set":null,"sss_enabled":true},"format":"lumen-production-spec/1","layers":[{"name":"env","register":"photoreal"}],"materials":[{"name":"pr-set-a","register":"photoreal"}],"register":"photoreal","scenes":[{"name":"plate","register_override":null}],"title":"parity-photoreal"}

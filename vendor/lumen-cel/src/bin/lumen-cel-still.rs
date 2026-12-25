@@ -19,7 +19,7 @@
 
 use std::process::ExitCode;
 
-use lumen_cel::census::census_frame;
+use lumen_cel::census::{SegmentSpec, census_frame, census_frame_segmented};
 use lumen_cel::render::{RenderOptions, render};
 use lumen_cel::scene::CelScene;
 use lumen_cel::spec::CelSpec;
@@ -29,6 +29,7 @@ struct Args {
     spec: String,
     out: String,
     census: Option<String>,
+    segments: Option<String>,
     hull: bool,
 }
 
@@ -37,6 +38,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
     let mut spec = None;
     let mut out = None;
     let mut census = None;
+    let mut segments = None;
     let mut hull = true;
     let mut i = 0;
     while i < argv.len() {
@@ -52,6 +54,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             "--spec" => spec = Some(take(&mut i)?),
             "--out" => out = Some(take(&mut i)?),
             "--census" => census = Some(take(&mut i)?),
+            "--segments" => segments = Some(take(&mut i)?),
             "--no-hull" => hull = false,
             "--help" | "-h" => {
                 return Err("usage".to_string());
@@ -65,6 +68,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
         spec: spec.ok_or("missing --spec")?,
         out: out.ok_or("missing --out")?,
         census,
+        segments,
         hull,
     })
 }
@@ -94,6 +98,35 @@ fn run() -> Result<i32, String> {
     let png = frame.to_png().map_err(|e| e.to_string())?;
     std::fs::write(&args.out, &png).map_err(|e| format!("out {} does not write: {e}", args.out))?;
 
+    // With --segments SEGMENTS.json (a list of
+    // {"name": ..., "materials": [...]}) the Phase 1 segmented
+    // census judges the frame; without it the original
+    // section-9 census does, unchanged.
+    if let Some(seg_path) = &args.segments {
+        let seg_text = std::fs::read_to_string(seg_path)
+            .map_err(|e| format!("segments {seg_path} does not read: {e}"))?;
+        let segs: Vec<SegmentSpec> = serde_json::from_str(&seg_text)
+            .map_err(|e| format!("segments {seg_path} does not parse: {e}"))?;
+        let report = census_frame_segmented(&frame, &spec, scene.background, &segs);
+        if let Some(path) = &args.census {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|e| format!("census report does not serialise: {e}"))?;
+            std::fs::write(path, text).map_err(|e| format!("census {path} does not write: {e}"))?;
+        }
+        let summary = serde_json::json!({
+            "out": args.out,
+            "width": frame.width,
+            "height": frame.height,
+            "frame_sha256": frame.sha256_hex(),
+            "hull": args.hull,
+            "census_segmented": report,
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&summary).expect("summary serialises")
+        );
+        return Ok(if report.pass { 0 } else { 2 });
+    }
     let report = census_frame(&frame, &spec, scene.background);
     if let Some(path) = &args.census {
         let text = serde_json::to_string_pretty(&report)

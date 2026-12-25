@@ -1,0 +1,1 @@
+{"composite":null,"features":{"band_quantisation":true,"hair":"palette-only","ramp_set":null,"sss_enabled":false},"format":"lumen-production-spec/1","layers":[{"name":"char","register":"cel"}],"materials":[{"name":"cel-set-a","register":"cel"}],"register":"cel","scenes":[{"name":"opening","register_override":null}],"title":"parity-cel"}

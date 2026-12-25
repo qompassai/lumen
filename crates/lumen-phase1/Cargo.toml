@@ -1,0 +1,15 @@
+[package]
+name = "lumen-phase1"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen Phase 1 capability core: register-elected production specs (DESIGN SS2, ratified 2026-12-25), the deterministic blending compiler (D-1397), spec-level IK solvers, and the three faces (headless CLI / TUI / GUI command-stack shell) over one command stack (DESIGN SS3)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

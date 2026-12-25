@@ -14,7 +14,8 @@ home copy is retained as the programme working copy.
 
 | Phase | State | Entry |
 |---|---|---|
-| 0 — Foundations & baselines | OPEN (2026-12-25) | Baselines, dependency census, R1/R2 packages, Vulkan follow-ons in flight; gate pending the lane's own record + grill |
+| 0 — Foundations & baselines | **CLOSED (2026-12-25)** | Phase 0 CLOSED by Pax declaration 2026-12-25 08:39 PT (Phase 0 RECORD §12): all five grill cures landed (census restated at 16 with the lumen-factory addendum; both ledgers in-tree; lumen probe artefact banked `efd1182d…`; falsifier wording cured; stand-in fixture built and frozen `a976a235…` and the suite run once at task level, baselines.md §6), R1 landed, R2 ratified. This closure entry is entered in-tree as Phase 1's first act, per §12. |
+| 1 — Three-surface retrofit + blending core (FIRST LANDING) | **OPEN — landed 2026-12-25, pending its grill** | New crate `crates/lumen-phase1` (lumen's own implementation of the shared behaviour spec; no code shared with torogao). LANDED: (i) register election enforced in `lumen-production-spec/1` — `register` REQUIRED, part of the spec hash, `MissingRegister` refusal by name, contamination refusals (a)–(f) each naming register + key + law, per-scene overrides recorded in the compilation record, declared composites gated as composites; battery 11/11 (valid spec per register + one planted refusal per rule). (ii) Blending core (D-1397): clips / weight curves / normal+additive / transition windows / NLA tracks as data, two-bone analytic + chain fixed-iteration IK as spec-level constraints solved by the compiler; compile is a pure function to a frozen hashed output; battery 5/5 incl. double-compile byte-identical on the multi-clip multi-track fixture and the boundary continuity metric bounded by the named threshold `CONTINUITY_MAX_STEP_MILLI = 500`. (iii) Capability core + three faces over ONE command stack for the Phase 1 set (`spec.validate`, `blend.compile`, `ik.solve`, `register.check`): headless CLI (`lumen-phase1-cli`), TUI (`lumen-phase1-tui`, line-drivable), GUI face seeded as the Phase 2 editor foundation in the form of a MINIMAL command-stack shell (`lumen-phase1-gui`) — a shell, not the full editor. Surface-parity battery 2/2: the same scripted task through all three faces is byte-identical and the capability census is identical per face. (iv) Cel census adjudication — see the Phase 1 capability rows and the adjudication note below. Phase 1 stays OPEN pending its grill (§11.2); residuals by name below. |
 | 0 — R1 foundry landing | LANDED (2026-12-25) | Owner ruling 2026-12-25 08:10 PT ("Land base + springs in both repos, one act"). Base kit `0cb3ac86` + stacked spring branch `38602ba0` merged into main (merge `171b548`) + README landed-wording cure (`913a5ea`); main tip **`913a5ea97c278f8d19ba49be1894af34780fd616`**, read back on `origin`. Gates re-run on the landing tip: factory `gate.py` PASS (27/27 landmarks, both references, Blender 5.3.0 route; derived specs byte-identical to torogao's run — cross-tree equivalence in substance, sole gate_result.json differences are the seat output paths); `probe_springs.py` all PASS (fixtures, refusal controls, determinism; output artefact banked under grill cure 3 — Phase 0 record §11). Spring mechanism is per-tree (named-profile resolution here vs PMX-record derivation in torogao) — recorded as equivalent-capability, different-mechanism per the landing package §2. |
 | 0 — Ledger in-tree landing (grill cure 2, G-7) | LANDED (2026-12-25) | This ledger landed in-tree at `docs/programme/parity-ledger.md` in the lumen tree, under the Owner's plain-words go-ahead for the primo cure seat (2026-12-25 08:27 PT). Landing recorded in the Phase 0 record §11. |
 
@@ -27,12 +28,92 @@ home copy is retained as the programme working copy.
 | Rig authoring | H only (factory-derived) | — | A10.2 weight gates with planted controls | No weight paint / corrective authoring surface (Phase 2) |
 | Mesh modelling | H only (procedural base mesh from params) | — | byte-identical GLB from params v1 | No interactive mesh edit / sculpt / retopo / UV authoring (Phase 3) |
 | Animation | H only | cel | frozen-spec discipline per tree stack | No clip blending / NLA layer (Phase 1); no editor timeline surface (Phase 2) |
-| Materials — cel | H only | **cel: LANDED** (0.6.0; 762/762 root suite) | twin renders byte-identical; exactly 10 subject values, top-8 share 0.9793 | No node-graph authoring, no general PBR (Phase 6) |
+| Production spec + register election (Phase 1, `lumen-phase1`) | **H/T/G-shell** | **cel / stylised-real / photoreal: election + laws enforced** (spec layer only; renderers for stylised-real/photoreal are Phase 6) | spec hash over canonical bytes; changing only the register changes the hash | `lumen-cel-spec/1` does not yet carry `register` — the election landed in `lumen-production-spec/1`; retrofitting the cel spec (and scene spec) is a named Phase 1 residual |
+| Blending core + IK (Phase 1, `lumen-phase1`) | **H/T/G-shell** | register-independent | double-compile byte-identical; fixed-iteration IK | No editor timeline/dope-sheet surface over the blend data (Phase 2) |
+| Animation (blending layer) | H/T/G-shell for the Phase 1 set | cel | frozen blended specs, byte-identical | Pre-Phase-1 animation surface unchanged; timeline surface is Phase 2 |
+| Materials — cel | H only | **cel: LANDED** (0.6.0; 762/762 root suite) | twin renders byte-identical; exactly 10 subject values, top-8 share 0.9793 | No node-graph authoring, no general PBR (Phase 6). **Cel census adjudicated in Phase 1** — see note below the table |
 | Renderer | H only | cel landed; stylised-real ABSENT as a register (no render3d-depth programme on record); photoreal ABSENT | deterministic cel surface | Renderer breadth is Phase 6, built in lumen's own tree |
 | Secondary motion (R-6 springs, own tree) | H only | cel | derived per-spec, probed | Character-local only; no cloth solver (Phase 7) |
 | Game runtime | H only | — | per-title runtime pattern | No general physics, no runtime UI toolkit, no networking (Phases 8–9) |
-| Editor | **NONE** | — | — | The census's most doctrine-owed gap (D10): lumen is PARTIAL by dual-usability law until an editor exists (Phase 2; Phase 1 seeds the command-stack shell) |
+| Editor | **G-shell seeded (Phase 1)** | — | command-stack shell only | Still PARTIAL by dual-usability law: the Phase 1 GUI face is a minimal command-stack shell (no viewport/gizmos/inspectors); the full editor is Phase 2 |
 | Pipeline (GLB-first, adapters) | H only | — | gated conversions | No LOD chain, no in-tree baking (Phase 5); console targets absent (Phase 5/10, R7 business gates) |
+
+## Phase 1 — cel census adjudication (owed from Phase 0 cure 5)
+
+**Question.** Phase 0's fixture run failed lumen's cel census at
+scene scale: global `cel_census_top8_share` 0.863–0.873 vs the 0.95
+gate on a 9-material two-character frame, and `cel_census_band_missing`
+on `eye`. Gate wrong, or fixture wrong?
+
+**Evidence (re-run 2026-12-25 on the Phase 0 fixture, worktree
+renderer — contact frame byte-identical to Phase 0's, sha256
+`e518afa3…`).** Global census reproduces Phase 0 exactly (contact
+0.8670 / 23 distinct, three-quarter 0.8634 / 24, approach 0.8730 /
+23; zero melts in every frame). Per-material attribution of the
+contact frame: skin 5,195 px, head 1,383, eye **12 px (0.0004 of
+subject)**, hair_a 616, hair_b 622, torso_a 4,322, torso_b 4,344,
+legs_a 5,793, legs_b 5,793. With 9 materials × 3 lawful bands +
+ink, a lawful frame carries up to 28 expected values; no lawful
+multi-material frame can place 95 % of its pixels in 8 values —
+the gate is single-subject-shaped. `eye` at 12 px cannot exhibit
+a terminator in any frame. `hair_b` in the approach frame is
+different: 546 px (1.9 % of subject) with 1 band — above any
+micro-material floor; that finding is the fixture pose's content
+(hair uniformly lit in that pose), not the gate's shape.
+
+**Ruling: the GATE is redesigned; the fixture stands.**
+Implemented in `vendor/lumen-cel/src/census.rs`
+(`census_frame_segmented`, `lumen-cel-still --segments`):
+(1) the top-8 share is scoped PER SEGMENT (subject or material
+segment) with the 0.95 bar intact — one segment spanning every
+material reproduces the original gate exactly (whole frame = one
+segment); (2) the melt gate (exact expected-value set) stays
+global and zero-tolerance — it, not the top-8 share, is the
+law's concentration instrument; (3) band presence is gated only
+for materials at or above `BAND_GATE_MIN_SHARE = 0.01` of
+subject pixels; below the floor a missing band is a NOTE.
+**Proofs.** Single-subject behaviour unchanged: the in-tree
+single-subject fixture still censuses at exactly 10 subject
+values, top-8 share 0.9793, PASS, under the original census, and
+the whole-frame-segment segmented census agrees. Scene scale
+under the adjudicated rule (subject segments A / B / shared):
+contact PASS, three-quarter PASS (every segment top-8 ≥ 0.9999),
+approach **still FAILS** on `hair_b` band_missing — recorded as
+a standing finding against the fixture's approach pose, not
+cured by the redesign. Segmented battery in the crate's tests:
+lawful multi-material frame the global gate fails passes per
+segment; a melt inside a segment still fails both censuses.
+
+## Phase 1 residuals — by name, with scheduled disposition
+
+Phase 1 is NOT fully landed by this first landing. The named
+Phase 1 set above is landed; the remainder is:
+
+1. **Three-surface retrofit of pre-existing capabilities**
+   (character factory, ingest/convert, rig authoring, cel
+   materials/renderer, R-6 springs, pipeline): still H-only.
+   Disposition: Phase 1 continuation, highest-use first; the
+   editor-dependent parts fall to Phase 2.
+2. **MCP face for the Phase 1 capability set**: not added — the
+   root lumen MCP server is a separate package and this landing
+   did not touch it. The CLI is the headless face of record.
+   Disposition: Phase 1 continuation (MCP tools over the same
+   command stack in the root package).
+3. **Register field in `lumen-cel-spec/1` / scene spec**: the
+   election landed in `lumen-production-spec/1` only.
+   Disposition: Phase 1 continuation.
+4. **GUI face depth**: minimal command-stack shell only; the
+   full editor (viewport, gizmos, inspectors, timeline) is
+   Phase 2 by design.
+5. **Undo/redo + op-log continuity across a face switch
+   mid-task** (DESIGN §3.2, third bullet): the op-log is shared
+   by construction within a process (one `CommandStack`); a
+   cross-process/cross-face session handoff is not landed.
+   Disposition: Phase 2 (editor session model).
+6. **Approach-frame `hair_b` band finding** (adjudication
+   above): stands against the Phase 0 fixture; disposition is
+   a fixture-pose or lighting question for the next fixture
+   revision, not a gate change.
 
 ## Reconciliation vs torogao ledger
 
