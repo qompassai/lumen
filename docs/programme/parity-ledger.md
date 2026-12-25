@@ -17,6 +17,7 @@ home copy is retained as the programme working copy.
 | 0 — Foundations & baselines | **CLOSED (2026-12-25)** | Phase 0 CLOSED by Pax declaration 2026-12-25 08:39 PT (Phase 0 RECORD §12): all five grill cures landed (census restated at 16 with the lumen-factory addendum; both ledgers in-tree; lumen probe artefact banked `efd1182d…`; falsifier wording cured; stand-in fixture built and frozen `a976a235…` and the suite run once at task level, baselines.md §6), R1 landed, R2 ratified. This closure entry is entered in-tree as Phase 1's first act, per §12. |
 | 1 — Three-surface retrofit + blending core (FIRST LANDING) | **CLOSED (2026-12-25)** — grill (§11.2, Grill family) PASSED with cures; account in the Phase 1 RECORD (hatch `~/workspace/engine-programme-phase1-20261225/RECORD.md`, grill section). Both halves landed and verified at the grill (batteries re-run firsthand: lumen-phase1 18/18, lumen-cel 24/24; torogao-phase1 18/18); the Phase 1 falsifier did not fire (double-compile byte-identical in both trees). Closure carries the named residuals below (items 1–6 from the landing, 7–9 named by the grill) — closure with residuals carried is the Phase 0 precedent, not a claim that they are done. | New crate `crates/lumen-phase1` (lumen's own implementation of the shared behaviour spec; no code shared with torogao). LANDED: (i) register election enforced in `lumen-production-spec/1` — `register` REQUIRED, part of the spec hash, `MissingRegister` refusal by name, contamination refusals (a)–(f) each naming register + key + law, per-scene overrides recorded in the compilation record, declared composites gated as composites; battery 11/11 (valid spec per register + one planted refusal per rule). (ii) Blending core (D-1397): clips / weight curves / normal+additive / transition windows / NLA tracks as data, two-bone analytic + chain fixed-iteration IK as spec-level constraints solved by the compiler; compile is a pure function to a frozen hashed output; battery 5/5 incl. double-compile byte-identical on the multi-clip multi-track fixture and the boundary continuity metric bounded by the named threshold `CONTINUITY_MAX_STEP_MILLI = 500`. (iii) Capability core + three faces over ONE command stack for the Phase 1 set (`spec.validate`, `blend.compile`, `ik.solve`, `register.check`): headless CLI (`lumen-phase1-cli`), TUI (`lumen-phase1-tui`, line-drivable), GUI face seeded as the Phase 2 editor foundation in the form of a MINIMAL command-stack shell (`lumen-phase1-gui`) — a shell, not the full editor. Surface-parity battery 2/2: the same scripted task through all three faces is byte-identical and the capability census is identical per face. (iv) Cel census adjudication — see the Phase 1 capability rows and the adjudication note below. Phase 1 stays OPEN pending its grill (§11.2); residuals by name below. |
 | 2 — By-hand authoring: the editor (FIRST LANDING) | **LANDED (2026-12-25); grill (§11.2) PASS WITH CURES; cures C-1 + F-1 + F-2 LANDED 2026-12-25** — closure completes with the coordinator's closure addendum to the Phase 2 RECORD (forthcoming, same date), per the grill's pre-approval of the C-1 gate. New crate `crates/lumen-phase2` (lumen's own implementation; no code shared with torogao): editor document over the Phase 1 core (its blend layer IS a Phase 1 `BlendSpec`), gizmo transforms / weight painting / corrective-shape authoring / IK-constraint authoring as NAMED COMMANDS on the one command stack (census of 8: the six authoring commands + undo + redo). Full undo/redo with CROSS-PROCESS op-log continuity: the whole editor state (document + undo/redo stacks + op-log) is one state file; battery 6/6 incl. two further real process invocations resuming, undoing and redoing the first process's work. Four faces + MCP over the one stack (code, CLI, TUI, GUI at viewport-MODEL level, MCP line-JSON tools); MCP tool census == command census (proven in-process and as a spawned process). Four-task authoring battery (rig variant, shoulder weight repaint, corrective for the named pose `reach`, blend retime) byte-identical through code/CLI/TUI/GUI/MCP. Register bound into `lumen-cel-spec/1` AND `lumen-cel-scene/1`: `register` REQUIRED in both, cel-only, refusals by name (`MissingRegister`, `CelSpecRegisterMismatch` LMN-CEL-011; `MissingRegister`, `SceneRegisterMismatch` LMN-CEL-111); the two cel fixtures carry `register: cel`. G-1 double-compile discharged at corpus scale: 64-spec deterministic corpus, double-compile byte-identical, max boundary step 30 milli. The landing's contact wording ("max contact error vs per-clip baselines 0 milli") was VACUOUS BY CONSTRUCTION (grill finding F-1: constant normal contact channel, identically-zero additive contact channel, specs varying only in `arm.l`, error sampled at a single index) — corrected here and cured in the Phase 2 continuation below; the generated corpus was likewise a substitution for the frozen clip corpus of the DESIGN gate words (grill finding F-2), cured by the freeze below. G-4 discharged: measured `boundary_max_step_milli` = **30** (bound 500, positive assert in the measure leg). G-2: lumen's subject-primary reference vector produced (see the Phase 2 note below). FALSIFIER LEG FIRED in part: editor command throughput on a factory-scale document (2,002 bones, 30,000 weights) measured at **97 ops/s release (102 s for 10,000 ops; an earlier release run read 112) / 21 ops/s debug** on primo — below the 10,000 ops/s interactive bar set for the leg; per-command cost is O(document) (snapshot undo + full-document hash per command). Recorded as a finding, not papered over; Phase 2 residual 2 below. CURED 2026-12-25 by cure C-1 (delta undo records + incremental per-section digest): re-measured at **589,693 ops/s release** (16 ms for 10,000 ops, `falsifier_interactive_reached: true`) — see the C-1 landing note under Phase 2 notes. |
+| 3 — Mesh authoring (Step 1: mesh command core) | **LANDED (2026-12-25)** — confirmation leg PASS on primo (fixed-topology replay 5/5 at all three sizes; dyntopo 0/5 working, degenerate 5/5 stress); new crate crates/lumen-phase3: mesh document/section, stroke data model, delta undo records, per-section incremental digest under lumens ruled identity, seven brushes at ONE level, census of 9 on code/CLI/TUI/GUI(viewport-model)/MCP faces. Gates: replay 5/5 at 17,954 / 33,930 / 249,571 verts; interactive 493.6 us/cmd at 33,930 (bar 16,667 us); scoped suites 16/16; broker full-workspace 266 suites, 1,732 passed / 1 failed (the known pre-existing lumen-engine SPIR-V freeze failure, stash-verified on unmodified HEAD) / 12 ignored. Full entry in the Phase 3 Step 1 notes section below. |
 | 0 — R1 foundry landing | LANDED (2026-12-25) | Owner ruling 2026-12-25 08:10 PT ("Land base + springs in both repos, one act"). Base kit `0cb3ac86` + stacked spring branch `38602ba0` merged into main (merge `171b548`) + README landed-wording cure (`913a5ea`); main tip **`913a5ea97c278f8d19ba49be1894af34780fd616`**, read back on `origin`. Gates re-run on the landing tip: factory `gate.py` PASS (27/27 landmarks, both references, Blender 5.3.0 route; derived specs byte-identical to torogao's run — cross-tree equivalence in substance, sole gate_result.json differences are the seat output paths); `probe_springs.py` all PASS (fixtures, refusal controls, determinism; output artefact banked under grill cure 3 — Phase 0 record §11). Spring mechanism is per-tree (named-profile resolution here vs PMX-record derivation in torogao) — recorded as equivalent-capability, different-mechanism per the landing package §2. |
 | 0 — Ledger in-tree landing (grill cure 2, G-7) | LANDED (2026-12-25) | This ledger landed in-tree at `docs/programme/parity-ledger.md` in the lumen tree, under the Owner's plain-words go-ahead for the primo cure seat (2026-12-25 08:27 PT). Landing recorded in the Phase 0 record §11. |
 
@@ -438,6 +439,136 @@ entry, against its 16,667 µs frame bar).
   open gap. No further identity work is commissioned; the
   "NOT landed — the G1 gap" case above is closed by this
   ruling.
+
+
+## Phase 3 — Step 1 (mesh command core, lumen landing, 2026-12-25)
+
+New crate `crates/lumen-phase3` (lumen's own implementation of
+the Phase 3 SPEC behaviour; no code shared with torogao).
+Methodology: Ponytail minimal change (one new crate on the
+Phase 2 command-stack pattern; nothing else touched except
+the workspace member line), Tiger Style (bounded work,
+refusals by name, `unsafe_code = "forbid"`), Rust edition
+2024. Theodolite zeros are UNTESTED for this landing (no
+planted control was registered this session); cargo gates
+are the verification of record.
+
+- **Confirmation leg (SPEC §8, primo).** The spike binary was
+  re-run on primo from a hash-verified transfer
+  (`src/main.rs` sha256 `f755048c…`, 8,897 B, asserted before
+  the build). Replay-identity rows confirmed exactly as
+  SPIKE §2 recorded: fixed-topology **5/5** byte-identical at
+  17,954 / 33,930 / 249,571 verts; dyntopo **0/5** at both
+  working sizes and degenerate **5/5** at 249,571 (hash
+  `cce672ee790b3df5`, identical to the spike's). The topology
+  decision (multiresolution / fixed topology) stands.
+- **Landed.** Mesh document/section on the command stack
+  (SPEC §2.3: ordered vertex buffer, face buffer with quads
+  preserved, per-vertex UV, per-vertex mask, skin
+  bones/weights carried and never invalidated by sculpt
+  commands — pinned by test); the stroke command data model
+  (§3.1: tool, samples ≤ 4,096, radius/strength
+  piecewise-linear curves, §3.2 exact falloff formulas,
+  seed, symmetry, level); delta undo records (§2.2.1:
+  before-image of the touched set only; redo re-executes the
+  pure command); per-section incremental digest (§2.2.3)
+  under lumen's ruled identity definition (canonical-byte
+  identity + relational reproduction — positions / topology
+  / UV / mask / weights section digests recomposed, updated
+  only for touched entries); the seven brushes of
+  §3.4–§3.10 (Draw, Smooth, Grab, Pinch, Inflate, Scrape,
+  Mask) at ONE level (level ≠ 0 refused by name
+  `StrokeUnsupportedLevel`), pure functions of (mesh state,
+  stroke data) under §3.3 (index-order iteration, touched
+  sets sorted to index order, displacements computed for the
+  whole touched set from pre-stroke state before any is
+  applied, no hash-map influence on geometry/ordering/
+  accumulation, mask interaction `(1 − mask[v])`); the cost
+  law (§2.2.2) is structural — touched-set discovery via a
+  uniform spatial grid maintained incrementally for touched
+  vertices, digest/normal updates only for touched entries
+  and their face-sharing neighbours; bounded-work refusals
+  by name (§2.2.4: `StrokeTooManySamples`,
+  `StrokeTouchedSetTooLarge`, `StrokeEmpty`,
+  `StrokeNonFiniteSample`, `StrokeNonPositiveRadius`,
+  malformed-mesh refusals `MeshSectionLengthMismatch`,
+  `MeshFaceIndexOutOfRange`, `MeshNonFinitePosition`,
+  `MeshMaskOutOfRange`, `MeshDegenerateFaceIndices`).
+  Command census of 9 (seven brushes + `mesh.undo` +
+  `mesh.redo`) on four faces over the one stack: code,
+  headless CLI (`lumen-phase3-cli`), TUI
+  (`lumen-phase3-tui`), GUI (`lumen-phase3-gui`) at the
+  Phase 2 viewport-MODEL level, plus MCP
+  (`lumen-phase3-mcp`, line-JSON; tool census == command
+  census, proven against a spawned process). Cross-process
+  continuity: the state file carries document + delta
+  undo/redo stacks + op-log; a separate TUI process resumes
+  a CLI process's state and undoes its stroke, restoring the
+  pre-stroke hash (battery-pinned).
+- **Gate battery (artefact: `crates/lumen-phase3/measure-step1.json`,
+  produced by `lumen-phase3-measure` on primo).** (i) Replay:
+  stroke-log replay byte-identical **5/5 at 17,954, 33,930
+  and 249,571 verts** (the 249,836-class stress fixture as
+  generated). (ii) Interactive rate at 33,930 verts: mean
+  **493.6 µs/command (2,025.9 commands/s)** over 120 Draw
+  commands against the 16,667 µs (≥ 60/s) bar — PASS.
+  (iii) Delta bound: one Draw stroke (radius 0.35) records
+  6,960 delta bytes / 348 touched at 17,954 verts and
+  97,260 B / 4,863 touched at 249,571 verts — delta tracks
+  the touched set, a small fraction of either document.
+  (iv) Surface census parity: identical 9 command names on
+  headless/TUI/GUI/MCP; the cross-face script produces
+  byte-identical output on all scripted faces. (v) Digest
+  equivalence: `tests/digest_equivalence.rs` (2 tests) pins
+  incremental == cold recomputation after every command in a
+  mixed sequence incl. undo/redo and state save/load, in the
+  pattern of the Phase 2 pin. (vi) Half validation / half
+  adversarial: scoped suites **16 passed / 0 failed**
+  (battery 9, adversarial 5, digest_equivalence 2) — the
+  adversarial half covers oversize strokes (> 4,096 refused
+  by name), malformed meshes, non-finite samples, and
+  determinism attacks (interleaved editors, repeated replay).
+  (vii) Broker full-workspace gate: full workspace via the primo heavy broker (gate script
+  byte-verified before submission: final script 422 B,
+  sha256 `6fc12f26…`; an earlier 410 B script, sha256
+  `220b9b88…`, ran the root package only — 33 suites,
+  765/0 — and was superseded for exactly that reason, the
+  `--workspace` form being the full-workspace gate of
+  record): **266 suites, 1,732 passed / 1 failed /
+  12 ignored**, exit 101 on the one failure —
+  `lumen-engine`'s `clip_shader_naga`
+  (`torogao_frozen_shader_clip_validates_and_its_hashes_reproduce`,
+  SPIR-V freeze reproduction), the known pre-existing
+  failure: it reproduces identically on unmodified HEAD
+  `080a4da` in this seat (stash-verified this landing), it
+  is in a crate this change does not touch, and it passed
+  at the Phase 2 C-1 gate, so an environment delta since
+  then is implicated (today's /opt Slang install the
+  visible candidate, as recorded at the Phase 2 follow-on).
+  It is NOT a regression of this landing and no fix for it
+  is folded into this step. The delta against the Phase 2
+  follow-on gate (1,716 passed / 1 failed / 12 ignored) is
+  exactly this entry's +16 tests..
+- **Found and cured in-landing (recorded, Rule 13 spirit):**
+  the first redo implementation diverged from stroke 2
+  (Inflate) — root cause reproduced and confirmed: the
+  normal-refresh expansion used edge neighbours only, so a
+  quad face's diagonal vertex (which shares the face, hence
+  its normal depends on the touched vertex) kept a stale
+  normal. Cure: refresh expansion is by face
+  (`vert_faces` → face vertices). The battery's
+  undo/redo relational test is the pin.
+- **Residual line (Step 1).** NOT DONE, by name: Step 2
+  (multiresolution stack + `mesh.sculpt.set_level`; Step 1
+  lands one level only), Step 3 (retopo §5, UV §6, bounded
+  repair §6), Step 4 (rasterised viewport + pointer stroke
+  path — the GUI here is viewport-model level only, as in
+  Phase 2); the §8(a) 40-stroke keeper battery and its
+  Owner's-eye still (not part of Step 1's gate); Phase 2
+  carried residuals NOT absorbed (root `lumen-mcp` census
+  fold-in — the mesh MCP face is the `lumen-phase3-mcp`
+  binary over the same stack; timeline/dope-sheet/graph
+  visual surfaces). No /opt deploy was in this commission.
 
 ## Reconciliation vs torogao ledger
 

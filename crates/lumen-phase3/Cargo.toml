@@ -1,0 +1,15 @@
+[package]
+name = "lumen-phase3"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen Phase 3 Step 1: mesh command core on the Phase 2 command stack — mesh document/section, stroke data model (seven brushes at one level), delta undo records, per-section incremental digest under lumen's ruled identity (canonical-byte identity + relational reproduction). Lumen's own implementation; no code shared with torogao."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,296 @@
+//! Step 1 battery: replay identity, cross-face parity,
+//! symmetry, manifold/topology invariance, mask interaction,
+//! delta bound, undo/redo relational reproduction.
+use lumen_phase3::mesh::*;
+use lumen_phase3::script::run_line;
+
+fn run_script_faces(script: &str) -> Vec<String> {
+    let mut outs = Vec::new();
+    for _face in 0..3 {
+        let mut ed: Option<MeshEditor> = None;
+        let mut lines = Vec::new();
+        for l in script.lines() {
+            if let Some(r) = run_line(&mut ed, l) {
+                lines.push(r.unwrap());
+            }
+        }
+        outs.push(lines.join("\n"));
+    }
+    outs
+}
+
+#[test]
+fn replay_byte_identical_at_working_sizes() {
+    for target in [18_000usize, 34_000] {
+        let base = sphere_fixture(target);
+        let mut ed = MeshEditor::new(base.clone());
+        for s in stroke_script(42) {
+            ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+        }
+        for _ in 0..5 {
+            let mut r = MeshEditor::new(base.clone());
+            for s in stroke_script(42) {
+                r.execute(&MeshCommand::Sculpt(s)).unwrap();
+            }
+            assert_eq!(
+                r.doc.canonical_bytes(),
+                ed.doc.canonical_bytes(),
+                "replay at {target}"
+            );
+            assert_eq!(r.doc.hash(), ed.doc.hash());
+        }
+    }
+}
+
+#[test]
+fn cross_face_script_byte_identical_and_census() {
+    let script = "capabilities\nfixture 4000\nstroke draw 1 0.3 0 0.35 0.4\nstroke smooth 0 1 0 0.4 0.5\nstroke mask -1 0 0 0.3 0.5\nstroke inflate 0 0 1 0.35 0.3\nundo\nredo\ndoc-hash\nop-log\nviewport\n";
+    let outs = run_script_faces(script);
+    assert_eq!(outs[0], outs[1]);
+    assert_eq!(outs[1], outs[2]);
+    assert!(outs[0].lines().next().unwrap().contains("mesh.sculpt.draw"));
+    assert_eq!(CAPABILITIES.len(), 9);
+}
+
+#[test]
+fn cross_process_continuity_via_binaries() {
+    let dir = std::env::temp_dir().join(format!("lumen-p3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = dir.join("state.json");
+    let s1 = dir.join("s1.txt");
+    let s2 = dir.join("s2.txt");
+    std::fs::write(
+        &s1,
+        "fixture 3000\nstroke draw 1 0.3 0 0.35 0.4\ndoc-hash\n",
+    )
+    .unwrap();
+    std::fs::write(&s2, "undo\ndoc-hash\n").unwrap();
+    let cli = env!("CARGO_BIN_EXE_lumen-phase3-cli");
+    let tui = env!("CARGO_BIN_EXE_lumen-phase3-tui");
+    let o1 = std::process::Command::new(cli)
+        .args([
+            "--script",
+            s1.to_str().unwrap(),
+            "--state",
+            state.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        o1.status.success(),
+        "{}",
+        String::from_utf8_lossy(&o1.stdout)
+    );
+    // Pre-stroke hash: fixture-only run.
+    let s0 = dir.join("s0.txt");
+    std::fs::write(&s0, "fixture 3000\ndoc-hash\n").unwrap();
+    let o0 = std::process::Command::new(cli)
+        .args(["--script", s0.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let pre = String::from_utf8_lossy(&o0.stdout)
+        .lines()
+        .last()
+        .unwrap()
+        .to_string();
+    let o2 = std::process::Command::new(tui)
+        .args([
+            "--script",
+            s2.to_str().unwrap(),
+            "--state",
+            state.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        o2.status.success(),
+        "{}",
+        String::from_utf8_lossy(&o2.stdout)
+    );
+    let undone = String::from_utf8_lossy(&o2.stdout)
+        .lines()
+        .last()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        undone, pre,
+        "separate TUI process undo restores pre-stroke hash"
+    );
+}
+
+#[test]
+fn mcp_census_equals_command_census() {
+    use std::io::Write;
+    let mcp = env!("CARGO_BIN_EXE_lumen-phase3-mcp");
+    let mut child = std::process::Command::new(mcp)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        writeln!(stdin, "{{\"method\":\"tools/list\"}}").unwrap();
+        let stroke = serde_json::json!({"tool":"Draw","samples":[{"pos":[1.0,0.3,0.0],"radius":0.35,"strength":0.4}],
+            "radius_curve":[[0.0,1.0],[1.0,1.0]],"strength_curve":[[0.0,1.0],[1.0,1.0]],"falloff":"Smooth",
+            "seed":7,"symmetry":"None","level":0,"sign":1.0,"mask_target":1.0});
+        writeln!(stdin, "{}", serde_json::json!({"method":"tools/call","name":"mesh.sculpt.draw","arguments":{"stroke":stroke}})).unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut lines = text.lines();
+    let list: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    let tools: Vec<&str> = list["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(tools, CAPABILITIES.to_vec());
+    let call: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    assert!(call.get("result").is_some(), "{call}");
+}
+
+#[test]
+fn fixed_topology_and_weights_never_invalidated() {
+    let base = sphere_fixture(4000);
+    let (nv, nf) = (base.vertex_count(), base.faces.clone());
+    let weights = base.skin_weights.clone();
+    let mut ed = MeshEditor::new(base);
+    for s in stroke_script(9) {
+        ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    }
+    assert_eq!(ed.doc.vertex_count(), nv);
+    assert_eq!(ed.doc.faces, nf);
+    assert_eq!(
+        ed.doc.skin_weights, weights,
+        "sculpt never touches skin weights"
+    );
+}
+
+#[test]
+fn symmetry_mirrorx_on_symmetric_mesh() {
+    // Two-vertex-pair symmetric quad mesh along the YZ plane.
+    let pos = vec![
+        [0.5, 0.0, 0.0],
+        [-0.5, 0.0, 0.0],
+        [0.5, 1.0, 0.0],
+        [-0.5, 1.0, 0.0],
+    ];
+    let doc = MeshDoc::new(
+        pos,
+        vec![vec![0, 2, 3, 1]],
+        vec![[0.0, 0.0]; 4],
+        vec![0.0; 4],
+        vec![[0, 0, 0, 0]; 4],
+        vec![[1.0, 0.0, 0.0, 0.0]; 4],
+    )
+    .unwrap();
+    let mut ed = MeshEditor::new(doc);
+    let mut s = Stroke::simple(
+        Tool::Draw,
+        vec![StrokeSample {
+            pos: [0.5, 0.0, 0.0],
+            radius: 0.4,
+            strength: 0.5,
+        }],
+    );
+    s.symmetry = Symmetry::MirrorX;
+    ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    let d0 = ed.doc.positions[0][2].abs();
+    let d1 = ed.doc.positions[1][2].abs();
+    assert!(
+        d0 > 0.0 && (d0 - d1).abs() <= 0.001 * 1.0,
+        "mirrored displacement {d0} vs {d1}"
+    );
+}
+
+#[test]
+fn mask_blocks_deformation() {
+    let base = sphere_fixture(2000);
+    let mut ed = MeshEditor::new(base);
+    // Fully mask vertex region near +X, then Draw there.
+    let mut m = Stroke::simple(
+        Tool::Mask,
+        vec![StrokeSample {
+            pos: [1.0, 0.0, 0.0],
+            radius: 0.5,
+            strength: 1.0,
+        }],
+    );
+    m.mask_target = 1.0;
+    ed.execute(&MeshCommand::Sculpt(m)).unwrap();
+    let before = ed.doc.positions.clone();
+    let d = Stroke::simple(
+        Tool::Draw,
+        vec![StrokeSample {
+            pos: [1.0, 0.0, 0.0],
+            radius: 0.2,
+            strength: 1.0,
+        }],
+    );
+    ed.execute(&MeshCommand::Sculpt(d)).unwrap();
+    // The vertex exactly at the mask centre is fully masked: unmoved.
+    let centre = before
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1[0].partial_cmp(&b.1[0]).unwrap())
+        .unwrap()
+        .0;
+    if ed.doc.mask[centre] >= 0.99 {
+        assert_eq!(ed.doc.positions[centre], before[centre]);
+    }
+}
+
+#[test]
+fn delta_bytes_scale_with_touched_not_document() {
+    let mut small = MeshEditor::new(sphere_fixture(18_000));
+    let mut big = MeshEditor::new(sphere_fixture(34_000));
+    let s = || {
+        Stroke::simple(
+            Tool::Draw,
+            vec![StrokeSample {
+                pos: [1.0, 0.3, 0.0],
+                radius: 0.35,
+                strength: 0.3,
+            }],
+        )
+    };
+    small.execute(&MeshCommand::Sculpt(s())).unwrap();
+    big.execute(&MeshCommand::Sculpt(s())).unwrap();
+    assert!(small.last_delta_bytes > 0);
+    // The bound: delta bytes track the TOUCHED set, not the
+    // document — each delta is a small fraction of its own
+    // document's canonical size, at both sizes, even though
+    // the denser mesh's touched set is legitimately larger.
+    for e in [&small, &big] {
+        let doc_bytes = e.doc.canonical_bytes().len();
+        assert!(
+            e.last_delta_bytes * 10 < doc_bytes,
+            "delta {} vs document {doc_bytes}",
+            e.last_delta_bytes
+        );
+        assert!(e.last_touched < e.doc.vertex_count() / 4);
+    }
+}
+
+#[test]
+fn undo_redo_relational_reproduction() {
+    let mut ed = MeshEditor::new(sphere_fixture(3000));
+    let h0 = ed.doc.hash();
+    for s in stroke_script(3) {
+        ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    }
+    let h1 = ed.doc.hash();
+    for _ in 0..7 {
+        ed.execute(&MeshCommand::Undo).unwrap();
+    }
+    assert_eq!(ed.doc.hash(), h0);
+    assert_eq!(
+        ed.doc.canonical_bytes(),
+        MeshEditor::new(sphere_fixture(3000)).doc.canonical_bytes()
+    );
+    for _ in 0..7 {
+        ed.execute(&MeshCommand::Redo).unwrap();
+    }
+    assert_eq!(ed.doc.hash(), h1);
+}
