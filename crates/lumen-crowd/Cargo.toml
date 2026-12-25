@@ -1,0 +1,20 @@
+[package]
+name = "lumen-crowd"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-crowd: crowd animation foundation — a deterministic clip-texture baker over lumen-batch-sampler (frames x bone channels in a vertical atlas, byte-identical twin bake), a OneState-class CPU animation-graph sampler, and a prioritised montage data model with a deterministic evaluator. ZZZ NPCCrowd.Animation capability-gap foundation B4 (2026-12-25), lumen's own implementation."
+
+[lib]
+name = "lumen_crowd"
+path = "src/lib.rs"
+
+[dependencies]
+lumen-batch-sampler = { version = "0.1.0", path = "../lumen-batch-sampler" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
