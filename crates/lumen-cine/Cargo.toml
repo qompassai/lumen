@@ -1,0 +1,17 @@
+[package]
+name = "lumen-cine"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-cine: cinematic vocabulary as data — a timeline track-type catalogue (animation-override, look-at, dialogue, audio, material-record, texture-sheet) with typed clip payloads; a camera-sequence model (sequences, collections, composites) with the state-event vocabulary; and time-effect tracks (freeze, slow-down) with a deterministic time-scale evaluator. ZZZ cinematic-vocabulary capability-gap foundation B5 (2026-12-25), lumen's own implementation."
+
+[lib]
+name = "lumen_cine"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
