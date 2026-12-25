@@ -41,10 +41,15 @@
 
 pub mod canonical;
 pub mod catalogue;
+pub mod pattern;
 pub mod template;
 
 pub use canonical::{sha256_hex, to_canonical_json};
 pub use catalogue::{Catalogue, CatalogueEntry, Census, manifest_value};
+pub use pattern::{
+    Assignment, BendCheck, ChainSegment, FitReport, PANEL_CLASSES, PatternDoc, PatternPanel,
+    Placement, PosedChain, PosedFigure, SewPair, SewReport,
+};
 pub use template::{
     BODY_QUANTITIES, Body, CIRCUMFERENCE_QUANTITIES, GarmentError, GarmentResult, GarmentTemplate,
     HairTemplate, MaterialSlot, Measurement, Panel, PanelSpan, Parameter, Provenance, PullResponse,
