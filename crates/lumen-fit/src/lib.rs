@@ -14,6 +14,7 @@
 //! deterministic JSON. Distances are reported in millimetres.
 
 pub mod refgap;
+pub mod sheet;
 
 use serde::Serialize;
 use std::collections::BTreeMap;
