@@ -431,3 +431,100 @@ fn symmetry_mirrorx_pinch_pulls_toward_own_side_path() {
         "mirrored pinch displacements diverge: {d_plus:?} vs {d_minus:?}"
     );
 }
+
+// ---- §8(a) real-head leg — re-derived budget (closing-grill
+// item 3, option 3B; Owner ruling 2026-12-26) ----
+//
+// SPEC §8(a)'s leg as written — max mirrored-pair displacement
+// divergence ≤ 0.1% of head width — is unachievable on this
+// real-head fixture by any spec-conformant implementation
+// (item-10 record: hatch
+// ~/workspace/gap-commissions-20261225/item10-symmetry.md): the
+// fixture's own normal field is mirror-asymmetric (max mismatch
+// 0.909008, mean 0.001583 over the 28,578 measured pairs), and
+// the §3.4/§3.5 Draw/Inflate brushes read that field. The 0.1%
+// leg stands for mirror-true fixtures; this test pins the
+// second, stated budget for the real-head fixture, derived
+// 2026-12-26 (full derivation in the item-10 record):
+//
+//   measured (cured machinery, this battery, this fixture)
+//       0.085696481 — reproduces exactly, replay-stable
+//   machinery bound ε ≤ 0.000036 — symmetric-input controls
+//       are mirror-exact (sphere: Grab/Pinch/Smooth 0.000001,
+//       Scrape 0.000007); on this fixture with the read
+//       normals mirror-symmetrised, the Draw strokes hold
+//       divergence ≤ 0.000036
+//   fixture floor = measured − ε ≥ 0.085660, stated 0.0857
+//       (dose-response vs retained normal asymmetry λ:
+//       1.00→0.085696, 0.75→0.065175, 0.50→0.056906,
+//       0.25→0.040481, 0.00→0.024350; the λ=0 remainder is
+//       itself fixture-carried: ≤ 0.004368 of mask/pairing
+//       terms through the shared Draw/Inflate arm, plus the
+//       Smooth pass's neighbour averaging over the fixture's
+//       non-mirrored triangulation, which §3 defines over
+//       the mesh's own neighbours)
+//   margin = 25% of floor = 0.0214 (≈600× ε; the pre-cure
+//       defect this leg guards against signed at 0.457026,
+//       4.3× this budget)
+//   BUDGET = floor + margin = 0.107
+//
+// The per-path MirrorX semantics are pinned exactly by the
+// three item-10 regression tests above; this leg is the
+// battery-level guard on the real-head fixture.
+#[test]
+fn symmetry_real_head_fixture_within_rederived_budget() {
+    use lumen_phase3::fixtures::{base_head_fixture, head_frame, run_sculpt_script};
+    use std::collections::HashMap;
+    let (base_ed, _level) = base_head_fixture();
+    let (sculpted, _slevel) = run_sculpt_script();
+    let base = &base_ed.doc;
+    let sculpted = &sculpted.doc;
+    // The measure-step3 bin's pairing and formula, verbatim:
+    // quantised mirror lookup about x = cen[0], max over pairs
+    // of |disp_i − mirror(disp_partner)| / head width.
+    let (cen, rad) = head_frame(base);
+    let key = |p: [f32; 3]| -> (i64, i64, i64) {
+        (
+            (p[0] * 20000.0).round() as i64,
+            (p[1] * 20000.0).round() as i64,
+            (p[2] * 20000.0).round() as i64,
+        )
+    };
+    let mut index: HashMap<(i64, i64, i64), usize> = HashMap::new();
+    for (i, p) in base.positions.iter().enumerate() {
+        index.insert(key(*p), i);
+    }
+    let mut max_div = 0.0f32;
+    let mut paired = 0usize;
+    for (i, p) in base.positions.iter().enumerate() {
+        let mirror = [2.0 * cen[0] - p[0], p[1], p[2]];
+        if let Some(&j) = index.get(&key(mirror)) {
+            paired += 1;
+            let di = [
+                sculpted.positions[i][0] - p[0],
+                sculpted.positions[i][1] - p[1],
+                sculpted.positions[i][2] - p[2],
+            ];
+            let pj = base.positions[j];
+            let dj = [
+                sculpted.positions[j][0] - pj[0],
+                sculpted.positions[j][1] - pj[1],
+                sculpted.positions[j][2] - pj[2],
+            ];
+            let mdj = [-dj[0], dj[1], dj[2]];
+            let div =
+                ((di[0] - mdj[0]).powi(2) + (di[1] - mdj[1]).powi(2) + (di[2] - mdj[2]).powi(2))
+                    .sqrt();
+            if div > max_div {
+                max_div = div;
+            }
+        }
+    }
+    assert_eq!(paired, 28578, "fixture pairing of record");
+    let frac = max_div / (2.0 * rad[0]);
+    assert!(
+        frac <= 0.107,
+        "§8(a) real-head divergence {frac} exceeds the re-derived \
+         budget 0.107 (floor 0.0857 + margin 0.0214)"
+    );
+}
