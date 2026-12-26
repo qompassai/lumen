@@ -24,6 +24,15 @@
 //! 3. THE TOROGAO MALFORMED FIXTURE: torogao's own
 //!    `naga-invalid` golden case (the planted `param_Fluter`
 //!    typo) refuses here with the same code.
+//! 4. PROFILE INDEPENDENCE: the writer options are pinned
+//!    in code (`spirv_options`), because Naga's
+//!    `Options::default()` adds `WriterFlags::DEBUG` only
+//!    under debug assertions — over the default, claim 1's
+//!    reproduction held in debug builds and failed at
+//!    every release-profile gate (root-caused 2026-12-25,
+//!    gap item 11). This battery is therefore gate
+//!    evidence in BOTH profiles; a green debug run alone
+//!    does not discharge it.
 
 use lumen_engine::clip::{shader_spirv_sha256, validate_document};
 use serde_json::{Value, json};
