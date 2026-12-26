@@ -37,6 +37,7 @@ pub mod blend;
 pub mod convert;
 pub mod face_uv;
 pub mod fidelity;
+pub mod genstudio;
 pub mod gltf;
 pub mod groom;
 pub mod ground;

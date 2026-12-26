@@ -152,6 +152,48 @@ enum Commands {
         out: PathBuf,
     },
     /// Parse-back inspect a GLB and print its structural summary.
+    /// Run the genstudio generation pipeline (image in, textured
+    /// GLB out) through lumen's own stages: the TRELLIS.2 stage
+    /// driver, the face-budget decimation, and the box-unwrap
+    /// projection bake. See `lumen_factory::genstudio`.
+    Genstudio {
+        /// Input image path (the conditioning view).
+        #[arg(long)]
+        image: PathBuf,
+        /// Output GLB path.
+        #[arg(long)]
+        out: PathBuf,
+        /// Python interpreter for the runner.
+        #[arg(long)]
+        python: PathBuf,
+        /// Runner script path (default: the in-tree driver).
+        #[arg(long)]
+        runner: Option<PathBuf>,
+        /// Scratch directory for the runner's raw GLB + record
+        /// (default: `<out>.work` beside the output).
+        #[arg(long)]
+        work_dir: Option<PathBuf>,
+        /// Optional report JSON path (the report is always
+        /// printed to stdout as well).
+        #[arg(long)]
+        report: Option<PathBuf>,
+        /// Seed for the sparse-structure stage.
+        #[arg(long, default_value_t = 56)]
+        seed_structure: i64,
+        /// Seed for the shape stages.
+        #[arg(long, default_value_t = 42)]
+        seed_shape: i64,
+        /// Face budget (0 keeps generated density).
+        #[arg(long, default_value_t = 200_000)]
+        target_faces: usize,
+        /// Texture atlas edge length in texels.
+        #[arg(long, default_value_t = 2048)]
+        texture_size: usize,
+        /// Let the runner use any CUDA device (default: the
+        /// A6000 only).
+        #[arg(long)]
+        allow_any_device: bool,
+    },
     Inspect {
         /// Input GLB path.
         #[arg(long = "in")]
@@ -447,6 +489,46 @@ fn run() -> Result<(), FactoryError> {
             println!("torso_ratio: {:.4}", record.proportions.torso_ratio);
             println!("leg_ratio: {:.4}", record.proportions.leg_ratio);
             println!("record_hash: {}", record.record_hash);
+            println!("out: {}", out.display());
+            Ok(())
+        }
+        Commands::Genstudio {
+            image,
+            out,
+            python,
+            runner,
+            work_dir,
+            report,
+            seed_structure,
+            seed_shape,
+            target_faces,
+            texture_size,
+            allow_any_device,
+        } => {
+            let work_dir = work_dir.unwrap_or_else(|| {
+                let mut dir = out.clone();
+                dir.set_extension("work");
+                dir
+            });
+            let params = lumen_factory::genstudio::GenstudioParams {
+                runner_script: runner
+                    .unwrap_or_else(lumen_factory::genstudio::default_runner_script),
+                python,
+                image_path: image,
+                out_path: out.clone(),
+                work_dir,
+                seed_structure,
+                seed_shape,
+                target_faces,
+                texture_size,
+                allow_any_device,
+            };
+            let report_value = lumen_factory::genstudio::run(&params)?;
+            let text = serde_json::to_string_pretty(&report_value)?;
+            if let Some(report_path) = &report {
+                std::fs::write(report_path, format!("{text}\n"))?;
+            }
+            println!("{text}");
             println!("out: {}", out.display());
             Ok(())
         }
