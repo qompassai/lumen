@@ -18,7 +18,10 @@
 //! 2. **budget** — [`crate::lod::decimate_part`]: QEM edge-collapse
 //!    simplification of every part, landing the document at or
 //!    under the caller's target face count (the original's
-//!    `target_face_num`).
+//!    `target_face_num`). Generation-density parts are
+//!    grid-clustered first ([`cluster_to_band`]): a direct QEM
+//!    pass over a raw generated mesh costs hours; the cluster
+//!    pass is linear.
 //! 3. **texture** — this module: a six-chart box unwrap and a
 //!    projection bake of the conditioning image (the original's
 //!    unwrap-and-rasterise stage), at the caller's texture size,
@@ -202,33 +205,9 @@ pub fn read_parts(bytes: &[u8]) -> Result<Vec<MeshPart>, FactoryError> {
                     weights: [0.0; 4],
                 })
                 .collect();
-            // Smooth normals from face cross products.
-            let mut normals = vec![[0.0f32; 3]; vertices.len()];
-            for tri in indices.as_chunks::<3>().0 {
-                let (a, b, c) = (
-                    positions[tri[0] as usize],
-                    positions[tri[1] as usize],
-                    positions[tri[2] as usize],
-                );
-                let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-                let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-                let n = [
-                    u[1] * v[2] - u[2] * v[1],
-                    u[2] * v[0] - u[0] * v[2],
-                    u[0] * v[1] - u[1] * v[0],
-                ];
-                for &index in tri {
-                    let slot = &mut normals[index as usize];
-                    slot[0] += n[0];
-                    slot[1] += n[1];
-                    slot[2] += n[2];
-                }
-            }
+            let normals = smooth_normals(&positions, &indices);
             for (vertex, n) in vertices.iter_mut().zip(normals.iter()) {
-                let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-                if len > 0.0 {
-                    vertex.normal = [n[0] / len, n[1] / len, n[2] / len];
-                }
+                vertex.normal = *n;
             }
             parts.push(MeshPart {
                 indices,
@@ -258,6 +237,170 @@ fn bounds(positions: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
         }
     }
     (min, max)
+}
+
+/// Smooth vertex normals from face cross products.
+fn smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
+    let mut normals = vec![[0.0f32; 3]; positions.len()];
+    for tri in indices.as_chunks::<3>().0 {
+        let (a, b, c) = (
+            positions[tri[0] as usize],
+            positions[tri[1] as usize],
+            positions[tri[2] as usize],
+        );
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        for &index in tri {
+            let slot = &mut normals[index as usize];
+            slot[0] += n[0];
+            slot[1] += n[1];
+            slot[2] += n[2];
+        }
+    }
+    for n in normals.iter_mut() {
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if len > 0.0 {
+            *n = [n[0] / len, n[1] / len, n[2] / len];
+        } else {
+            *n = [0.0, 0.0, 1.0];
+        }
+    }
+    normals
+}
+
+/// Grid-cluster one part's vertices onto cells of `cell` edge
+/// length: every vertex moves to the mean of its cell's members,
+/// faces whose corners collapse into fewer than three distinct
+/// vertices are dropped, and smooth normals are recomputed.
+pub fn cluster_part(part: &MeshPart, cell: f32) -> MeshPart {
+    use std::collections::BTreeMap;
+    let mut cells: BTreeMap<(i64, i64, i64), usize> = BTreeMap::new();
+    let mut sums: Vec<[f64; 3]> = Vec::new();
+    let mut counts: Vec<u64> = Vec::new();
+    let mut remap: Vec<u32> = Vec::with_capacity(part.vertices.len());
+    for vertex in &part.vertices {
+        let position = vertex.position;
+        let key = (
+            (position[0] / cell).floor() as i64,
+            (position[1] / cell).floor() as i64,
+            (position[2] / cell).floor() as i64,
+        );
+        let slot = *cells.entry(key).or_insert_with(|| {
+            sums.push([0.0; 3]);
+            counts.push(0);
+            sums.len() - 1
+        });
+        for axis in 0..3 {
+            sums[slot][axis] += f64::from(position[axis]);
+        }
+        counts[slot] += 1;
+        remap.push(slot as u32);
+    }
+    let positions: Vec<[f32; 3]> = sums
+        .iter()
+        .zip(&counts)
+        .map(|(sum, &count)| {
+            [
+                (sum[0] / count as f64) as f32,
+                (sum[1] / count as f64) as f32,
+                (sum[2] / count as f64) as f32,
+            ]
+        })
+        .collect();
+    let mut indices: Vec<u32> = Vec::with_capacity(part.indices.len());
+    for tri in part.indices.as_chunks::<3>().0 {
+        let mapped = [
+            remap[tri[0] as usize],
+            remap[tri[1] as usize],
+            remap[tri[2] as usize],
+        ];
+        if mapped[0] != mapped[1] && mapped[1] != mapped[2] && mapped[0] != mapped[2] {
+            indices.extend_from_slice(&mapped);
+        }
+    }
+    let normals = smooth_normals(&positions, &indices);
+    let vertices: Vec<Vertex> = positions
+        .into_iter()
+        .zip(&normals)
+        .map(|(position, &normal)| Vertex {
+            joints: [0; 4],
+            normal,
+            position,
+            uv: [0.0, 0.0],
+            weights: [0.0; 4],
+        })
+        .collect();
+    MeshPart {
+        indices,
+        name: part.name.clone(),
+        vertices,
+    }
+}
+
+/// Cluster a part toward the band [target, 6x target] faces.
+/// The cell estimate comes from the part's mean edge length
+/// (face density scales with (edge/cell)^2 per patch); misses
+/// re-cluster from the original part with an adjusted cell, at
+/// most four passes, keeping the closest result.
+pub fn cluster_to_band(part: &MeshPart, target: usize) -> MeshPart {
+    let faces = part.indices.len() / 3;
+    if target == 0 || faces <= target {
+        return part.clone();
+    }
+    let mut edge_sum = 0.0f64;
+    let mut edge_count = 0u64;
+    for tri in part.indices.as_chunks::<3>().0.iter().take(50_000) {
+        for (a, b) in [(0usize, 1usize), (1, 2), (2, 0)] {
+            let pa = part.vertices[tri[a] as usize].position;
+            let pb = part.vertices[tri[b] as usize].position;
+            edge_sum += f64::from(
+                ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2) + (pa[2] - pb[2]).powi(2))
+                    .sqrt(),
+            );
+            edge_count += 1;
+        }
+    }
+    if edge_count == 0 {
+        return part.clone();
+    }
+    let mean_edge = (edge_sum / edge_count as f64) as f32;
+    let mut cell = mean_edge * (faces as f32 / (3.0 * target as f32)).sqrt();
+    let mut best: Option<(MeshPart, usize)> = None;
+    for _ in 0..4 {
+        if cell <= 0.0 {
+            break;
+        }
+        let clustered = cluster_part(part, cell);
+        let clustered_faces = clustered.indices.len() / 3;
+        let score = |f: usize| {
+            if f >= target {
+                (f - target) as i64
+            } else {
+                4 * (target - f) as i64
+            }
+        };
+        let closer = match &best {
+            None => true,
+            Some((_, best_faces)) => score(clustered_faces) < score(*best_faces),
+        };
+        if closer {
+            best = Some((clustered, clustered_faces));
+        }
+        if clustered_faces >= target && clustered_faces <= target.saturating_mul(6) {
+            break;
+        }
+        if clustered_faces > target.saturating_mul(6) {
+            cell *= 2.0;
+        } else {
+            cell *= 0.5;
+        }
+    }
+    best.map_or_else(|| part.clone(), |(part, _)| part)
 }
 
 /// Six-chart box unwrap. Every face is assigned to the chart of
@@ -529,7 +672,14 @@ pub fn run(params: &GenstudioParams) -> Result<Value, FactoryError> {
     let generated_faces: usize = parts.iter().map(|p| p.indices.len() / 3).sum();
 
     // Stage 2 — face budget, apportioned across parts by share.
+    // Generation-density parts are grid-clustered first
+    // (cluster_to_band): a direct QEM pass over a raw generated
+    // mesh of millions of faces costs hours; the cluster pass is
+    // linear and brings the QEM input to a small multiple of the
+    // share. A part the cluster lands at or under its share skips
+    // the QEM pass entirely.
     let mut budget_applied = false;
+    let mut clustered_faces_total: Option<usize> = None;
     if params.target_faces > 0 && generated_faces > params.target_faces {
         let mut remaining = params.target_faces;
         let mut budgeted = Vec::with_capacity(parts.len());
@@ -540,9 +690,18 @@ pub fn run(params: &GenstudioParams) -> Result<Value, FactoryError> {
             } else {
                 (faces * params.target_faces / generated_faces.max(1)).max(1)
             };
-            let decimated = lod::decimate_part(part, share)?;
-            remaining = remaining.saturating_sub(decimated.part.indices.len() / 3);
-            budgeted.push(decimated.part);
+            let mut working = part.clone();
+            if faces > share.saturating_mul(4) {
+                working = cluster_to_band(&working, share);
+                *clustered_faces_total.get_or_insert(0) += working.indices.len() / 3;
+            }
+            let final_part = if working.indices.len() / 3 > share {
+                lod::decimate_part(&working, share)?.part
+            } else {
+                working
+            };
+            remaining = remaining.saturating_sub(final_part.indices.len() / 3);
+            budgeted.push(final_part);
         }
         parts = budgeted;
         budget_applied = true;
@@ -604,6 +763,7 @@ pub fn run(params: &GenstudioParams) -> Result<Value, FactoryError> {
                 "name": "budget",
                 "surface": "lumen-factory lod decimate_part (QEM)",
                 "applied": budget_applied,
+                "clustered_faces": clustered_faces_total,
                 "faces_before": generated_faces,
                 "faces_after": budgeted_faces,
             },
@@ -700,6 +860,48 @@ mod tests {
             32 * 32
         );
         assert!(coverage.baked > 0);
+    }
+
+    /// The cluster pre-reduction brings a dense grid part into
+    /// the target band (or under it) and always reduces the
+    /// vertex count.
+    #[test]
+    fn cluster_to_band_reduces_a_dense_grid() {
+        // A 48x48 quad grid over [0,1]x[0,1] in the XY plane:
+        // 4608 triangles, 2401 vertices.
+        let n = 48usize;
+        let mut vertices = Vec::new();
+        for y in 0..=n {
+            for x in 0..=n {
+                vertices.push(Vertex {
+                    joints: [0; 4],
+                    normal: [0.0, 0.0, 1.0],
+                    position: [x as f32 / n as f32, y as f32 / n as f32, 0.0],
+                    uv: [0.0; 2],
+                    weights: [0.0; 4],
+                });
+            }
+        }
+        let mut indices = Vec::new();
+        for y in 0..n {
+            for x in 0..n {
+                let a = (y * (n + 1) + x) as u32;
+                let b = a + 1;
+                let c = a + (n + 1) as u32;
+                let d = c + 1;
+                indices.extend_from_slice(&[a, b, c, b, d, c]);
+            }
+        }
+        let part = MeshPart {
+            indices,
+            name: "grid".to_string(),
+            vertices,
+        };
+        let clustered = cluster_to_band(&part, 200);
+        let faces = clustered.indices.len() / 3;
+        assert!(faces > 0, "clustered grid must keep faces");
+        assert!(faces <= 200 * 6, "clustered to {faces}, band ceiling 1200");
+        assert!(clustered.vertices.len() < part.vertices.len());
     }
 
     /// A position-only GLB written by the module's own writer
