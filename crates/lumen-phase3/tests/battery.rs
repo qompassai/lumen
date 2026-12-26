@@ -49,7 +49,7 @@ fn cross_face_script_byte_identical_and_census() {
     assert_eq!(outs[0], outs[1]);
     assert_eq!(outs[1], outs[2]);
     assert!(outs[0].lines().next().unwrap().contains("mesh.sculpt.draw"));
-    assert_eq!(CAPABILITIES.len(), 9);
+    assert_eq!(CAPABILITIES.len(), 10);
 }
 
 #[test]

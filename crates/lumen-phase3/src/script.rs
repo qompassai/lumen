@@ -1,7 +1,8 @@
 //! Shared scripted language every face speaks, one command per line:
 //!   capabilities | doc-hash | op-log | viewport
 //!   fixture <target_verts>
-//!   stroke <tool> <cx> <cy> <cz> <radius> <strength> [samples]
+//!   set_level <n>
+//!   stroke <tool> <cx> <cy> <cz> <radius> <strength> [level <n>]
 //!   undo | redo
 //! A `stroke` line builds a one-centre stroke (samples along a
 //! short deterministic path) — the same data on every face.
@@ -45,6 +46,15 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
             "doc-hash" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.doc.hash()),
             "op-log" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.op_log.join(";")),
             "viewport" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.viewport_model()),
+            "set_level" => {
+                if parts.len() != 2 {
+                    return Err("MeshBadArity: set_level <n>".into());
+                }
+                let lvl: u8 = num(parts[1], "level")?;
+                ed.as_mut()
+                    .ok_or("MeshNoDocument")?
+                    .execute(&MeshCommand::SetLevel(lvl))
+            }
             "undo" => ed
                 .as_mut()
                 .ok_or("MeshNoDocument")?
@@ -67,6 +77,10 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
                 ];
                 let radius: f32 = num(parts[5], "radius")?;
                 let strength: f32 = num(parts[6], "strength")?;
+                let mut level: u8 = 0;
+                if parts.len() >= 9 && parts[7] == "level" {
+                    level = num(parts[8], "level")?;
+                }
                 let mut samples = Vec::new();
                 for i in 0..4 {
                     let t = i as f32 * 0.03;
@@ -77,6 +91,7 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
                     });
                 }
                 let mut s = Stroke::simple(tool, samples);
+                s.level = level;
                 if tool == Tool::Grab {
                     s.samples = {
                         let mut v = vec![StrokeSample {
@@ -117,6 +132,19 @@ pub fn mcp_call(
             .as_mut()
             .ok_or("MeshNoDocument")?
             .execute(&MeshCommand::Redo);
+    }
+    if name == "mesh.sculpt.set_level" {
+        let lvl = args
+            .get("level")
+            .and_then(|v| v.as_u64())
+            .ok_or("MeshBadLevel: arguments.level (u8) required")?;
+        if lvl > u8::MAX as u64 {
+            return Err(format!("MeshBadLevel: {lvl}"));
+        }
+        return ed
+            .as_mut()
+            .ok_or("MeshNoDocument")?
+            .execute(&MeshCommand::SetLevel(lvl as u8));
     }
     let tool = match name {
         "mesh.sculpt.draw" => Tool::Draw,

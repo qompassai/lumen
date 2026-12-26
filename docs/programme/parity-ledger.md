@@ -577,6 +577,133 @@ are the verification of record.
   binary over the same stack; timeline/dope-sheet/graph
   visual surfaces). No /opt deploy was in this commission.
 
+## Phase 3 — Step 2 (multiresolution stack, lumen landing, 2026-12-25)
+
+- **What landed.** In `crates/lumen-phase3` only (lumen's own
+  implementation; no code shared with torogao): the
+  multiresolution stack over Step 1's mesh command core
+  (SPEC §4, §9 step 2). The document carries a base mesh
+  (level 0) and subdivision levels above it, bounded at
+  `MAX_LEVEL = 4`. `mesh.sculpt.set_level` is a named command
+  on the Phase 2 command stack (execute/undo/redo via the
+  global stack, op-log, cross-face continuity), added
+  identically on every face — the Step 1 census of 9 grows to
+  **10** (set_level + seven brushes + `mesh.undo` +
+  `mesh.redo`) on code, headless CLI (`lumen-phase3-cli`),
+  TUI (`lumen-phase3-tui`), GUI (`lumen-phase3-gui`,
+  viewport-MODEL level), and MCP (`lumen-phase3-mcp`,
+  line-JSON; `mesh.sculpt.set_level` takes
+  `arguments.level`, verified against a spawned process).
+- **Split + propagation rule (stated per SPEC §4).**
+  Subdivision is the deterministic 1-to-4 split, a pure
+  function of the source level's current buffers. New vertex
+  buffer = source vertices first (indices preserved,
+  attributes copied verbatim), then one edge-midpoint vertex
+  per undirected edge in first-encounter order (faces scanned
+  in index order, edges in cyclic order; the edge map is
+  lookup-only, never iterated), then one centre vertex per
+  quad face in face order. A quad [a,b,c,d] becomes
+  [a,mab,ctr,mda], [mab,b,mbc,ctr], [ctr,mbc,c,mcd],
+  [mda,ctr,mcd,d]; a tri [a,b,c] becomes [a,mab,mca],
+  [mab,b,mbc], [mca,mbc,c], [mab,mbc,mca]. Midpoint/centre
+  attributes are the linear average of their parents:
+  positions, UV and mask averaged; skin weights slot-wise
+  averaged then renormalised to sum 1, bone indices from the
+  first (lowest-index) parent. Skin weights are carried,
+  never orphaned: every level's section lengths equal its
+  vertex count by construction, and the correspondence of
+  every new vertex to its parents is defined by the scan
+  order above (counted in the gate, not asserted).
+- **Per-level semantics.** A stroke applies at its recorded
+  level (§3.1) to that level's vertex buffer only;
+  displacements are stored per level and a higher-level
+  stroke does not rewrite lower-level buffers (level
+  position-hash isolation pinned by test). A stroke naming
+  an unbuilt level is refused by name (`StrokeUnbuiltLevel`);
+  `set_level` past the bound refuses by name
+  (`SetLevelExceedsBound`), and skipping a level refuses by
+  name (`SetLevelUnbuilt`). Undo of a stroke at level L
+  restores exactly L's buffer (delta records now carry their
+  level); strokes at other levels stay intact; undo order
+  remains the stack's global order. All seven brushes work
+  at every built level under §3.3 determinism (index order,
+  no hash-map influence — the split's edge map and the
+  spatial grid are lookup-only). The §2.2.2 cost law binds
+  at every level (delta records per level; stroke cost
+  O(k + s) in that level's touched set). Bake-down is
+  Phase 5 — NOT here.
+- **Digest (lumen's ruled identity, Owner 2026-12-25
+  13:31 PT, G1 14:36 PT).** Per-section incremental digests
+  extend per level: the document hash recomposes from every
+  level's per-section accumulators in level order plus the
+  active level index, under canonical-byte identity +
+  relational reproduction. `tests/digest_equivalence.rs`
+  (3 tests) pins incremental == cold after every command
+  incl. set_level, cross-level strokes, undo/redo and
+  save/load. Switching levels swaps buffers + accumulators
+  (O(level) cache rebuild on a switch; strokes pay it only
+  when they address a non-active level).
+- **Gate battery (artefact: `crates/lumen-phase3/measure-step2.json`,
+  produced by `lumen-phase3-measure` on primo; scoped suites
+  25 passed / 0 failed — battery 9, adversarial 5,
+  digest_equivalence 3, step2 8).** (i) Split determinism:
+  subdividing the 33,930-vert base reproduces level 1
+  (135,198 verts) byte-identically **5/5**. (ii) Replay:
+  cross-level stroke logs (strokes at levels 0 and 1,
+  set_level commands, all seven brushes at level 1) replay
+  byte-identically **5/5 at 17,954 (L1 71,434) and 33,930
+  (L1 135,198)**, and **5/5 at the subdivided stress case**:
+  a 61,952-vert base subdivided to a **247,104-vert level 1**
+  (the 249,836-class envelope at the level, as stated in
+  the artefact). Step 1 flat replay also re-verified 5/5 at
+  17,954 / 33,930 / 249,571. (iii) Level isolation: a
+  level-L stroke leaves every other level's position hash
+  unchanged, and undo at L leaves other levels' strokes
+  intact (test-pinned both directions). (iv) Attribute
+  correspondence: after subdivision the new vertex count
+  equals the counted expectation (corners + unique edges +
+  quad centres) and UV/mask/bones/weights exist for every
+  new vertex with zero orphans (counted); every weight set
+  sums to 1. (v) Interactive bar: Draw commands at level 1
+  on the 34k-class fixture (135,198-vert level) — mean
+  **2,254.3 µs/command (443.6 commands/s)** over 120
+  commands against the 16,667 µs / ≥ 60/s bar — PASS;
+  level-0 rate re-measured 481.8 µs (2,075.8/s). (vi)
+  Surface census: 10 command names identical on
+  headless/TUI/GUI/MCP; cross-process continuity across a
+  level switch IS supported by the Step 1 harness and is
+  pinned (CLI process builds level 1 + strokes at level 1,
+  a separate TUI process resumes the state file and undoes
+  the stroke, restoring the pre-stroke hash). (vii) Half
+  validation / half adversarial (§11.5): set_level past
+  the bound and level-skipping refused by name, strokes at
+  unbuilt levels refused by name, determinism attacks
+  across level switches (switch-history independence of
+  per-level buffers, test-pinned), plus the Step 1
+  adversarial suite unchanged in shape (its level refusal
+  is now `StrokeUnbuiltLevel`, the Step 2 name for the
+  same refusal). (viii) Broker full-workspace gate: see
+  the landing account for the gate of record.
+- **Environment note (recorded, not a code defect).** Primo
+  root was 100% full during this landing (43 MB free); all
+  cargo artefacts and test temp state were placed on bulk2
+  (`CARGO_TARGET_DIR`, `TMPDIR`). Two early scoped runs saw
+  a cross-process test fail when its state file wrote to
+  the full root filesystem; with temp state on bulk2 the
+  scoped suites pass repeatedly (4/4 full runs). No code
+  change was made for this; it is named here so a future
+  reader does not chase it as a regression.
+- **Residual line (Step 2).** NOT DONE, by name: Step 3
+  (retopo §5, UV §6, bounded repair §6), Step 4
+  (rasterised viewport + pointer stroke path — the GUI
+  here is viewport-model level only); Phase 5 bake-down of
+  multiresolution detail; the §8(a) 40-stroke keeper
+  battery and its Owner's-eye still (not part of this
+  step's gate; no keeper verdict claimed); Phase 2 carried
+  residuals NOT absorbed (root `lumen-mcp` census fold-in;
+  timeline/dope-sheet/graph visual surfaces). No /opt
+  deploy was in this commission.
+
 ## Reconciliation vs torogao ledger
 
 At opening, lumen trails torogao on: editor existence (none vs

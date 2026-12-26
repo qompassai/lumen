@@ -18,7 +18,8 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const CAPABILITIES: [&str; 9] = [
+pub const CAPABILITIES: [&str; 10] = [
+    "mesh.sculpt.set_level",
     "mesh.sculpt.draw",
     "mesh.sculpt.smooth",
     "mesh.sculpt.grab",
@@ -32,6 +33,8 @@ pub const CAPABILITIES: [&str; 9] = [
 pub const MAX_SAMPLES: usize = 4096;
 pub const MAX_TOUCHED: usize = 1_000_000;
 pub const MAX_UNDO: usize = 128;
+/// Step 2 bound: subdivision levels 0..=MAX_LEVEL.
+pub const MAX_LEVEL: u8 = 4;
 pub const DOC_FORMAT: &str = "lumen-mesh-doc/1";
 const CELL: f32 = 0.25;
 
@@ -135,12 +138,6 @@ impl Stroke {
                 "StrokeTooManySamples: {} samples exceeds bound {}",
                 self.samples.len(),
                 MAX_SAMPLES
-            ));
-        }
-        if self.level != 0 {
-            return Err(format!(
-                "StrokeUnsupportedLevel: level {} — Step 1 lands one level (0)",
-                self.level
             ));
         }
         for (i, s) in self.samples.iter().enumerate() {
@@ -252,6 +249,47 @@ impl MeshDigest {
     }
 }
 
+/// One subdivision level's stored buffers (Step 2). The ACTIVE
+/// level's buffers live in MeshDoc's own fields; every other
+/// level sits in `levels[level]` (the active slot is an empty
+/// placeholder, so serialisation stays index-ordered and
+/// deterministic). `accs` are that level's per-section digest
+/// accumulators [positions, topology, uv, mask, weights].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredLevel {
+    pub positions: Vec<[f32; 3]>,
+    pub faces: Vec<Vec<u32>>,
+    pub uv: Vec<[f32; 2]>,
+    pub mask: Vec<f32>,
+    pub skin_bones: Vec<[u32; 4]>,
+    pub skin_weights: Vec<[f32; 4]>,
+    pub accs: [[u64; 4]; 5],
+}
+impl StoredLevel {
+    fn empty() -> Self {
+        StoredLevel { positions: Vec::new(), faces: Vec::new(), uv: Vec::new(),
+            mask: Vec::new(), skin_bones: Vec::new(), skin_weights: Vec::new(),
+            accs: [[0; 4]; 5] }
+    }
+}
+fn section_accs(positions: &[[f32; 3]], faces: &[Vec<u32>], uv: &[[f32; 2]],
+    mask: &[f32], skin_bones: &[[u32; 4]], skin_weights: &[[f32; 4]]) -> [[u64; 4]; 5] {
+    let mut a = [[0u64; 4]; 5];
+    for (i, p) in positions.iter().enumerate() { acc_add(&mut a[0], &indexed_leaf(i, &f32s(p))); }
+    for (i, f) in faces.iter().enumerate() {
+        let b: Vec<u8> = f.iter().flat_map(|x| x.to_be_bytes()).collect();
+        acc_add(&mut a[1], &indexed_leaf(i, &b));
+    }
+    for (i, u) in uv.iter().enumerate() { acc_add(&mut a[2], &indexed_leaf(i, &f32s(u))); }
+    for (i, m) in mask.iter().enumerate() { acc_add(&mut a[3], &indexed_leaf(i, &f32s(&[*m]))); }
+    for (i, w) in skin_weights.iter().enumerate() {
+        let mut fr = f32s(w);
+        fr.extend(skin_bones[i].iter().flat_map(|x| x.to_be_bytes()));
+        acc_add(&mut a[4], &indexed_leaf(i, &fr));
+    }
+    a
+}
+
 /// SPEC SS2.3 mesh document. Faces are index tuples with quads
 /// preserved. Skin weights are carried, never authored by
 /// sculpt commands, and never invalidated (fixed topology).
@@ -264,6 +302,11 @@ pub struct MeshDoc {
     pub mask: Vec<f32>,
     pub skin_bones: Vec<[u32; 4]>,
     pub skin_weights: Vec<[f32; 4]>,
+    /// Step 2 multiresolution stack: one slot per level; the
+    /// active level's slot is the empty placeholder and its
+    /// buffers are the fields above.
+    pub levels: Vec<StoredLevel>,
+    pub active_level: usize,
     #[serde(skip)]
     pub digest: MeshDigest,
     #[serde(skip)]
@@ -352,6 +395,8 @@ impl MeshDoc {
             mask,
             skin_bones,
             skin_weights,
+            levels: vec![StoredLevel::empty()],
+            active_level: 0,
             digest: MeshDigest::default(),
             normals: Vec::new(),
             neighbours: Vec::new(),
@@ -404,37 +449,185 @@ impl MeshDoc {
         }
         norm(acc)
     }
+    /// Document hash under lumen's ruled identity: recomposed
+    /// from the per-section digests of EVERY level in level
+    /// order, plus the active level index.
+    fn compose_hash(&self, active: &MeshDigest) -> String {
+        let mut h = Sha256::new();
+        h.update(Sha256::digest(DOC_FORMAT.as_bytes()));
+        h.update((self.active_level as u64).to_be_bytes());
+        for lvl in 0..self.levels.len() {
+            let accs: [[u64; 4]; 5] = if lvl == self.active_level {
+                [active.positions, active.topology, active.uv, active.mask, active.weights]
+            } else {
+                self.levels[lvl].accs
+            };
+            for acc in &accs {
+                for lane in acc { h.update(lane.to_be_bytes()); }
+            }
+        }
+        format!("{:x}", h.finalize())
+    }
     pub fn refresh_digest(&mut self) {
-        let mut d = MeshDigest {
-            valid: true,
-            ..Default::default()
-        };
-        for (i, p) in self.positions.iter().enumerate() {
-            acc_add(&mut d.positions, &indexed_leaf(i, &f32s(p)));
-        }
-        for (i, f) in self.faces.iter().enumerate() {
-            let b: Vec<u8> = f.iter().flat_map(|x| x.to_be_bytes()).collect();
-            acc_add(&mut d.topology, &indexed_leaf(i, &b));
-        }
-        for (i, u) in self.uv.iter().enumerate() {
-            acc_add(&mut d.uv, &indexed_leaf(i, &f32s(u)));
-        }
-        for (i, m) in self.mask.iter().enumerate() {
-            acc_add(&mut d.mask, &indexed_leaf(i, &f32s(&[*m])));
-        }
-        for (i, w) in self.skin_weights.iter().enumerate() {
-            let mut fr = f32s(w);
-            fr.extend(self.skin_bones[i].iter().flat_map(|x| x.to_be_bytes()));
-            acc_add(&mut d.weights, &indexed_leaf(i, &fr));
-        }
+        let a = section_accs(&self.positions, &self.faces, &self.uv, &self.mask,
+            &self.skin_bones, &self.skin_weights);
+        let mut d = MeshDigest { valid: true, positions: a[0], topology: a[1],
+            uv: a[2], mask: a[3], weights: a[4], hash: String::new() };
         d.recompose();
+        let combined = self.compose_hash(&d);
+        d.hash = combined;
         self.digest = d;
     }
-    /// Cold from-content recomputation (digest-equivalence pin).
+    /// Cold from-content recomputation (digest-equivalence pin):
+    /// every level's section accs recomputed from its buffers.
     pub fn cold_hash(&self) -> String {
         let mut c = self.clone();
+        for lvl in 0..c.levels.len() {
+            if lvl != c.active_level {
+                let a = { let l = &c.levels[lvl];
+                    section_accs(&l.positions, &l.faces, &l.uv,
+                        &l.mask, &l.skin_bones, &l.skin_weights) };
+                c.levels[lvl].accs = a;
+            }
+        }
         c.refresh_digest();
         c.digest.hash.clone()
+    }
+    pub fn level_count(&self) -> usize { self.levels.len() }
+    /// Section-acc hash of one level's positions (isolation pin).
+    pub fn level_position_hash(&self, lvl: usize) -> String {
+        let acc = if lvl == self.active_level {
+            self.digest.positions
+        } else {
+            self.levels[lvl].accs[0]
+        };
+        let mut h = Sha256::new();
+        for lane in acc { h.update(lane.to_be_bytes()); }
+        format!("{:x}", h.finalize())
+    }
+    /// Swap the active level: current buffers+accs are stored,
+    /// the target's are loaded, caches rebuilt. O(level) for
+    /// the cache rebuild; strokes never pay it (they address
+    /// their recorded level through this swap only on a switch).
+    pub fn switch_to(&mut self, lvl: usize) {
+        if lvl == self.active_level { return; }
+        let cur = StoredLevel {
+            positions: std::mem::take(&mut self.positions),
+            faces: std::mem::take(&mut self.faces),
+            uv: std::mem::take(&mut self.uv),
+            mask: std::mem::take(&mut self.mask),
+            skin_bones: std::mem::take(&mut self.skin_bones),
+            skin_weights: std::mem::take(&mut self.skin_weights),
+            accs: [self.digest.positions, self.digest.topology, self.digest.uv,
+                   self.digest.mask, self.digest.weights],
+        };
+        let old = self.active_level;
+        self.levels[old] = cur;
+        let next = std::mem::replace(&mut self.levels[lvl], StoredLevel::empty());
+        self.positions = next.positions;
+        self.faces = next.faces;
+        self.uv = next.uv;
+        self.mask = next.mask;
+        self.skin_bones = next.skin_bones;
+        self.skin_weights = next.skin_weights;
+        self.active_level = lvl;
+        self.build_caches();
+        let mut d = MeshDigest { valid: true, positions: next.accs[0], topology: next.accs[1],
+            uv: next.accs[2], mask: next.accs[3], weights: next.accs[4], hash: String::new() };
+        d.recompose();
+        let combined = self.compose_hash(&d);
+        d.hash = combined;
+        self.digest = d;
+    }
+    /// Deterministic 1-to-4 split of the level below `lvl`
+    /// (which must be the current top), building level `lvl`.
+    /// Rule (ledger, Step 2): new vertex buffer = source
+    /// vertices first (indices preserved, attributes copied),
+    /// then one edge-midpoint vertex per undirected edge in
+    /// first-encounter order scanning faces in index order and
+    /// edges in cyclic order, then one centre vertex per quad
+    /// face in face order. Midpoint/centre attributes are the
+    /// linear average of their parents (positions, UV, mask;
+    /// skin weights slot-wise averaged then renormalised to
+    /// sum 1, bone indices from the first/lowest-index parent).
+    /// A quad [a,b,c,d] becomes [a,mab,ctr,mda],
+    /// [mab,b,mbc,ctr], [ctr,mbc,c,mcd], [mda,ctr,mcd,d];
+    /// a tri [a,b,c] becomes [a,mab,mca], [mab,b,mbc],
+    /// [mca,mbc,c], [mab,mbc,mca]. Pure function of the source
+    /// level: hash maps are lookup-only, never iterated.
+    pub fn build_next_level(&mut self) {
+        if self.active_level != self.levels.len() - 1 {
+            let top = self.levels.len() - 1;
+            self.switch_to(top);
+        }
+        let (sp, sf, suv, sm, sb, sw) = (self.positions.clone(), self.faces.clone(),
+            self.uv.clone(), self.mask.clone(), self.skin_bones.clone(), self.skin_weights.clone());
+        let avg_w = |ws: &[[f32; 4]]| -> [f32; 4] {
+            let mut w = [0.0f32; 4];
+            for x in ws { for i in 0..4 { w[i] += x[i] / ws.len() as f32; } }
+            let sum: f32 = w.iter().sum();
+            if sum > 0.0 { for i in 0..4 { w[i] /= sum; } }
+            w
+        };
+        let mut pos = sp.clone(); let mut uv = suv.clone(); let mut mask = sm.clone();
+        let mut bones = sb.clone(); let mut weights = sw.clone();
+        let mut mid: HashMap<(u32, u32), u32> = HashMap::new();
+        let mut face_mids: Vec<Vec<u32>> = Vec::with_capacity(sf.len());
+        for f in &sf {
+            let mut ms = Vec::with_capacity(f.len());
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                let key = if a < b { (a, b) } else { (b, a) };
+                let idx = *mid.entry(key).or_insert_with(|| {
+                    let (ai, bi) = (a as usize, b as usize);
+                    pos.push([(sp[ai][0] + sp[bi][0]) * 0.5, (sp[ai][1] + sp[bi][1]) * 0.5, (sp[ai][2] + sp[bi][2]) * 0.5]);
+                    uv.push([(suv[ai][0] + suv[bi][0]) * 0.5, (suv[ai][1] + suv[bi][1]) * 0.5]);
+                    mask.push((sm[ai] + sm[bi]) * 0.5);
+                    bones.push(sb[ai]);
+                    weights.push(avg_w(&[sw[ai], sw[bi]]));
+                    (pos.len() - 1) as u32
+                });
+                ms.push(idx);
+            }
+            face_mids.push(ms);
+        }
+        let mut centres: Vec<Option<u32>> = Vec::with_capacity(sf.len());
+        for f in &sf {
+            if f.len() == 4 {
+                let idx = pos.len() as u32;
+                let mut p = [0.0f32; 3]; let mut u = [0.0f32; 2]; let mut m = 0.0f32;
+                for &c in f { let ci = c as usize;
+                    for i in 0..3 { p[i] += sp[ci][i] * 0.25; }
+                    u[0] += suv[ci][0] * 0.25; u[1] += suv[ci][1] * 0.25; m += sm[ci] * 0.25; }
+                pos.push(p); uv.push(u); mask.push(m);
+                bones.push(sb[f[0] as usize]);
+                weights.push(avg_w(&[sw[f[0] as usize], sw[f[1] as usize], sw[f[2] as usize], sw[f[3] as usize]]));
+                centres.push(Some(idx));
+            } else { centres.push(None); }
+        }
+        let mut faces: Vec<Vec<u32>> = Vec::with_capacity(sf.len() * 4);
+        for (fi, f) in sf.iter().enumerate() {
+            let ms = &face_mids[fi];
+            if f.len() == 4 {
+                let (a, b, c, d) = (f[0], f[1], f[2], f[3]);
+                let (mab, mbc, mcd, mda) = (ms[0], ms[1], ms[2], ms[3]);
+                let ctr = centres[fi].unwrap();
+                faces.push(vec![a, mab, ctr, mda]);
+                faces.push(vec![mab, b, mbc, ctr]);
+                faces.push(vec![ctr, mbc, c, mcd]);
+                faces.push(vec![mda, ctr, mcd, d]);
+            } else {
+                let (a, b, c) = (f[0], f[1], f[2]);
+                let (mab, mbc, mca) = (ms[0], ms[1], ms[2]);
+                faces.push(vec![a, mab, mca]);
+                faces.push(vec![mab, b, mbc]);
+                faces.push(vec![mca, mbc, c]);
+                faces.push(vec![mab, mbc, mca]);
+            }
+        }
+        let accs = section_accs(&pos, &faces, &uv, &mask, &bones, &weights);
+        self.levels.push(StoredLevel { positions: pos, faces, uv, mask,
+            skin_bones: bones, skin_weights: weights, accs });
     }
     pub fn hash(&self) -> String {
         self.digest.hash.clone()
@@ -480,6 +673,7 @@ impl MeshDoc {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MeshCommand {
     Sculpt(Stroke),
+    SetLevel(u8),
     Undo,
     Redo,
 }
@@ -493,6 +687,9 @@ type PendingEdit = (u32, [f32; 3], f32, [f32; 3], f32);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaRecord {
     pub stroke: Stroke,
+    /// Level the stroke applied at (Step 2): undo restores
+    /// exactly this level's buffer; other levels are disjoint.
+    pub level: u8,
     pub touched: Vec<(u32, [f32; 3], f32)>,
 }
 impl DeltaRecord {
@@ -532,6 +729,7 @@ impl MeshEditor {
     }
     pub fn execute(&mut self, cmd: &MeshCommand) -> Result<String, String> {
         match cmd {
+            MeshCommand::SetLevel(lvl) => self.apply_set_level(*lvl),
             MeshCommand::Undo => self.apply_undo(),
             MeshCommand::Redo => self.apply_redo(),
             MeshCommand::Sculpt(stroke) => {
@@ -548,8 +746,30 @@ impl MeshEditor {
             }
         }
     }
+    fn apply_set_level(&mut self, lvl: u8) -> Result<String, String> {
+        if lvl > MAX_LEVEL {
+            return Err(format!(
+                "SetLevelExceedsBound: level {lvl} exceeds bound {MAX_LEVEL}"));
+        }
+        let count = self.doc.level_count();
+        if (lvl as usize) > count {
+            return Err(format!(
+                "SetLevelUnbuilt: level {lvl} — next buildable level is {count}"));
+        }
+        if (lvl as usize) == count {
+            self.doc.build_next_level();
+        }
+        self.doc.switch_to(lvl as usize);
+        self.op_log.push("mesh.sculpt.set_level".into());
+        Ok(self.doc.hash())
+    }
     fn apply_undo(&mut self) -> Result<String, String> {
         let rec = self.undo.pop().ok_or("MeshNothingToUndo")?;
+        // Undo restores the record's own level (disjoint buffers:
+        // strokes at other levels are untouched by construction).
+        if (rec.level as usize) != self.doc.active_level {
+            self.doc.switch_to(rec.level as usize);
+        }
         for &(v, old_pos, old_mask) in &rec.touched {
             let cur = self.doc.positions[v as usize];
             self.update_entry(v as usize, old_pos, old_mask);
@@ -597,7 +817,8 @@ impl MeshEditor {
             );
             self.doc.mask[v] = new_mask;
         }
-        self.doc.digest.recompose();
+        let combined = self.doc.compose_hash(&self.doc.digest.clone());
+        self.doc.digest.hash = combined;
     }
     fn refresh_normals_around(&mut self, touched: &[u32]) {
         // Expansion is by FACE, not by edge: in a quad face the
@@ -620,6 +841,16 @@ impl MeshEditor {
     }
     fn apply_stroke(&mut self, stroke: &Stroke) -> Result<DeltaRecord, String> {
         stroke.validate()?;
+        if (stroke.level as usize) >= self.doc.level_count() {
+            return Err(format!(
+                "StrokeUnbuiltLevel: level {} has not been built ({} level(s) exist; build it with mesh.sculpt.set_level)",
+                stroke.level,
+                self.doc.level_count()
+            ));
+        }
+        if (stroke.level as usize) != self.doc.active_level {
+            self.doc.switch_to(stroke.level as usize);
+        }
         // Effective samples: recorded, then MirrorX mirrors (SS3.1).
         let mut samples: Vec<StrokeSample> = stroke.samples.clone();
         if stroke.symmetry == Symmetry::MirrorX {
@@ -833,6 +1064,7 @@ impl MeshEditor {
         self.refresh_normals_around(&record.iter().map(|t| t.0).collect::<Vec<_>>());
         Ok(DeltaRecord {
             stroke: stroke.clone(),
+            level: stroke.level,
             touched: record,
         })
     }
@@ -848,9 +1080,11 @@ impl MeshEditor {
     }
     pub fn viewport_model(&self) -> String {
         format!(
-            "mesh verts={} faces={} hash={}",
+            "mesh verts={} faces={} levels={} active={} hash={}",
             self.doc.vertex_count(),
             self.doc.faces.len(),
+            self.doc.level_count(),
+            self.doc.active_level,
             self.doc.hash()
         )
     }

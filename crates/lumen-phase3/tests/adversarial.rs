@@ -49,7 +49,7 @@ fn empty_and_bad_strokes_refused_by_name() {
     );
     s2.level = 3;
     let err = ed.execute(&MeshCommand::Sculpt(s2)).unwrap_err();
-    assert!(err.contains("StrokeUnsupportedLevel"), "{err}");
+    assert!(err.contains("StrokeUnbuiltLevel"), "{err}");
 }
 
 #[test]

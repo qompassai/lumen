@@ -1,7 +1,7 @@
-//! lumen Phase 3 Step 1 mesh command core (Qompass tree).
+//! lumen Phase 3 mesh command core (Qompass tree): Step 1 core + Step 2 multiresolution stack.
 //!
 //! Behaviour spec: Phase 3 SPEC SS2/SS3 (mesh document, stroke
-//! data model, seven brushes at ONE level, delta undo records,
+//! data model, seven brushes at every built level, delta undo records,
 //! per-section incremental digest). Identity definition is
 //! lumen's ruled definition (Owner 2026-12-25 13:31 PT,
 //! reaffirmed 14:36 PT): canonical-byte identity + relational
@@ -18,6 +18,7 @@ pub mod mesh;
 pub mod script;
 
 pub use mesh::{
-    CAPABILITIES, Falloff, MAX_SAMPLES, MAX_TOUCHED, MAX_UNDO, MeshCommand, MeshDoc, MeshEditor,
+    CAPABILITIES, Falloff, MAX_LEVEL, MAX_SAMPLES, MAX_TOUCHED, MAX_UNDO, MeshCommand, MeshDoc,
+    MeshEditor,
     Stroke, StrokeSample, Symmetry, Tool, sphere_fixture, stroke_script,
 };
