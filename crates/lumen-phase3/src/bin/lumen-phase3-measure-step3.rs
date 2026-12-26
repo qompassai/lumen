@@ -225,5 +225,161 @@ fn main() {
     out.insert("zzz_overlaps".into(), zm.overlaps_outside_groups.into());
     out.insert("zzz_occupancy".into(), (zm.occupancy as f64).into());
 
+    // Gate (c) on the true Class A reference (external
+    // fixture, argv[3]): the identical pipeline as the proxy
+    // leg above (tiered seams, unwrap, pack, repair, the same
+    // metric call), plus per-region and pooled-density
+    // readings taken from the same packed document.
+    if let Some(ref_path) = std::env::args().nth(3) {
+        let (rdoc, face_part) = lumen_phase3::fixtures::reference_from_fixture_json(&ref_path);
+        out.insert("ref_path".into(), ref_path.clone().into());
+        out.insert("ref_doc_verts".into(), rdoc.vertex_count().into());
+        out.insert("ref_faces".into(), rdoc.faces.len().into());
+        out.insert("ref_hash".into(), rdoc.hash().into());
+        let mut red = MeshEditor::new(rdoc);
+        let rseams = lumen_phase3::fixtures::closed_chart_seam_edges(&red.doc);
+        out.insert("ref_seam_edges".into(), rseams.len().into());
+        if !rseams.is_empty() {
+            red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: rseams })).expect("ref seams");
+        }
+        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Unwrap { iterations: 0 })).expect("ref unwrap");
+        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("ref pack");
+        // Pre-repair reading: the same metric call on the
+        // packed document before repair runs, plus the
+        // flipped-face census (chart + material per face).
+        let pre = uv_metrics(&red.doc, 1000.0, 0.01, &[]);
+        out.insert("ref_pre_flipped".into(), pre.flipped.into());
+        out.insert("ref_pre_p95_abs_log2".into(), (pre.p95_abs_log2 as f64).into());
+        out.insert("ref_pre_mean_abs_log2".into(), (pre.mean_abs_log2 as f64).into());
+        out.insert("ref_pre_overlaps".into(), pre.overlaps_outside_groups.into());
+        out.insert("ref_pre_occupancy".into(), (pre.occupancy as f64).into());
+        {
+            let chart_list_pre = lumen_phase3::step3::charts(&red.doc);
+            let mut face_chart: Vec<usize> = vec![0; red.doc.faces.len()];
+            for (ci, comp) in chart_list_pre.iter().enumerate() {
+                for &fi in comp { face_chart[fi] = ci; }
+            }
+            let flipped_faces: Vec<serde_json::Value> = (0..red.doc.faces.len())
+                .filter(|&fi| lumen_phase3::step3::uv_signed_area(&red.doc.uv, &red.doc.faces[fi]) < 0.0)
+                .take(200)
+                .map(|fi| serde_json::json!({
+                    "face": fi, "chart": face_chart[fi], "material": face_part[fi],
+                }))
+                .collect();
+            out.insert("ref_pre_flipped_faces".into(), serde_json::json!(flipped_faces));
+            let mut chart_flip: std::collections::BTreeMap<usize, (usize, usize)> = std::collections::BTreeMap::new();
+            for (ci, comp) in chart_list_pre.iter().enumerate() {
+                let fl = comp.iter().filter(|&&fi| lumen_phase3::step3::uv_signed_area(&red.doc.uv, &red.doc.faces[fi]) < 0.0).count();
+                if fl > 0 { chart_flip.insert(ci, (fl, comp.len())); }
+            }
+            out.insert("ref_pre_chart_flips".into(), serde_json::json!(
+                chart_flip.iter().map(|(ci, (fl, n))| serde_json::json!({"chart": ci, "flipped": fl, "faces": n})).collect::<Vec<_>>()));
+            // Boundary topology per chart: boundary verts,
+            // boundary-graph components, irregular-degree
+            // boundary verts (closed chart: no boundary).
+            let mut topo: Vec<serde_json::Value> = Vec::new();
+            for (ci, comp) in chart_list_pre.iter().enumerate() {
+                let mut ecount: std::collections::BTreeMap<(u32, u32), usize> = std::collections::BTreeMap::new();
+                for &fi in comp {
+                    let f = &red.doc.faces[fi];
+                    for k in 0..f.len() {
+                        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                        *ecount.entry(if a < b { (a, b) } else { (b, a) }).or_default() += 1;
+                    }
+                }
+                let mut badj: std::collections::BTreeMap<u32, Vec<u32>> = std::collections::BTreeMap::new();
+                for ((a, b), c) in &ecount {
+                    if *c == 1 {
+                        badj.entry(*a).or_default().push(*b);
+                        badj.entry(*b).or_default().push(*a);
+                    }
+                }
+                let irregular = badj.values().filter(|v| v.len() != 2).count();
+                let mut seen: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+                let mut comps = 0usize;
+                for &start in badj.keys() {
+                    if seen.contains(&start) { continue; }
+                    comps += 1;
+                    let mut stack = vec![start];
+                    seen.insert(start);
+                    while let Some(x) = stack.pop() {
+                        for &y in &badj[&x] {
+                            if seen.insert(y) { stack.push(y); }
+                        }
+                    }
+                }
+                topo.push(serde_json::json!({
+                    "chart": ci, "boundary_verts": badj.len(),
+                    "boundary_components": comps, "irregular_boundary_verts": irregular,
+                }));
+            }
+            out.insert("ref_chart_topo".into(), serde_json::json!(topo));
+        }
+        let repair_result = red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Repair {
+            defects: vec!["flipped".into(), "out_of_range".into()],
+            overlap_groups: Vec::new(),
+        }));
+        match &repair_result {
+            Ok(_) => { out.insert("ref_repair_ok".into(), true.into()); }
+            Err(e) => {
+                out.insert("ref_repair_ok".into(), false.into());
+                out.insert("ref_repair_error".into(), e.clone().into());
+            }
+        }
+        let rm = uv_metrics(&red.doc, 1000.0, 0.01, &[]);
+        // Per-chart dominant material + region; pooled
+        // density = the chart's texel density in the packed
+        // atlas as it lies (2048 px over the unit square).
+        let region_of = |name: &str| -> &'static str {
+            if name.contains('颜') || name.contains('顔') { "face" }
+            else if name.contains('髮') || name.contains('髪') { "hair" }
+            else if name == "体" { "body" }
+            else if name.contains('肌') { "skin" }
+            else { "other" }
+        };
+        let chart_list = lumen_phase3::step3::charts(&red.doc);
+        let mut ref_charts = Vec::new();
+        let mut pooled: Vec<f32> = Vec::new();
+        let mut region_min: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
+        let mut region_pooled_min: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
+        for (ci, c) in rm.charts.iter().enumerate() {
+            let comp = &chart_list[ci];
+            let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+            for &fi in comp { *counts.entry(face_part[fi].as_str()).or_default() += 1; }
+            let dom = counts.iter().max_by_key(|&(_, &n)| n).map(|(n, _)| *n).unwrap_or("");
+            let region = region_of(dom);
+            let uv_area_total: f32 = comp.iter().map(|&fi| lumen_phase3::step3::uv_area(&red.doc.uv, &red.doc.faces[fi])).sum();
+            let d_pooled = if c.area_world > 0.0 { 2048.0 * (uv_area_total / c.area_world).sqrt() / 1000.0 } else { 0.0 };
+            pooled.push(d_pooled);
+            let e = region_min.entry(region).or_insert(f32::MAX);
+            if c.density_px_per_mm > 0.0 && c.density_px_per_mm < *e { *e = c.density_px_per_mm; }
+            let e2 = region_pooled_min.entry(region).or_insert(f32::MAX);
+            if d_pooled > 0.0 && d_pooled < *e2 { *e2 = d_pooled; }
+            ref_charts.push(serde_json::json!({
+                "chart": c.chart, "faces": c.faces, "area_world": c.area_world,
+                "material": dom, "region": region,
+                "density_px_per_mm": c.density_px_per_mm, "density_pooled": d_pooled,
+                "mean_abs_log2": c.mean_abs_log2, "p95_abs_log2": c.p95_abs_log2,
+            }));
+        }
+        out.insert("ref_charts".into(), serde_json::json!(ref_charts));
+        let major: Vec<f32> = rm.charts.iter().filter(|c| c.area_world >= 0.02).map(|c| c.density_px_per_mm).collect();
+        out.insert("ref_body_garment_min_density".into(), (major.iter().copied().fold(f32::MAX, f32::min) as f64).into());
+        let major_p: Vec<f32> = rm.charts.iter().zip(pooled.iter()).filter(|(c, _)| c.area_world >= 0.02).map(|(_, &p)| p).collect();
+        out.insert("ref_body_garment_min_density_pooled".into(), (major_p.iter().copied().fold(f32::MAX, f32::min) as f64).into());
+        let pmax = pooled.iter().copied().fold(f32::MIN, f32::max);
+        let pmin = pooled.iter().copied().filter(|d| *d > 0.0).fold(f32::MAX, f32::min);
+        out.insert("ref_density_ratio_pooled".into(), ((pmax / pmin) as f64).into());
+        out.insert("ref_region_min_density".into(), serde_json::json!(region_min.iter().map(|(k, v)| (k.to_string(), *v as f64)).collect::<std::collections::BTreeMap<_, _>>()));
+        out.insert("ref_region_min_density_pooled".into(), serde_json::json!(region_pooled_min.iter().map(|(k, v)| (k.to_string(), *v as f64)).collect::<std::collections::BTreeMap<_, _>>()));
+        out.insert("ref_density_ratio".into(), (rm.density_ratio as f64).into());
+        out.insert("ref_mean_abs_log2".into(), (rm.mean_abs_log2 as f64).into());
+        out.insert("ref_p95_abs_log2".into(), (rm.p95_abs_log2 as f64).into());
+        out.insert("ref_flipped".into(), rm.flipped.into());
+        out.insert("ref_overlaps".into(), rm.overlaps_outside_groups.into());
+        out.insert("ref_occupancy".into(), (rm.occupancy as f64).into());
+        out.insert("ref_chart_count".into(), rm.charts.len().into());
+    }
+
     println!("{}", serde_json::to_string_pretty(&serde_json::Value::Object(out)).unwrap());
 }

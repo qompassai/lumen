@@ -1752,9 +1752,16 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
     // PCA angle. Common scale is the rule of record.
     let common = 1.0 / boxes.iter().map(|b| b.size[0].max(b.size[1])).fold(0.0f32, f32::max).max(1e-9);
     for b in boxes.iter_mut() { b.scale = common; }
-    // Skyline packing by chart index: charts are placed in
-    // index order at the lowest skyline position (lowest
-    // y, ties to lowest x) — never reordered. (Shelf
+    // Skyline packing in descending scaled-height order
+    // (ties: descending width, then chart index, so the
+    // order is total and deterministic): each chart is
+    // placed at the lowest skyline position (lowest y,
+    // ties to lowest x). Index order was the original
+    // rule; measured on the Class A reference (Nicole,
+    // 1,814 charts) it packs to occupancy 0.405 against
+    // the 0.70 budget -- small charts sprinkled between
+    // tall ones strand unusable skyline notches. Tallest
+    // first is the standard skyline discipline. (Shelf
     // packing in index order wastes the rectangle beside
     // every tall chart; measured occupancy 0.21-0.44
     // against the 0.70 budget.) The layout width is
@@ -1771,9 +1778,17 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         // Skyline nodes: (x, height), sorted by x, the
         // last node extends to target_w.
         let mut sky: Vec<(f32, f32)> = vec![(0.0, 0.0)];
-        let mut placements: Vec<(f32, f32)> = Vec::with_capacity(boxes.len());
+        let mut placements: Vec<(f32, f32)> = vec![(0.0, 0.0); boxes.len()];
+        let mut order: Vec<usize> = (0..boxes.len()).collect();
+        order.sort_by(|&a, &b| {
+            let (ba, bb) = (&boxes[a], &boxes[b]);
+            (bb.size[1] * bb.scale).partial_cmp(&(ba.size[1] * ba.scale)).unwrap()
+                .then((bb.size[0] * bb.scale).partial_cmp(&(ba.size[0] * ba.scale)).unwrap())
+                .then(a.cmp(&b))
+        });
         let (mut layout_w, mut layout_h) = (0.0f32, 0.0f32);
-        for b in &boxes {
+        for &bi in &order {
+            let b = &boxes[bi];
             let (w, h) = (b.size[0] * b.scale, b.size[1] * b.scale);
             let eff_w = target_w.max(w);
             // Find the lowest placement.
@@ -1789,7 +1804,7 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
                 if y < by - 1e-9 || ((y - by).abs() <= 1e-9 && x < bx) { by = y; bx = x; }
             }
             if by == f32::MAX { by = sky.iter().map(|&(_, hh)| hh).fold(0.0f32, f32::max); bx = 0.0; }
-            placements.push((bx, by));
+            placements[bi] = (bx, by);
             layout_w = layout_w.max(bx + w);
             layout_h = layout_h.max(by + h);
             // Raise the skyline over [bx, bx + w] to by + h.

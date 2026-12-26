@@ -237,8 +237,9 @@ pub fn unify_winding(doc: &mut MeshDoc) -> usize {
     n
 }
 
-pub fn zzz_reference() -> MeshDoc {
-    let base = factory_base();
+/// Concatenate a fixture's parts into one document (part
+/// order preserved; faces appended part by part).
+fn concat_parts(base: &FactoryBase) -> MeshDoc {
     let mut positions = Vec::new();
     let mut faces: Vec<Vec<u32>> = Vec::new();
     let mut uv = Vec::new();
@@ -257,8 +258,31 @@ pub fn zzz_reference() -> MeshDoc {
         }
     }
     let n = positions.len();
-    let doc = MeshDoc::new(positions, faces, uv, vec![0.0; n], bones, weights)
-        .expect("zzz reference converts");
+    MeshDoc::new(positions, faces, uv, vec![0.0; n], bones, weights)
+        .expect("reference fixture converts")
+}
+
+/// External reference fixture: a factory-schema JSON dump at
+/// a filesystem path (the true Class A reference — a held
+/// corpus artefact, hash-pinned in the gate record, not
+/// committed to this tree). Returns the document and the
+/// per-face part (material) name, in face order.
+pub fn reference_from_fixture_json(path: &str) -> (MeshDoc, Vec<String>) {
+    let text = std::fs::read_to_string(path).expect("reference fixture readable");
+    let base: FactoryBase =
+        serde_json::from_str(&text).expect("reference fixture parses");
+    let mut face_part: Vec<String> = Vec::new();
+    for part in &base.parts {
+        for _ in 0..part.indices.len() / 3 {
+            face_part.push(part.name.clone());
+        }
+    }
+    (concat_parts(&base), face_part)
+}
+
+pub fn zzz_reference() -> MeshDoc {
+    let base = factory_base();
+    let doc = concat_parts(&base);
     let mut ed = MeshEditor::new(doc);
     // The factory base ships as unwelded segment grids (the
     // SPEC S6 weld defect shape: coincident verts at every

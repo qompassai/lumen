@@ -938,6 +938,159 @@ are the verification of record.
   reported at the workspace gate as pre-existing if it
   fires — no fix folded in.
 
+- **Gate (c) cure addendum (gap item 9, 2026-12-26).**
+  The ZZZ leg above was measured on a proxy below the
+  Class A band. This addendum re-runs gate (c) on a true
+  Class A reference and lands the one cure the
+  measurement supported.
+  - **True Class A reference.** Nicole 1.0, official
+    HoYoverse MMD distribution PMX (primo
+    `/mnt/bulk2/zzz-mmd-corpus/extracted/1.0_2cpVKF3qcV/妮可.pmx`,
+    sha256 `fbadad097240e732c60210bf2e380993679dda5f9ffdab89e1e6f6913088f5fc`):
+    **29,106 verts / 42,075 tris** — inside the Class A
+    band (17,673–33,673 verts) the proxy missed. Parsed
+    with a lane-written PMX reader; the parse reproduces
+    the census figures for this model exactly (face
+    region 1,636 tris, hair 5,147, body 15,609). Fixture:
+    one part per material, positions converted at
+    0.08 m per PMX unit (the mmd_tools default import
+    scale; Nicole stands 1.66 m), no weld, no winding
+    unification, no subdivision: primo
+    `/mnt/bulk2/pax-cache/gap09-gate-c-uv-20261225/nicole-ref.json`,
+    sha256 `a63f3c7bac33f4d31bd78aedd39508b57f923bcd8e8d20f190cf69dc3f72bcbf`.
+    Not committed (HoYoverse geometry; hash-pinned
+    here). One finding in the file as shipped: the
+    hair+ material is a geometrically identical
+    duplicate of the hair material (all 5,147 tris,
+    identical positions) — a coincident shine shell;
+    it is kept, and the overlap reading below is
+    stated with it in mind. The measure binary gained
+    a reference leg (`fixtures::reference_from_fixture_json`)
+    running the identical unwrap, pack, repair, metrics
+    pipeline as the proxy leg; full output in-tree:
+    `crates/lumen-phase3/measure-gate-c-reference.json`.
+  - **Gate (c) on the true reference — NOT PASS, legs
+    as measured.** Seams: 8,244 edges, **1,814 charts**
+    (median 6 faces; the tiered cutting over-segments a
+    production mesh). Raw unwrap+pack: flipped **2**,
+    intra-chart overlaps **512**, occupancy **0.405**,
+    distortion mean **0.356**, p95 **1.807**. Repair
+    then fails by name —
+    `UvRepairFlippedUnfixable: face 17418` (body chart,
+    144 faces) — leaving flipped **1**, overlaps
+    **511**. Against the budgets: flipped ✗, overlaps
+    ✗, mean ✗ (0.356 vs 0.25), p95 ✗ (1.807 vs 1.0),
+    occupancy ✗ (0.414 after the pack cure below, vs
+    0.70).
+  - **Density legs — the convention is the finding.**
+    Coded (own-atlas) readings: face-region minimum
+    **11.37 px/mm** ✓ (bar 8); body/garment minimum
+    **1.90** ✗ (bar 2); ratio **751** ✗ (bar 4). Pooled
+    (one shared 2048² atlas): body/garment minimum
+    **0.0108 px/mm**, ratio **13,404**. Neither
+    convention measures a texel density the machinery
+    can act on: the coded figure is approximately
+    2007 / (chart long axis in mm) — it prices chart
+    size, and it moves when only the packing order
+    changes (same unwrap, two pack orders: body/garment
+    minimum 2.84 → 1.90); the pooled figure is capped
+    near 1.2 px/mm for any 3.94 m² mesh in one 2048²
+    atlas. The SPEC budgets cohere only under the
+    per-region 2048² derivation they were taken from.
+    Budgets unchanged; the convention question is
+    named for the closing grill.
+  - **Diagnosis (measured, not inferred).** (i) The
+    rectangle-boundary Tutte candidate is structurally
+    degenerate on ribbon charts: boundary verts placed
+    along one straight rectangle side are collinear, so
+    faces among them have exactly zero area — on **827
+    of 1,799 charts** (up to 21 faces on one chart).
+    3,000 sweeps change nothing (structural, not
+    convergence), and an exact sparse solve reproduces
+    it (65 zero faces on one 498-face shell, all on one
+    rectangle edge). Zero-area faces are invisible to
+    the flip test (signed area < 0) and to the SAT
+    overlap test, and their score is infinite, so the
+    degenerate candidate displaced healthy candidates
+    on the overlaps rank: on the worst charts the
+    shipped winner was the circle candidate at
+    distortion ≈ 3.0 while a fold-free harmonic
+    candidate sat at 0.73–1.06. (ii) Ranking is
+    nevertheless not where the gate is lost. Measured
+    alternatives — zero-area counted as flips; a
+    (negative, zero) pair rank; score-before-overlaps;
+    flip-relaxed greedy as a candidate (500 and 2,000
+    sweeps); relaxation of the harmonic winner; guarded
+    pre-relaxation at 200 iterations; Tutte at 3,000
+    sweeps — move the reference totals by at most 0.005
+    mean and 3 overlaps; the pair rank regresses the
+    proxy (overlaps 0 → 5) and the zero-as-flip form
+    promotes a real flip the proxy repair cannot fix.
+    Both comparator changes were reverted on that
+    evidence; the comparator of record above stands.
+    (iii) The overlaps are intrinsic to the charts as
+    cut: on the ~185 charts with p95 > 1, every solver
+    family tried (greedy, harmonic, Tutte, circle,
+    LSCM, area-relaxed) ships overlaps or flips —
+    curved shells and ribbons that no tried embedding
+    flattens cleanly. The missing machinery is an
+    unwrap-to-seam feedback: split a chart whose best
+    candidate still flips or overlaps, and re-embed.
+    That is the named next cure, scoped for the closing
+    grill; it is not folded into this landing.
+  - **Cure landed: pack order.** Skyline placement now
+    runs in descending scaled-height order (ties:
+    descending width, then chart index — total and
+    deterministic), replacing chart-index order.
+    Measured effect, same unwrap: head occupancy
+    0.770 → **0.862** (head gate still PASS, all legs:
+    face density 10.61 ≥ 8, ratio 1.82 ≤ 4, mean
+    0.147, p95 0.652, flipped 0, overlaps 0; head
+    figures are the rebased-tree reading — gap item
+    10's MirrorX cure moved the head fixture between
+    the first cure run, occupancy 0.879 there, and
+    this one); proxy
+    occupancy 0.375 → **0.473**, ratio 3,100 → 1,655,
+    body/garment minimum 1.198 → 1.568, overlaps stay
+    0; reference occupancy 0.405 → 0.414. The "skyline
+    placement in chart-index order" line in the solver
+    paragraph above is superseded by this addendum.
+  - **Torogao parity leg — not run, named.** Torogao
+    Phase 3 Step 3 has not landed (its tree has no
+    step3.rs or UV commands; seat at the Step 2 tip
+    527aa81a), so there is no torogao UV machinery to
+    re-run gate (c) against. Blocked on the separate
+    torogao Steps 3–4 lane; the parity re-run belongs
+    to that landing.
+  - **Broker full-workspace gate (this addendum).**
+    Primo heavy broker, job-id
+    `gap09-gate-c-uv-20261225`, 12 GiB floor. Final
+    gate script byte-verified before submission
+    (758 B, sha256
+    `64b6440192cf5a113b9ee9090da7d467d1d94bfd49ceb6004ecbb93aad17a85d`;
+    CARGO_TARGET_DIR + TMPDIR on bulk2), run on the
+    rebased tree (this addendum rebased onto the
+    sibling gap landings, f3208ca): phase3 suites
+    green, the measure reproduced the proxy and
+    reference legs exactly, and `cargo test --release
+    --workspace --no-fail-fast`: **286 suites, 1,851
+    passed / 0 failed / 12 ignored**, exit 0. (The
+    pre-rebase run on f4c7127 read 274 suites, 1,800
+    passed / 1 failed — the one failure was the
+    `lumen-engine` SPIR-V freeze test, cured upstream
+    by gap item 12's landing 69ca521 before this
+    addendum rebased onto it.)
+  - **Residual line (gate (c) cure).** NOT DONE, by
+    name: gate (c) on the true Class A reference does
+    not pass (flipped 1 post-repair, overlaps 511,
+    mean 0.356, p95 1.807, occupancy 0.414, density
+    legs convention-bound as above); the
+    unwrap-to-seam feedback cure is designed in the
+    diagnosis but not built; the density-convention
+    and per-region packing questions go to the Phase 3
+    closing grill; the torogao gate (c) leg awaits
+    torogao Step 3.
+
 ## Phase 3 Step 4 — rasterised viewport + pointer stroke path (2026-12-25)
 
 Step 4 of SPEC SS9, the phase's last step: the GUI face lands
