@@ -39,6 +39,7 @@ pub mod face_uv;
 pub mod fidelity;
 pub mod gltf;
 pub mod groom;
+pub mod ground;
 pub mod head_census;
 pub mod identity;
 pub mod params;
