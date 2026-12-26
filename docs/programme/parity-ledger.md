@@ -1030,8 +1030,22 @@ the two viewport frames below.
   across cli/gui/tui processes over one state file — final
   hash and op-log identical to the single-face run.
   `render 0 320` refused `RenderBadSize`.
-- **Broker full-workspace gate.** (Filled after the gate
-  run, in the follow-up ledger commit, as in Steps 1-3.)
+- **Broker full-workspace gate.** Primo heavy broker,
+  job-id `engine-phase3-lumen-step4-fullgate-20261225`,
+  12 GiB floor, admitted attempt 1. Gate script
+  byte-verified before submission (289 B, sha256
+  `bafe6c72a50e500a18c710475aec1d1954577f57a91d0df793c79837204a067b`;
+  `--workspace` form; CARGO_TARGET_DIR + TMPDIR on bulk2):
+  **274 suites, 1,800 passed / 1 failed / 12 ignored**,
+  exit 101 on the one failure — `lumen-engine`
+  `clip_shader_naga`
+  `torogao_frozen_shader_clip_validates_and_its_hashes_reproduce`
+  (TG-CLIP-FREEZE-SPIRV-MISMATCH), the known pre-existing
+  SPIR-V freeze failure, **proven pre-existing this
+  landing** by reproducing it identically (3 passed /
+  1 failed, same code) on unmodified `109d8377` in a
+  bulk2 worktree, in a crate this step does not touch.
+  No fix folded in.
 - **Owner's-editor rule.** The GUI proof ran only as the
   lane's own isolated `lumen-phase3-gui` processes on
   primo; no live editor or terminal session was attached,
