@@ -1251,3 +1251,222 @@ Commission: capability-gap item 10 (Owner, 2026-12-25). Record of record: hatch 
 **Named item returned to the Owner (not re-barred by this lane).** §8(a)'s ≤0.1% leg cannot be met on the current hash-frozen head fixture by any implementation that follows §3.4/§3.5, because the fixture's normal field is mirror-asymmetric (max 0.9090). The residual after the machinery cure is 0.0857 (85.7× the leg), all of it cause (B). Owner/spec decision needed: either symmetrise the fixture (positions and triangulation mirrored by construction) for the §8(a) leg, or re-derive the leg for normal-following brushes on real sculpts. The bar stands as written until the Owner rules.
 
 **Residual line.** The machinery defect is cured and regression-pinned in lumen. Torogao carries the same §8(a) gate and the same apply_stroke design; whether its tree carries the same Grab/Pinch defect is for the torogao lane / closing grill to confirm — not inspected by this lane. §8(a) closure on the head fixture awaits the Owner's ruling on the named item above.
+
+## Phase 3 — closing reconciliation (2026-12-26)
+
+Commission: closing-grill item 5, option 5A (Owner ruling
+2026-12-26 11:33 PT) — one reconciliation lane as the phase's
+closing act. Method: every Phase 3 entry in both trees' ledgers
+checked against the trees as they stand — lumen main
+`3e36079a`, torogao main `b1fd14a1`, each read back from GitHub
+(ls-remote == origin/main) at this pass. The four Phase 3 tail
+lanes commissioned the same morning (the unwrap→seam feedback
+cure for gate (c); the A10.1 transfer-rule leak cure; the §8(a)
+symmetry-leg re-derivation; the full-body A10.1 battery) had
+NOT landed at this pass — their seats stand at the two tips
+above with no commits and their records unfiled — so every
+entry they touch is marked PROVISIONAL on its lane by name
+below, reconciled on the pre-tail state of record. No bar or
+budget was moved by this pass; entries found misstating a bar
+are flagged in the closing account, not edited.
+
+### Command census — resolved: 27 vs 30 is three torogao-only commands, plus a naming split
+
+Enumerated from code at the tips above: lumen
+`CAPABILITIES: [&str; 27]` (`crates/lumen-phase3/src/mesh.rs`),
+torogao `CAPABILITIES: [&str; 30]`
+(`crates/torogao-phase3/src/core.rs`). The functional core is
+identical in both trees — 7 brushes, `mesh.sculpt.set_level`,
+6 repair, 6 retopo, 5 UV, `mesh.undo`, `mesh.redo` = 27
+functions. Torogao's +3 are surface commands with no lumen
+census counterpart: `mesh.new` (document creation on-stack),
+`mesh.export`, `mesh.viewport.describe` — carried from its
+Phase 2 editor lineage, where `viewport.describe` was already
+a census command. Lumen performs the same acts off-census:
+document creation is face/fixture-side, and its Step 4
+render/pointer verbs are script verbs, explicitly not
+commands. Parity of capability holds; parity of census does
+not, by construction rather than omission — a named
+divergence with its reason. Inside the shared core there is
+also a naming split: lumen names the brushes
+`mesh.sculpt.{draw, smooth, grab, pinch, inflate, scrape,
+mask}`; torogao names them `mesh.{…}` (both trees keep the
+`mesh.sculpt.` prefix on `set_level`). Seven of the 27 shared
+names differ by that prefix — functionally equivalent,
+nominally divergent, recorded so no future census diff
+mistakes it for missing commands. Unifying the census
+definition or the naming is a spec question for the Owner,
+not settled here.
+
+### Fixture classes — verified; divergent by construction; each named in its own entries
+
+- §8(a) / gate-(a) head fixture. Lumen: the factory base
+  head, resampled, 33,802 verts at level 1, hash-frozen
+  in-tree (`crates/lumen-phase3/fixtures/factory-base.json`,
+  fixture hash `233d7436…`) — a real-head sculpt whose normal
+  field is mirror-asymmetric. Torogao: no factory base-head
+  artefact in-tree (named deviation of record) — a parametric
+  head cage generated in-crate (2,102 verts / 2,150 faces,
+  hash `eeb671d5…`), set_level 2 → 34,102 verts,
+  mirror-symmetric by construction.
+- Consequence, stated once for both trees: the two §8(a)
+  numbers are not the same measurement. Torogao's 0.000411
+  against its 0.001595 budget is measured on a fixture with
+  no normal-field asymmetry; lumen's post-cure 0.085696
+  against the 0.1%-of-head-width leg is measured on a real
+  asymmetric sculpt, where the item-10 amendment proves no
+  spec-conformant implementation reaches the leg. Neither
+  number refutes the other.
+- Gate-(c) references. Lumen's ZZZ proxy is 15,774 verts —
+  below the Class A band (17,673–33,673), a named deviation;
+  its true Class A reference (Nicole, 29,106 verts) is
+  hash-pinned out-of-tree (primo
+  `/mnt/bulk2/pax-cache/gap09-gate-c-uv-20261225/nicole-ref.json`,
+  sha256 `a63f3c7b…`). Torogao's ZZZ proxy is a 17,954-vert
+  in-crate sphere — inside the band by vertex count, a sphere
+  by shape, named a proxy plainly in its entry.
+
+### Gate figures, side by side (state of record at this pass)
+
+| Gate | Lumen | Torogao |
+|---|---|---|
+| (a) sculpt / §8(a) | Machinery cured (item-10 amendment): divergence 0.457026 → 0.085696 on the real-head fixture; the 0.1% leg is NOT met there — the residual is the fixture's own normal asymmetry, proven, not a machinery term | PASS, every leg: symmetry 0.000411 ≤ 0.001595 on the symmetric cage; replay 5/5 |
+| (b) retopo + A10 head legs | PASS: quad ratio 0.9556, 3,522 verts; A10.2 census diff 0; leak 0.0 %; articulation errors ≤ 3.05e-5° | PASS on the SPEC legs: quad ratio 0.95556, 3,522 verts; census diff 0; articulation 0.000404°; **leak 0.011663 vs 0.0 — FAIL, named deviation** |
+| (c) UV, head | PASS, all legs; occupancy 0.770 → 0.862 after the item-9 pack-order cure | 7 of 8: occupancy 0.5275 vs 0.70 FAIL (fixture-class ceiling ≈ 0.714, measured) |
+| (c) UV, proxy / reference | Proxy PARTIAL (p95 1.068 ✗; occupancy 0.473 after the pack cure ✗; body density 1.568 ✗; ratio 1,655 ✗). True Class A reference NOT PASS (flipped 1, overlaps 511, mean 0.356, p95 1.807, occupancy 0.414) | Proxy 7 of 8: p95 0.3943 ✓; occupancy 0.5254 ✗ (same fixture-class ceiling) |
+| (d) viewport + pointer | PASS, every leg; census stays 27 | PASS, every leg; census stays 30 |
+
+Both trees' travelling retopo scripts land on 3,522 verts and
+quad ratio ≈ 0.9556 on their own fixtures — the scripts and
+the bars are the SPEC's; the fixtures differ, as recorded
+above.
+
+### SPIR-V cross-tree contract — cured in both trees, in opposite directions; the goldens differ
+
+The defect (naga's SPIR-V writer adds `WriterFlags::DEBUG`
+only under debug assertions, so the frozen hash depended on
+the build profile) is cured at both tips, verified in code:
+lumen pins the flag ON in every profile
+(`vendor/lumen-engine/src/clip.rs`:
+`options.flags |= WriterFlags::DEBUG`; cure `69ca521`, an
+ancestor of the lumen tip) and torogao removes it in every
+profile (`crates/torogao-format/src/motion_clip.rs`:
+`options.flags.remove(…)`; cure `c20abe9d`, an ancestor of
+the torogao tip). Each tree carries the regression test, and
+lumen's full gate at the item-9 landing ran 1,851 / 0 with
+the cured test in it. The goldens are NOT the same stream:
+lumen's frozen golden is the 301-word DEBUG stream (sha256
+`0ce49337…` — torogao-format's originally recorded hash);
+torogao's is the 262-word plain stream (`d030b3ae…`). Each
+tree froze the profile output its golden was recorded under
+and pinned that output. The contract that matters — profile
+independence — holds in both trees; byte identity of the
+streams across trees does not, and never did once the
+goldens were recorded under different profiles. Flagged for
+the Owner: unifying the golden is a re-freeze decision, not
+taken here.
+
+### Density convention — the same convention in both trees, verified side by side
+
+Both trees state the identical gate-(c) convention: each
+chart is measured against its own 2048² region atlas, and
+the combined-pack legs are measured on the document as
+packed. Lumen's Step 3 entry states it of record; torogao
+reached it as its Step 3 cure §4 (its first pooled reading
+3.23 corrected to the per-chart 12.55) and its Step 3 row
+states it as this ledger's convention. Verified identical in
+substance at this pass. Flagged, not resolved: the item-9
+addendum measures the coded density as ≈ 2007 / (chart long
+axis in mm) — it prices chart size and moves when only the
+pack order changes (2.84 → 1.90 on the same unwrap), and the
+pooled reading is structurally capped near 1.2 px/mm for a
+3.94 m² mesh in one 2048² atlas. The convention is
+consistent across the trees; whether it measures what the
+SPEC budgets intend is an open Owner question, carried by
+the closing grill. No budget was touched by this pass.
+
+### Ledger defects found and cured by this pass
+
+1. **Torogao ledger — the Step 3 row was deleted by the
+   Step 4 landing, and no Step 4 row was ever added.** The
+   Step 3 row entered this ledger in the Step 3 landing
+   commit `13e4d172`; the Step 4 landing commit `59c2d9e4`
+   removed exactly that one line (its ledger diff is a
+   single deletion) and added no row of its own — while
+   both landing accounts name the ledger rows as the rule
+   of record. Cured here: the Step 3 row is restored
+   verbatim from `13e4d172`, and a Step 4 row is added from
+   its landing account.
+2. **Torogao ledger — the capability row's stale residual.**
+   The `torogao-phase3` capability row read "Retopo/UV/
+   repair (Step 3), rasterised viewport + pointer stroke
+   path (Step 4) NOT landed" — false since the evening of
+   2026-12-25. Corrected in place by this pass.
+3. **Lumen ledger — the gate-(c) addendum's stale torogao
+   premise.** Its "Torogao parity leg — not run, named"
+   bullet rests on "Torogao Phase 3 Step 3 has not landed
+   (seat at the Step 2 tip `527aa81a`)". That was already
+   superseded when the addendum landed: torogao Steps 3–4
+   landed 2026-12-25 (`13e4d172` / `59c2d9e4`, both
+   ancestors of the torogao tip above). The torogao
+   gate-(c) re-run is unblocked and sits inside the
+   seam-feedback tail lane's scope; the leg's entry is
+   PROVISIONAL on that lane (below). The addendum text
+   stands as written; this section is its dated
+   correction.
+
+### Provisional entries — the four tail lanes (none landed at this pass)
+
+Seats verified at the two tips with no commits (lumen:
+`gap09b-lumen-seamfb-20261226`, `item10-sym-rederive-20261226`,
+`phase3-a10full-lumen-20261226`; torogao:
+`gap09b-torogao-seamfb-20261226`, `a10-leak-cure-20261226`,
+`phase3-a10full-torogao-20261226`), and no tail account
+filed in the Phase 3 or gap-item records. Until each lane
+lands, these entries stand on the pre-tail state of record:
+
+- **Gate (c) on the true Class A reference (lumen) and the
+  torogao gate-(c) re-run — PROVISIONAL on the seam-feedback
+  lane (both trees).** Current state: lumen NOT PASS
+  (figures above); the torogao re-run not yet run.
+- **Torogao gate (b) leak leg, 0.011663 vs 0.0 —
+  PROVISIONAL on the A10 leak-cure lane.** The named
+  deviation stands until that lane's cure and re-run
+  replace it.
+- **Lumen §8(a) leg — PROVISIONAL on the §8(a)
+  re-derivation lane** (Owner ruling 2026-12-26: re-derive
+  the leg for real heads). The residual stands at 0.085696
+  against the leg as written; the bar stands as written
+  until that lane lands.
+- **Full-body A10.1 legs in both trees (elbow / knee / hip
+  / shoulder / spine angles, the arm→belly leak form) —
+  PROVISIONAL on the full-body battery lane.** Both trees'
+  entries record these as not run on a head fixture; that
+  remains true at this pass.
+
+### Intended asymmetries (parity is equivalent tooling, not identical trees)
+
+- Per-tree implementations throughout; no code is shared
+  between the trees — the programme's standing rule.
+- Document identity definitions differ by tree (lumen:
+  canonical-byte identity + relational reproduction;
+  torogao: definition-preserving direct-writer fragments),
+  each pinned by its own digest-equality gates. Artefact
+  hashes are comparable within a tree, not across trees.
+- The census +3 and the brush naming split (above).
+- The fixture classes (above): each tree's gates run on its
+  own travelling fixtures; the SPEC's scripts and bars are
+  the shared element.
+
+### Residual line (reconciliation)
+
+NOT DONE by this pass, by name: Phase 3 closure itself is
+the Owner's ruling (closing-grill item 6), not this pass's;
+the four provisional entries above await their lanes; the
+§8(a) keeper verdict is the Owner's eye; /opt deploys of the
+Phase 3 builds are untouched; the density-convention
+question and the SPIR-V golden unification are flagged for
+the Owner, not settled; theodolite zero-error readings
+remain UNTESTED across the Phase 3 landings (no same-session
+planted controls), as the grill pack already states.
+
