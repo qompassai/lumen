@@ -1,0 +1,21 @@
+[package]
+name = "lumen-autorig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Clean-room auto-rig for lumen: bind an unrigged foreign humanoid mesh to the standard 21-deform-bone skeleton, normalize scale, ground it, and synthesize starter clips (idle/walk/run). Weights are constructed directly by region-scoped segment-capsule proximity — no weight transfer, no source-body correspondence (ledger L-157)."
+
+[lib]
+name = "lumen_autorig"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-autorig"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
