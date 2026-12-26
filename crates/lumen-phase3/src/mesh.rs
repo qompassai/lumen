@@ -1120,10 +1120,22 @@ impl MeshEditor {
         // Touched set: once, from pre-stroke state (Grab SS3.6 too).
         let mut touched: Vec<u32> = Vec::new();
         if stroke.tool == Tool::Grab {
+            // SS3.6 anchors per path: MirrorX appends a mirrored
+            // PATH (SS3.1 mirrored application), so the touched set
+            // gathers around EACH path's own first sample.
             let (r, _) = eff(0, &samples[0]);
-            touched = self.doc.grid_candidates(samples[0].pos, r);
-            let anchor = samples[0].pos;
-            touched.retain(|&v| dist(self.doc.positions[v as usize], anchor) < r);
+            let n = n_samples.max(1);
+            let n_paths = samples.len() / n;
+            for p in 0..n_paths {
+                let anchor = samples[p * n].pos;
+                for v in self.doc.grid_candidates(anchor, r) {
+                    if dist(self.doc.positions[v as usize], anchor) < r {
+                        touched.push(v);
+                    }
+                }
+            }
+            touched.sort_unstable();
+            touched.dedup();
         } else {
             for (i, s) in samples.iter().enumerate() {
                 let (r, _) = eff(i, s);
@@ -1211,55 +1223,82 @@ impl MeshEditor {
                     }
                 }
                 Tool::Grab => {
-                    let first = samples[0];
-                    let last = samples[samples.len() - 1];
-                    let cum = sub(last.pos, first.pos);
-                    let (r, _) = eff(0, &first);
-                    let w = falloff(stroke.falloff, dist(pos, first.pos), r) * (1.0 - mask_v);
-                    disp = [cum[0] * w, cum[1] * w, cum[2] * w];
+                    // SS3.6 per path: each path (the recorded one,
+                    // plus its MirrorX mirror, SS3.1) anchors at its
+                    // own first sample and drags by its own
+                    // cumulative delta. Reading first/last across
+                    // the concatenated list drags by
+                    // mirror(last) - first: a leap across the mirror
+                    // plane (item-10 defect, cured here).
+                    let n = n_samples.max(1);
+                    let n_paths = samples.len() / n;
+                    for p in 0..n_paths {
+                        let first = samples[p * n];
+                        let last = samples[p * n + n - 1];
+                        let cum = sub(last.pos, first.pos);
+                        let (r, _) = eff(0, &first);
+                        let w = falloff(stroke.falloff, dist(pos, first.pos), r) * (1.0 - mask_v);
+                        disp = [
+                            disp[0] + cum[0] * w,
+                            disp[1] + cum[1] * w,
+                            disp[2] + cum[2] * w,
+                        ];
+                    }
                 }
                 Tool::Pinch => {
-                    // Closest point on the sample polyline (pre-stroke).
-                    let mut best = samples[0].pos;
-                    let mut best_d = f32::MAX;
-                    for wseg in samples.windows(2) {
-                        let (a, b) = (wseg[0].pos, wseg[1].pos);
-                        let ab = sub(b, a);
-                        let denom = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
-                        let t = if denom > 0.0 {
-                            ((pos[0] - a[0]) * ab[0]
-                                + (pos[1] - a[1]) * ab[1]
-                                + (pos[2] - a[2]) * ab[2])
-                                / denom
-                        } else {
-                            0.0
-                        };
-                        let t = t.clamp(0.0, 1.0);
-                        let cp = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
-                        let d = dist(pos, cp);
-                        if d < best_d {
-                            best_d = d;
-                            best = cp;
+                    // SS3.7 per path: the polyline is ONE path —
+                    // the recorded samples, plus (MirrorX, SS3.1) a
+                    // second, mirrored path. Closest point and the
+                    // first-in-radius sample are per path, never
+                    // across the mirror join (item-10 defect, cured
+                    // here).
+                    let n = n_samples.max(1);
+                    let n_paths = samples.len() / n;
+                    for p in 0..n_paths {
+                        let path = &samples[p * n..(p + 1) * n];
+                        // Closest point on this path's polyline
+                        // (pre-stroke).
+                        let mut best = path[0].pos;
+                        let mut best_d = f32::MAX;
+                        for wseg in path.windows(2) {
+                            let (a, b) = (wseg[0].pos, wseg[1].pos);
+                            let ab = sub(b, a);
+                            let denom = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+                            let t = if denom > 0.0 {
+                                ((pos[0] - a[0]) * ab[0]
+                                    + (pos[1] - a[1]) * ab[1]
+                                    + (pos[2] - a[2]) * ab[2])
+                                    / denom
+                            } else {
+                                0.0
+                            };
+                            let t = t.clamp(0.0, 1.0);
+                            let cp = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
+                            let d = dist(pos, cp);
+                            if d < best_d {
+                                best_d = d;
+                                best = cp;
+                            }
                         }
-                    }
-                    if samples.len() == 1 {
-                        best = samples[0].pos;
-                        best_d = dist(pos, best);
-                    }
-                    for (i, s) in samples.iter().enumerate() {
-                        let (r, st) = eff(i, s);
-                        if dist(pos, s.pos) < r {
-                            let w = falloff(stroke.falloff, dist(pos, s.pos), r);
-                            let a = st * w * 0.5 * (1.0 - mask_v);
-                            disp = [
-                                disp[0] + (best[0] - pos[0]) * a,
-                                disp[1] + (best[1] - pos[1]) * a,
-                                disp[2] + (best[2] - pos[2]) * a,
-                            ];
-                            break;
+                        if path.len() == 1 {
+                            best = path[0].pos;
+                            best_d = dist(pos, best);
                         }
+                        for (k, s) in path.iter().enumerate() {
+                            let (r, st) = eff(p * n + k, s);
+                            if dist(pos, s.pos) < r {
+                                let w = falloff(stroke.falloff, dist(pos, s.pos), r);
+                                let a = st * w * 0.5 * (1.0 - mask_v);
+                                disp = [
+                                    disp[0] + (best[0] - pos[0]) * a,
+                                    disp[1] + (best[1] - pos[1]) * a,
+                                    disp[2] + (best[2] - pos[2]) * a,
+                                ];
+                                break;
+                            }
+                        }
+                        let _ = best_d;
                     }
-                    let _ = best_d;
                 }
                 Tool::Scrape => {
                     for (i, s) in samples.iter().enumerate() {

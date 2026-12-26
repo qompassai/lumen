@@ -294,3 +294,138 @@ fn undo_redo_relational_reproduction() {
     }
     assert_eq!(ed.doc.hash(), h1);
 }
+
+// ---- Item-10 cure: MirrorX path brushes are per-path (SS3.1) ----
+// Regression tests for the defect behind the SS8(a) symmetry
+// figure 0.457: apply_stroke concatenated the mirrored samples
+// into one list, so Grab read its drag across the mirror join and
+// Pinch built a polyline across it.
+
+fn yz_quad_doc() -> MeshDoc {
+    // Two-vertex-pair symmetric quad mesh along the YZ plane
+    // (same fixture as symmetry_mirrorx_on_symmetric_mesh).
+    MeshDoc::new(
+        vec![
+            [0.5, 0.0, 0.0],
+            [-0.5, 0.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [-0.5, 1.0, 0.0],
+        ],
+        vec![vec![0, 2, 3, 1]],
+        vec![[0.0, 0.0]; 4],
+        vec![0.0; 4],
+        vec![[0, 0, 0, 0]; 4],
+        vec![[1.0, 0.0, 0.0, 0.0]; 4],
+    )
+    .unwrap()
+}
+
+#[test]
+fn symmetry_mirrorx_grab_drags_both_sides_by_the_recorded_drag() {
+    let mut ed = MeshEditor::new(yz_quad_doc());
+    let mut s = Stroke::simple(
+        Tool::Grab,
+        vec![
+            StrokeSample {
+                pos: [0.5, 0.0, 0.0],
+                radius: 0.4,
+                strength: 0.5,
+            },
+            StrokeSample {
+                pos: [0.5, -0.3, 0.0],
+                radius: 0.4,
+                strength: 0.5,
+            },
+        ],
+    );
+    s.symmetry = Symmetry::MirrorX;
+    ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    // Anchor vertex (falloff 1 at d=0) moves by the recorded drag
+    // (0, -0.3, 0) exactly; the mirror vertex moves by the
+    // mirrored drag — the same vector here, the drag having no X.
+    // The pre-cure code dragged vertex 0 by mirror(last) - first
+    // = (-1.0, -0.3, 0) and never touched vertex 1.
+    assert_eq!(ed.doc.positions[0], [0.5, -0.3, 0.0]);
+    assert_eq!(ed.doc.positions[1], [-0.5, -0.3, 0.0]);
+}
+
+#[test]
+fn symmetry_mirrorx_grab_single_sample_is_zero_drag() {
+    let mut ed = MeshEditor::new(yz_quad_doc());
+    let before = ed.doc.positions.clone();
+    let mut s = Stroke::simple(
+        Tool::Grab,
+        vec![StrokeSample {
+            pos: [0.5, 0.0, 0.0],
+            radius: 0.4,
+            strength: 0.5,
+        }],
+    );
+    s.symmetry = Symmetry::MirrorX;
+    ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    // One sample per path: cumulative delta is zero on each path.
+    // Pre-cure, the drag read mirror(a) - a = (-1, 0, 0).
+    assert_eq!(ed.doc.positions, before);
+}
+
+#[test]
+fn symmetry_mirrorx_pinch_pulls_toward_own_side_path() {
+    // Six verts: two columns plus a mid pair. The Pinch path runs
+    // up the +X column; each mid vertex must be pulled toward ITS
+    // OWN side's path, so the pair's displacements mirror exactly.
+    let pos = vec![
+        [0.5, 0.0, 0.0],
+        [-0.5, 0.0, 0.0],
+        [0.5, 1.0, 0.0],
+        [-0.5, 1.0, 0.0],
+        [0.25, 0.5, 0.0],
+        [-0.25, 0.5, 0.0],
+    ];
+    let doc = MeshDoc::new(
+        pos,
+        vec![vec![0, 4, 5, 1], vec![4, 2, 3, 5]],
+        vec![[0.0, 0.0]; 6],
+        vec![0.0; 6],
+        vec![[0, 0, 0, 0]; 6],
+        vec![[1.0, 0.0, 0.0, 0.0]; 6],
+    )
+    .unwrap();
+    let mut ed = MeshEditor::new(doc);
+    let mut s = Stroke::simple(
+        Tool::Pinch,
+        vec![
+            StrokeSample {
+                pos: [0.5, 0.0, 0.0],
+                radius: 0.8,
+                strength: 1.0,
+            },
+            StrokeSample {
+                pos: [0.5, 1.0, 0.0],
+                radius: 0.8,
+                strength: 1.0,
+            },
+        ],
+    );
+    s.symmetry = Symmetry::MirrorX;
+    ed.execute(&MeshCommand::Sculpt(s)).unwrap();
+    let d_plus = [
+        ed.doc.positions[4][0] - 0.25,
+        ed.doc.positions[4][1] - 0.5,
+        ed.doc.positions[4][2],
+    ];
+    let d_minus = [
+        ed.doc.positions[5][0] + 0.25,
+        ed.doc.positions[5][1] - 0.5,
+        ed.doc.positions[5][2],
+    ];
+    assert!(
+        d_plus[0] > 0.01,
+        "+X mid pulled toward its path: {d_plus:?}"
+    );
+    assert!(
+        (d_minus[0] + d_plus[0]).abs() <= 1e-6
+            && (d_minus[1] - d_plus[1]).abs() <= 1e-6
+            && (d_minus[2] - d_plus[2]).abs() <= 1e-6,
+        "mirrored pinch displacements diverge: {d_plus:?} vs {d_minus:?}"
+    );
+}

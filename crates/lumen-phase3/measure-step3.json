@@ -1,5 +1,10 @@
 {
  "a10_census_diff": 0,
+ "a10_head_angle_errors_deg": [
+  3.0517578125e-05,
+  3.0517578125e-05,
+  7.62939453125e-06
+ ],
  "a10_joint_count": 67,
  "a10_leak_pct": 0.0,
  "cage_boundary_edges": 72,
@@ -49,7 +54,7 @@
  "retopo_boundary_edges": 0,
  "retopo_degenerate_faces": 0,
  "retopo_faces": 3600,
- "retopo_hash": "99c2ef363244b281a47aad70e9d458681a20f79edcac59a99d5ca0c59da393ac",
+ "retopo_hash": "c6210ca385723e50cd972dc163aca234918d5013073394633ac5823f6f564e3d",
  "retopo_non_manifold_edges": 0,
  "retopo_quad_ratio": 0.9555555582046509,
  "retopo_quads": 3440,
@@ -57,110 +62,110 @@
  "retopo_verts": 3522,
  "sculpt_boundary_edges": 0,
  "sculpt_degenerate_faces": 0,
- "sculpt_hash": "d0d8671963fcd1f13be41560e59103edff9ff22cc24654e751e1bac8b4bcd5c1",
+ "sculpt_hash": "2aeb326ceabd283b2932e1f762822041771482b7968701035012170449692e3f",
  "sculpt_level": 1,
  "sculpt_non_manifold_edges": 0,
  "sculpt_replay": "5/5",
  "sculpt_verts_unchanged": true,
  "still_bytes": 307254,
  "still_path": "/home/phaedrus/.local/share/pax/engine-phase3-lumen-step1-20261225/step3-artefacts/step3-head-still-fixture-class.bmp",
- "symmetry_error_frac_of_head_width": 0.4570257067680359,
+ "symmetry_error_frac_of_head_width": 0.08569648116827011,
  "symmetry_paired_verts": 28578,
  "uv_head_charts": [
   {
    "chart": 0,
-   "density_px_per_mm": 14.593465805053711,
+   "density_px_per_mm": 14.434368133544922,
    "faces": 432,
-   "mean_abs_log2": 0.10182909667491913,
-   "p95_abs_log2": 0.3901371657848358
+   "mean_abs_log2": 0.1002899780869484,
+   "p95_abs_log2": 0.35371673107147217
   },
   {
    "chart": 1,
-   "density_px_per_mm": 13.729584693908691,
+   "density_px_per_mm": 13.698973655700684,
    "faces": 416,
-   "mean_abs_log2": 0.13898919522762299,
-   "p95_abs_log2": 0.4663965106010437
+   "mean_abs_log2": 0.14530090987682343,
+   "p95_abs_log2": 0.4723395109176636
   },
   {
    "chart": 2,
-   "density_px_per_mm": 14.458056449890137,
+   "density_px_per_mm": 14.421035766601562,
    "faces": 432,
-   "mean_abs_log2": 0.11516975611448288,
-   "p95_abs_log2": 0.44337978959083557
+   "mean_abs_log2": 0.11509145796298981,
+   "p95_abs_log2": 0.4480161666870117
   },
   {
    "chart": 3,
-   "density_px_per_mm": 13.871566772460938,
+   "density_px_per_mm": 13.8385591506958,
    "faces": 189,
-   "mean_abs_log2": 9.83321588137187e-05,
-   "p95_abs_log2": 0.0002899336104746908
+   "mean_abs_log2": 0.00010122697131009772,
+   "p95_abs_log2": 0.00028990587452426553
   },
   {
    "chart": 4,
-   "density_px_per_mm": 13.592327117919922,
+   "density_px_per_mm": 15.010504722595215,
    "faces": 182,
-   "mean_abs_log2": 0.13364769518375397,
-   "p95_abs_log2": 0.3898233473300934
+   "mean_abs_log2": 0.6818761825561523,
+   "p95_abs_log2": 1.6955052614212036
   },
   {
    "chart": 5,
-   "density_px_per_mm": 13.677264213562012,
+   "density_px_per_mm": 13.825161933898926,
    "faces": 189,
-   "mean_abs_log2": 0.00010051325079984963,
-   "p95_abs_log2": 0.00030960197909735143
+   "mean_abs_log2": 0.00010015059524448588,
+   "p95_abs_log2": 0.0003026577178388834
   },
   {
    "chart": 6,
-   "density_px_per_mm": 13.914575576782227,
+   "density_px_per_mm": 13.888328552246094,
    "faces": 189,
-   "mean_abs_log2": 0.00010321923764422536,
-   "p95_abs_log2": 0.0003174289013259113
+   "mean_abs_log2": 0.00010481649223947898,
+   "p95_abs_log2": 0.00031132219010032713
   },
   {
    "chart": 7,
-   "density_px_per_mm": 18.739444732666016,
+   "density_px_per_mm": 18.157947540283203,
    "faces": 182,
-   "mean_abs_log2": 0.6702843904495239,
-   "p95_abs_log2": 1.9778881072998047
+   "mean_abs_log2": 0.6546783447265625,
+   "p95_abs_log2": 1.9183273315429688
   },
   {
    "chart": 8,
-   "density_px_per_mm": 13.736696243286133,
+   "density_px_per_mm": 13.89891529083252,
    "faces": 189,
-   "mean_abs_log2": 0.00010996592754963785,
-   "p95_abs_log2": 0.00030917194089852273
+   "mean_abs_log2": 0.00010440531332278624,
+   "p95_abs_log2": 0.0002957544638775289
   },
   {
    "chart": 9,
-   "density_px_per_mm": 15.649295806884766,
+   "density_px_per_mm": 15.467766761779785,
    "faces": 405,
-   "mean_abs_log2": 0.1174372136592865,
-   "p95_abs_log2": 0.506085991859436
+   "mean_abs_log2": 0.11618220806121826,
+   "p95_abs_log2": 0.49180296063423157
   },
   {
    "chart": 10,
-   "density_px_per_mm": 13.304560661315918,
+   "density_px_per_mm": 14.790642738342285,
    "faces": 390,
-   "mean_abs_log2": 0.4492744207382202,
-   "p95_abs_log2": 1.191914677619934
+   "mean_abs_log2": 0.21440041065216064,
+   "p95_abs_log2": 0.6226130127906799
   },
   {
    "chart": 11,
-   "density_px_per_mm": 15.913375854492188,
+   "density_px_per_mm": 15.990472793579102,
    "faces": 405,
-   "mean_abs_log2": 0.007039899472147226,
-   "p95_abs_log2": 0.04680877551436424
+   "mean_abs_log2": 0.007571242284029722,
+   "p95_abs_log2": 0.05567827448248863
   }
  ],
- "uv_head_density_ratio": 1.4084978103637695,
+ "uv_head_density_ratio": 1.3254969120025635,
  "uv_head_face_chart": 1,
- "uv_head_face_density": 13.729584693908691,
+ "uv_head_face_density": 13.698973655700684,
  "uv_head_flipped": 0,
- "uv_head_hash": "d9b35cd1d4b958cfe0496f22ef79600bbd4d928927c6cec98240e6f5cd68a78a",
- "uv_head_mean_abs_log2": 0.14544086158275604,
- "uv_head_occupancy": 0.7701357007026672,
+ "uv_head_hash": "c8654286556e00a2683db7ba84b26cc8db4b27037d7f7d303a366d79f075eb87",
+ "uv_head_mean_abs_log2": 0.1473769098520279,
+ "uv_head_occupancy": 0.7608002424240112,
  "uv_head_overlaps": 0,
- "uv_head_p95_abs_log2": 0.6409649848937988,
+ "uv_head_p95_abs_log2": 0.6518087387084961,
  "uv_replay": "5/5",
  "zzz_body_garment_min_density": 1.1976505517959595,
  "zzz_chart_count": 430,
