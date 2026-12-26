@@ -1,0 +1,17 @@
+[package]
+name = "lumen-partfit"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Layout estimation for AI-split illustration parts: recover each part's similarity transform (scale, rotation, translation) against the source illustration. FFT all-translations error search, capped-error coordinate descent, landmark least-squares for occluded parts. Clean-room implementation of the method described in the Live2D-like census (hatch live2d-like-census-20261225); no code taken from the source project."
+
+# Standalone-gated crate, on the boneguide precedent: it keeps its
+# own [workspace] and its own gate runs, and is excluded from the
+# root workspace explicitly rather than by accident.
+[workspace]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+debug = 0
