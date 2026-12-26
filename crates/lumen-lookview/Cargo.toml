@@ -1,0 +1,13 @@
+[package]
+name = "lumen-lookview"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Diagnostic look-switching viewport with synchronized side-by-side comparison (gap commission item 06 / T10, clean-room): one software-rendered viewport over a mesh asset, switchable looks (pbr, cel, clay, uv-checker, normal-map), clip scrubbing at any admitted speed (slow motion exact), and 2-4 candidate comparison at one clip/time/look. Library (code) plus the lumen-lookview binary (hand). Lumen's own implementation; no code shared with torogao."
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
