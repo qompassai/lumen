@@ -827,7 +827,21 @@ are the verification of record.
   painting convention the budgets were derived from; a
   single shared atlas cannot reach 8 px/mm on a real-size
   head. Combined-pack legs (occupancy, overlaps) are
-  measured on the document as packed. 12 charts (index
+  measured on the document as packed. **[Rule-13 strike,
+  2026-12-26: the own-atlas density convention in this
+  bullet is STRUCK as the gate leg by the Owner ruling of
+  2026-12-26 (closing grill, density item). The coded
+  figure prices chart size, not texel density
+  (approximately 2007 / (chart long axis in mm); on the
+  reference it moved 2.84 to 1.90 when only the pack
+  order changed). The gate leg is now the per-region
+  density - see the density addendum after the gate (c)
+  cure addendum below. The coded fields stay in the
+  measure output for continuity of record. On the
+  current tree the head's density legs read face 1.90
+  against the 8 budget and ratio 12.63 against 4:1 -
+  they do NOT pass; the head gate's other legs stand as
+  written.]** 12 charts (index
   seams on the retopo grid: wrap meridian + meridians at
   columns 27/53 with pole fans, latitude rings at rows
   15/22/29). Face chart density **13.73 px/mm** ≥ 8;
@@ -1090,6 +1104,140 @@ are the verification of record.
     and per-region packing questions go to the Phase 3
     closing grill; the torogao gate (c) leg awaits
     torogao Step 3.
+  - **Density leg re-derived per-region (Owner ruling
+    2026-12-26; the closing grill's density item,
+    answering the question the cure addendum carried
+    up).** The budgets are untouched; the leg now
+    measures what their derivation specifies.
+    Derivation: the SPEC S8(c) budgets come from the
+    ZZZ Class A painting convention - one 2048x2048
+    atlas PER REGION (face/hair/body/skin): the face
+    budget 8 px/mm sits under Maren's measured
+    face-atlas density of 11, the body budget 2 is a
+    roughly 3x lift over her body strip's ~0.7, and the
+    4:1 cap forbids her 15.7:1 spread. Neither coded
+    candidate measures that quantity: the own-atlas
+    figure is ~2007 / (chart long axis in mm), chart
+    size rather than density (the cure addendum's
+    2.84 -> 1.90 flip on pack order alone), and a
+    single pooled atlas is structurally capped near
+    1.2 px/mm for a 3.94 m2 character. The re-derived
+    measure: for region R with total embedded UV area
+    A_R = sum a_i, chart i reads d_i = 2048(1 - 2m) /
+    sqrt(A_R) x sqrt(a_i / A_i_world) / mm_per_unit -
+    its texel density if R's charts were re-homed to
+    their own 2048x2048 atlas at the recorded margin,
+    relative sizes preserved. It is a function of
+    areas and region membership only, hence invariant
+    under re-placement, re-ordering, rotation and
+    common rescaling of the pack - the pack-order
+    falsifier the old leg fails by construction.
+    Regions on the reference come from each chart's
+    dominant material (the fixture's material names
+    carry the region); the head and proxy subjects
+    carry no materials and form a single region each,
+    named as such. Sanity check in the derivation's
+    own terms: Nicole's face region, painted on its
+    own atlas, sits at an isometric 10.08 px/mm - the
+    same shape as Maren's 11.
+  - **Falsifier (battery).** Two tests in
+    crates/lumen-phase3/tests/step3.rs:
+    region_density_matches_the_per_region_derivation
+    (hand-computed region values on a synthetic
+    three-chart / two-region document; a 1 mm fragment
+    reads its region's density while its coded figure
+    reads ~70x higher) and
+    region_density_is_invariant_under_replacement_and_rotation
+    (rotate one chart 45 degrees, translate another,
+    rescale all UVs x2.5: region readings identical to
+    1e-3 relative; the rotated chart's coded figure
+    moves > 5%). Both pass.
+  - **Re-run, old vs new.** This landing's tree is
+    3e36079a + this change; the seam-feedback lane had
+    NOT landed, and the flipped/overlap legs below
+    still read as they do for that reason. Every
+    non-density leg and every coded density reproduces
+    the cure addendum exactly. Head (bars: face >= 8,
+    ratio <= 4): face density coded 10.61 -> region
+    **1.90 FAIL**; ratio coded 1.82 -> region
+    **12.63 FAIL**. Driver, measured: chart 7 - one of
+    the two relief charts the Step 3 entry already
+    flags for distortion - holds 0.783 of the head's
+    0.862 total UV area at area stretch q = 9.44
+    against its siblings' ~0.87, so in the packed
+    texture the face chart genuinely receives
+    1.90 px/mm at 2048x2048; the own-atlas PASS was a
+    convention artefact. The head gate's remaining
+    legs stand (flipped 0, overlaps 0, mean 0.147,
+    p95 0.652, occupancy 0.862): gate (c) head is NOT
+    PASS on its density legs under the re-derived leg.
+    Proxy (single region; bars: body/garment >= 2,
+    ratio <= 4): body/garment minimum coded 1.568 ->
+    region **0.173 FAIL**; ratio coded 1,655 -> region
+    **551 FAIL**; the PARTIAL status stands, as named
+    in the cure addendum. True reference (bars: face
+    >= 8, body/garment >= 2, ratio <= 4): face-region
+    minimum coded 11.37 -> region **7.97 FAIL** - the
+    face region is near-uniform (worst chart q 0.096
+    vs region mean 0.121), a near miss, not a fiction;
+    body/garment minimum (the same major-chart class
+    as the coded leg, area_world >= 0.02) coded 1.90
+    -> region **0.077 FAIL** - the drivers are major
+    body/skin charts whose embeddings collapse (charts
+    629/1262/1266 carry ~zero UV area over 64-77
+    faces; their coded figures read 13.08-14.27 by
+    bounding-box size), and the body region's
+    isometric level is itself 1.54, under the bar
+    before any spread; ratio coded 751 -> region
+    **54,243 FAIL** (max: a 1-face skin fragment of
+    2e-6 m2 at 1,031; min: collapsed chart 629 at
+    0.019). The reference stays NOT PASS; each density
+    failure is now a located statement about the
+    unwrap - the collapsed charts are the same
+    population behind the distortion and overlap
+    failures - where the coded legs reported a face
+    PASS and hid the collapses entirely.
+  - **Torogao parity.** Torogao's bench coded the
+    same own-atlas metric; the same re-derived leg is
+    implemented there as its own code (its subjects
+    carry no material regions: one region per subject,
+    named). Head subject: face 12.55 -> **5.04 FAIL**
+    (bar 8), min 12.55 -> 4.92 pass, ratio 1.94 ->
+    1.17 pass. Proxy subject: face 10.58 -> **4.61
+    FAIL**, min 10.58 -> 4.53 pass, ratio 1.67 -> 1.20
+    pass. Its ledger carries the matching strike and
+    addendum.
+  - **Broker full-workspace gate (this addendum).**
+    Primo heavy broker, job-id
+    gap09-density-lumen-20261226, 12 GiB floor; gate
+    script byte-verified before submission (427 B,
+    sha256
+    ddd743ed6b3b5de82d8c2a3b593fee48ba1c73fd1f7b3f82d8750c6ea8c8095d).
+    cargo test --release --workspace --no-fail-fast
+    on the landed tree (this change rebased onto
+    f1f6bd0, the S8(a) re-derivation landing): **286
+    suites, 1,854 passed / 0 failed / 12 ignored**,
+    exit 0 (the pre-rebase run read 1,853; the
+    S8(a) landing's added test accounts for the
+    difference). Clippy: no diagnostics on any added
+    line.
+    Sequencing deviation, named: the gate ran against
+    a lane-private CARGO_TARGET_DIR after the shared
+    per-repo target was shown to mix artefacts between
+    concurrent lanes (a test binary linked a foreign
+    rlib lacking the new field); the deviation changes
+    no source or test content.
+  - **Residual line (density re-derivation).** NOT
+    DONE, by name: gate (c) still does not pass - on
+    the reference every leg fails under at least one
+    honest measure, and the head's density legs now
+    fail with their driver named (chart 7's area
+    share) for the seam-feedback cure to answer; the
+    per-region PACKING question (whether the pack
+    itself should home each region to its own atlas,
+    as the painting convention the budgets assume)
+    remains an Owner question for the closing grill -
+    this addendum re-derived the MEASURE only.
 
 ## Phase 3 Step 4 — rasterised viewport + pointer stroke path (2026-12-25)
 

@@ -2167,20 +2167,41 @@ fn uv_repair_impl(doc: &mut MeshDoc, defects: &[String], groups: &[Vec<u32>]) ->
 // ---------------------------------------------------------------- metrics
 
 /// UV gate metrics (SPEC SS8(c)) for one document. `mm_per_unit`
-/// is the fixture's recorded world scale. Density convention
-/// (ledger, Step 3): each chart is measured against its own
-/// 2048^2 region atlas — the ZZZ Class A per-region painting
-/// convention the budgets were derived from — using the chart's
-/// packed-in-own-atlas scale (chart normalised by its largest
-/// bbox dimension, fit into the atlas with the recorded
-/// margin). The combined-pack legs (occupancy, overlaps) are
-/// measured on the document as packed.
+/// is the fixture's recorded world scale. Two densities are
+/// computed per chart. `density_px_per_mm` is the coded
+/// own-atlas figure, retained for continuity of record: each
+/// chart measured against a private 2048^2 atlas (chart
+/// normalised by its largest bbox dimension, fit into the
+/// atlas with the recorded margin) — approximately
+/// 2007 / (chart long axis in mm), so it prices chart size,
+/// not texel density, and it moves when only the packing
+/// changes (gap item 9, ledger). `density_region_px_per_mm`
+/// is the gate leg since the Owner ruling of 2026-12-26:
+/// the per-region measure the SPEC budgets were derived
+/// from. ZZZ Class A paints one 2048^2 atlas per region
+/// (face/hair/body/skin — the SPEC SS8(c) derivation: a
+/// face region on its own 2048^2 atlas measures ~11 px/mm).
+/// A chart's region density is its texel density if its
+/// region's charts were re-homed to their own 2048^2 atlas
+/// at the recorded margin, relative sizes preserved: with
+/// A_R the region's total embedded UV area and q_i the
+/// chart's linear area stretch sqrt(uv_area / world_area),
+/// d_i = 2048*(1-2*margin)/sqrt(A_R) * q_i / mm_per_unit.
+/// It depends only on areas and region membership, so it
+/// is invariant under re-placement, re-ordering, rotation
+/// and common rescaling of the pack. `chart_regions`, when
+/// given, assigns each chart (in `charts` order) a region
+/// id; without it all charts form one region. The
+/// combined-pack legs (occupancy, overlaps) are measured
+/// on the document as packed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartMetric {
     pub chart: usize,
     pub faces: usize,
     pub area_world: f32,
+    pub area_uv: f32,
     pub density_px_per_mm: f32,
+    pub density_region_px_per_mm: f32,
     pub mean_abs_log2: f32,
     pub p95_abs_log2: f32,
 }
@@ -2191,12 +2212,14 @@ pub struct UvMetrics {
     pub overlaps_outside_groups: usize,
     pub occupancy: f32,
     pub density_ratio: f32,
+    pub density_ratio_region: f32,
     pub mean_abs_log2: f32,
     pub p95_abs_log2: f32,
 }
-pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u32>]) -> UvMetrics {
+pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u32>], chart_regions: Option<&[usize]>) -> UvMetrics {
     let chart_list = charts(doc);
     let mut chart_metrics = Vec::new();
+    let mut uv_area_totals: Vec<f32> = Vec::new();
     let mut all_ratios: Vec<f32> = Vec::new();
     for (ci, comp) in chart_list.iter().enumerate() {
         let mut verts: Vec<u32> = comp.iter().flat_map(|&fi| doc.faces[fi].iter().copied()).collect();
@@ -2246,8 +2269,9 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
         let mean = if abs_ratios.is_empty() { 0.0 } else { abs_ratios.iter().sum::<f32>() / abs_ratios.len() as f32 };
         let p95 = if abs_ratios.is_empty() { 0.0 } else { abs_ratios[((abs_ratios.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(abs_ratios.len() - 1)] };
         all_ratios.extend(abs_ratios.iter().copied());
-        chart_metrics.push(ChartMetric { chart: ci, faces: comp.len(), area_world: area_w,
-            density_px_per_mm: density, mean_abs_log2: mean, p95_abs_log2: p95 });
+        uv_area_totals.push(uv_area_total);
+        chart_metrics.push(ChartMetric { chart: ci, faces: comp.len(), area_world: area_w, area_uv: uv_area_total,
+            density_px_per_mm: density, density_region_px_per_mm: 0.0, mean_abs_log2: mean, p95_abs_log2: p95 });
     }
     let flipped = doc.faces.iter().filter(|f| uv_signed_area(&doc.uv, f) < 0.0).count();
     let in_group = |a: usize, b: usize| groups.iter().any(|g| g.contains(&(a as u32)) && g.contains(&(b as u32)));
@@ -2284,7 +2308,27 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
     all_ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let mean = if all_ratios.is_empty() { 0.0 } else { all_ratios.iter().sum::<f32>() / all_ratios.len() as f32 };
     let p95 = if all_ratios.is_empty() { 0.0 } else { all_ratios[((all_ratios.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(all_ratios.len() - 1)] };
+    // Per-region density pass (see the convention note on
+    // this function): region UV-area totals come from the
+    // embedded areas only, never from placement.
+    let mut region_uv: std::collections::BTreeMap<usize, f32> = std::collections::BTreeMap::new();
+    for (i, total) in uv_area_totals.iter().enumerate() {
+        let r = chart_regions.and_then(|rs| rs.get(i).copied()).unwrap_or(0);
+        *region_uv.entry(r).or_default() += total;
+    }
+    for (i, cm) in chart_metrics.iter_mut().enumerate() {
+        let r = chart_regions.and_then(|rs| rs.get(i).copied()).unwrap_or(0);
+        let a_r = region_uv.get(&r).copied().unwrap_or(0.0);
+        let q = if cm.area_world > 0.0 { (uv_area_totals[i] / cm.area_world).sqrt() } else { 0.0 };
+        cm.density_region_px_per_mm = if a_r > 0.0 && q > 0.0 {
+            2048.0 * (1.0 - 2.0 * margin) / a_r.sqrt() * q / mm_per_unit
+        } else { 0.0 };
+    }
+    let region_densities: Vec<f32> = chart_metrics.iter().map(|c| c.density_region_px_per_mm).filter(|d| *d > 0.0).collect();
+    let ratio_region = if region_densities.len() > 1 {
+        region_densities.iter().copied().fold(f32::MIN, f32::max) / region_densities.iter().copied().fold(f32::MAX, f32::min)
+    } else { 1.0 };
     UvMetrics { charts: chart_metrics, flipped, overlaps_outside_groups: overlaps,
-        occupancy, density_ratio: ratio, mean_abs_log2: mean, p95_abs_log2: p95 }
+        occupancy, density_ratio: ratio, density_ratio_region: ratio_region, mean_abs_log2: mean, p95_abs_log2: p95 }
 }
 

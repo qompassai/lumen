@@ -461,3 +461,103 @@ fn factory_travelling_fixture_hash_pinned() {
         "0f53e318c06f54f72a85e4e2ad1d968f1d93d0df3877b388d115a187fed46aa5"
     );
 }
+
+// ---------- per-region density (Owner ruling 2026-12-26) ----------
+//
+// The gate-(c) density leg re-derived per region: a chart's
+// density is its texel density if its region's charts were
+// re-homed to their own 2048^2 atlas (the SPEC SS8(c)
+// derivation), not 2048 divided by the chart's own long axis.
+
+use lumen_phase3::step3::uv_metrics;
+
+/// Three disjoint charts: A (quad, world area 0.01 m^2, UV
+/// area 0.04, stretch 2), B (1 mm triangle, world area 5e-7,
+/// UV area 2e-6, stretch 2), C (quad, world area 0.04, UV
+/// area 0.01, stretch 0.5). A and B share region 0; C is
+/// region 1.
+fn density_doc() -> MeshDoc {
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.1, 0.1, 0.0], [0.0, 0.1, 0.0],
+            [0.3, 0.0, 0.0], [0.301, 0.0, 0.0], [0.3, 0.001, 0.0],
+            [0.0, 0.3, 0.0], [0.2, 0.3, 0.0], [0.2, 0.5, 0.0], [0.0, 0.5, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![0, 2, 3], vec![4, 5, 6], vec![7, 8, 9], vec![7, 9, 10]],
+    );
+    d.uv = vec![
+        [0.0, 0.0], [0.2, 0.0], [0.2, 0.2], [0.0, 0.2],
+        [0.5, 0.5], [0.502, 0.5], [0.5, 0.502],
+        [0.6, 0.6], [0.7, 0.6], [0.7, 0.7], [0.6, 0.7],
+    ];
+    d
+}
+
+fn chart_by_area(m: &lumen_phase3::step3::UvMetrics, area: f32) -> usize {
+    m.charts.iter().position(|c| (c.area_world - area).abs() < area * 0.01 + 1e-12)
+        .expect("chart with expected world area")
+}
+
+#[test]
+fn region_density_matches_the_per_region_derivation() {
+    let d = density_doc();
+    let chart_list = lumen_phase3::step3::charts(&d);
+    let regions: Vec<usize> = chart_list.iter()
+        .map(|comp| if comp.contains(&2) { 0 } else if comp.contains(&3) { 1 } else { 0 })
+        .collect();
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&regions));
+    let (ia, ib, ic) = (chart_by_area(&m, 0.01), chart_by_area(&m, 5e-7), chart_by_area(&m, 0.04));
+    // Region 0: A_R = 0.040002, k = 2007.04/sqrt(A_R);
+    // d = k * 2 / 1000 = 20.07 for both A and B.
+    for i in [ia, ib] {
+        let got = m.charts[i].density_region_px_per_mm;
+        assert!((got - 20.07).abs() / 20.07 < 0.01, "region density {got}, want ~20.07");
+    }
+    // Region 1: A_R = 0.01, k = 20070.4; d = k * 0.5 / 1000.
+    let got_c = m.charts[ic].density_region_px_per_mm;
+    assert!((got_c - 10.035).abs() / 10.035 < 0.01, "region density {got_c}, want ~10.035");
+    assert!((m.density_ratio_region - 2.0).abs() < 0.02, "ratio {}", m.density_ratio_region);
+    // The coded own-atlas figure prices the fragment's own
+    // size: B reads ~1419 px/mm there, ~70x its region
+    // density. The region leg must not do that.
+    let coded_b = m.charts[ib].density_px_per_mm;
+    assert!(coded_b > 10.0 * m.charts[ib].density_region_px_per_mm,
+        "coded {coded_b} should dwarf region {} for the fragment", m.charts[ib].density_region_px_per_mm);
+}
+
+#[test]
+fn region_density_is_invariant_under_replacement_and_rotation() {
+    let d = density_doc();
+    let chart_list = lumen_phase3::step3::charts(&d);
+    let regions: Vec<usize> = chart_list.iter()
+        .map(|comp| if comp.contains(&2) { 0 } else if comp.contains(&3) { 1 } else { 0 })
+        .collect();
+    let before = uv_metrics(&d, 1000.0, 0.01, &[], Some(&regions));
+    // A different pack outcome for the same unwrap: rotate
+    // chart A 45 degrees about its UV centroid, translate
+    // chart B, then rescale the whole pack by 2.5. Areas and
+    // region membership are untouched, so the region leg
+    // must read identically; the coded leg prices A's bbox,
+    // which the rotation grows, so it must move.
+    let mut d2 = d.clone();
+    let (cx, cy) = (0.1f32, 0.1f32);
+    let (sn, cs) = (std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2);
+    for uv in d2.uv.iter_mut().take(4) {
+        let (x, y) = (uv[0] - cx, uv[1] - cy);
+        *uv = [cx + x * cs - y * sn, cy + x * sn + y * cs];
+    }
+    for uv in d2.uv.iter_mut().skip(4).take(3) {
+        *uv = [uv[0] + 0.13, uv[1] - 0.07];
+    }
+    for uv in d2.uv.iter_mut() {
+        *uv = [uv[0] * 2.5, uv[1] * 2.5];
+    }
+    let after = uv_metrics(&d2, 1000.0, 0.01, &[], Some(&regions));
+    for (b, a) in before.charts.iter().zip(after.charts.iter()) {
+        let (x, y) = (b.density_region_px_per_mm, a.density_region_px_per_mm);
+        assert!((x - y).abs() / x < 1e-3, "region density moved: {x} -> {y}");
+    }
+    let ia = chart_by_area(&before, 0.01);
+    let (cb, ca) = (before.charts[ia].density_px_per_mm, after.charts[ia].density_px_per_mm);
+    assert!((cb - ca).abs() / cb > 0.05, "coded density should move under rotation: {cb} -> {ca}");
+}
