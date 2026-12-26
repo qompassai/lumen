@@ -207,7 +207,21 @@ fn main() {
     if !zseams.is_empty() {
         zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: zseams })).expect("zzz seams");
     }
-    zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Unwrap { iterations: 0 })).expect("zzz unwrap");
+    let zfb = lumen_phase3::step3::seam_feedback_unwrap(&mut zed.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    zed.doc.refresh_digest();
+    out.insert("zzz_fb_rounds".into(), zfb.rounds.into());
+    out.insert("zzz_fb_splits".into(), zfb.splits.into());
+    out.insert("zzz_fb_charts_before".into(), zfb.charts_before.into());
+    out.insert("zzz_fb_charts_after".into(), zfb.charts_after.into());
+    out.insert("zzz_fb_defective_charts".into(), zfb.defective_charts.into());
+    out.insert("zzz_fb_flipped".into(), zfb.flipped.into());
+    out.insert("zzz_fb_zero_area".into(), zfb.zero_area.into());
+    out.insert("zzz_fb_overlaps".into(), zfb.overlaps.into());
+    out.insert("zzz_fb_distorted_charts".into(), zfb.distorted_charts.into());
+    out.insert("zzz_fb_occupancy".into(), (zfb.occupancy as f64).into());
+    out.insert("zzz_fb_legs_pass".into(), zfb.legs_pass.into());
+    out.insert("zzz_fb_returned_round".into(), zfb.returned_round.into());
+    out.insert("zzz_fb_rounds_detail".into(), serde_json::json!(zfb.rounds_detail.iter().map(|r| serde_json::json!({"charts": r.charts, "flipped": r.flipped, "zero_area": r.zero_area, "overlaps": r.overlaps, "distorted_charts": r.distorted_charts, "occupancy": r.occupancy, "mean_abs_log2": r.mean_abs_log2, "p95_abs_log2": r.p95_abs_log2})).collect::<Vec<_>>()));
     zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("zzz pack");
     zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Repair {
         defects: vec!["flipped".into(), "out_of_range".into()],
@@ -250,7 +264,21 @@ fn main() {
         if !rseams.is_empty() {
             red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: rseams })).expect("ref seams");
         }
-        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Unwrap { iterations: 0 })).expect("ref unwrap");
+        let rfb = lumen_phase3::step3::seam_feedback_unwrap(&mut red.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+        red.doc.refresh_digest();
+        out.insert("ref_fb_rounds".into(), rfb.rounds.into());
+        out.insert("ref_fb_splits".into(), rfb.splits.into());
+        out.insert("ref_fb_charts_before".into(), rfb.charts_before.into());
+        out.insert("ref_fb_charts_after".into(), rfb.charts_after.into());
+        out.insert("ref_fb_defective_charts".into(), rfb.defective_charts.into());
+        out.insert("ref_fb_flipped".into(), rfb.flipped.into());
+        out.insert("ref_fb_zero_area".into(), rfb.zero_area.into());
+        out.insert("ref_fb_overlaps".into(), rfb.overlaps.into());
+    out.insert("ref_fb_distorted_charts".into(), rfb.distorted_charts.into());
+        out.insert("ref_fb_occupancy".into(), (rfb.occupancy as f64).into());
+        out.insert("ref_fb_legs_pass".into(), rfb.legs_pass.into());
+        out.insert("ref_fb_returned_round".into(), rfb.returned_round.into());
+    out.insert("ref_fb_rounds_detail".into(), serde_json::json!(rfb.rounds_detail.iter().map(|r| serde_json::json!({"charts": r.charts, "flipped": r.flipped, "zero_area": r.zero_area, "overlaps": r.overlaps, "distorted_charts": r.distorted_charts, "occupancy": r.occupancy, "mean_abs_log2": r.mean_abs_log2, "p95_abs_log2": r.p95_abs_log2})).collect::<Vec<_>>()));
         red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("ref pack");
         // Pre-repair reading: the same metric call on the
         // packed document before repair runs, plus the

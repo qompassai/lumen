@@ -561,3 +561,135 @@ fn region_density_is_invariant_under_replacement_and_rotation() {
     let (cb, ca) = (before.charts[ia].density_px_per_mm, after.charts[ia].density_px_per_mm);
     assert!((cb - ca).abs() / cb > 0.05, "coded density should move under rotation: {cb} -> {ca}");
 }
+// ---------- seam feedback (gap item 9 follow-on) ----------
+
+use lumen_phase3::step3::{chart_defects, charts, seam_feedback_unwrap, SEAM_FEEDBACK_MAX_ROUNDS};
+
+/// A miniature lat/long sphere: two poles and four
+/// rings of 12, 120 triangular faces. One meridian of
+/// seam edges (pole to pole at segment 0) makes the
+/// whole sphere a single chart — the curved-chart shape
+/// whose single-pass embedding carries the distortion
+/// the feedback loop exists to cure.
+fn mini_sphere() -> (MeshDoc, Vec<[u32; 2]>) {
+    let seg = 12u32;
+    let mut pos: Vec<[f32; 3]> = vec![[0.0, 1.0, 0.0]];
+    let rings = [30.0f32, 60.0, 90.0, 120.0, 150.0];
+    for &phi_deg in &rings {
+        let phi = phi_deg.to_radians();
+        for i in 0..seg {
+            let th = (i as f32 / seg as f32) * std::f32::consts::TAU;
+            pos.push([phi.sin() * th.cos(), phi.cos(), phi.sin() * th.sin()]);
+        }
+    }
+    let south = pos.len() as u32;
+    pos.push([0.0, -1.0, 0.0]);
+    let ring = |r: u32, i: u32| -> u32 { 1 + r * seg + (i % seg) };
+    let mut faces: Vec<Vec<u32>> = Vec::new();
+    for i in 0..seg {
+        faces.push(vec![0, ring(0, i + 1), ring(0, i)]);
+    }
+    for r in 0..4u32 {
+        for i in 0..seg {
+            let (a, b) = (ring(r, i), ring(r, i + 1));
+            let (c, d) = (ring(r + 1, i), ring(r + 1, i + 1));
+            faces.push(vec![a, b, d]);
+            faces.push(vec![a, d, c]);
+        }
+    }
+    for i in 0..seg {
+        faces.push(vec![south, ring(4, i), ring(4, i + 1)]);
+    }
+    let mut seams: Vec<[u32; 2]> = Vec::new();
+    let mut chain = vec![0u32];
+    for r in 0..5u32 { chain.push(ring(r, 0)); }
+    chain.push(south);
+    for w in chain.windows(2) {
+        seams.push(if w[0] < w[1] { [w[0], w[1]] } else { [w[1], w[0]] });
+    }
+    (doc(pos, faces), seams)
+}
+
+#[test]
+fn seam_feedback_is_a_no_op_on_a_clean_chart() {
+    // The planar grid unwraps clean in one pass: the
+    // loop must not split anything, must stop after the
+    // first round, and must return the plain unwrap
+    // byte-for-byte.
+    let mut plain = MeshEditor::new(open_grid());
+    exec(&mut plain, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let mut fb_doc = open_grid();
+    let report = seam_feedback_unwrap(&mut fb_doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    fb_doc.refresh_digest();
+    assert_eq!(report.splits, 0);
+    assert_eq!(report.rounds, 1);
+    assert!(report.legs_pass);
+    assert_eq!(fb_doc.hash(), plain.doc.hash());
+}
+
+#[test]
+fn seam_feedback_cures_the_single_chart_sphere() {
+    let (sphere, seams) = mini_sphere();
+    // Premise: with only the meridian marked, the single
+    // chart's one-pass embedding is defective (the
+    // census says so, not the test's say-so).
+    let mut plain = MeshEditor::new(sphere.clone());
+    exec(&mut plain, MeshCommand::Uv(UvCommand::SeamMark { edges: seams.clone() })).unwrap();
+    exec(&mut plain, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let plain_charts = charts(&plain.doc);
+    assert_eq!(plain_charts.len(), 1);
+    let premise = chart_defects(&plain.doc, &plain_charts[0]);
+    assert!(!premise.is_empty(), "fixture premise failed: the one-pass sphere chart is clean");
+    // The loop: splits happen, and the returned state
+    // packs fold-free.
+    let mut ed = MeshEditor::new(sphere);
+    exec(&mut ed, MeshCommand::Uv(UvCommand::SeamMark { edges: seams })).unwrap();
+    let report = seam_feedback_unwrap(&mut ed.doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    ed.doc.refresh_digest();
+    let fb_hash = ed.doc.hash();
+    assert!(report.splits > 0, "no splits on a defective chart: {report:?}");
+    assert!(report.rounds > 1);
+    assert!(report.rounds <= SEAM_FEEDBACK_MAX_ROUNDS + 1);
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).unwrap();
+    let m = uv_metrics(&ed.doc, 1000.0, 0.01, &[], None);
+    assert_eq!(m.flipped, 0);
+    assert_eq!(m.overlaps_outside_groups, 0);
+    // The report's occupancy is the returned round's
+    // own packed reading (internal consistency of the
+    // best-state bookkeeping).
+    assert_eq!(report.occupancy, report.rounds_detail[report.returned_round - 1].occupancy);
+
+    // Determinism: a second run lands on the same
+    // document and the same report.
+    let (sphere2, seams2) = mini_sphere();
+    let mut ed2 = MeshEditor::new(sphere2);
+    exec(&mut ed2, MeshCommand::Uv(UvCommand::SeamMark { edges: seams2 })).unwrap();
+    let report2 = seam_feedback_unwrap(&mut ed2.doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    ed2.doc.refresh_digest();
+    assert_eq!(report, report2);
+    assert_eq!(fb_hash, ed2.doc.hash());
+}
+
+#[test]
+fn chart_defects_sees_planted_overlap_and_flip() {
+    // Planted control for the census itself: two
+    // triangles on identical UVs overlap; a third with
+    // reversed UV winding is flipped. The census must
+    // name both before any zero it reports is believed.
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+            [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0],
+            [4.0, 0.0, 0.0], [5.0, 0.0, 0.0], [4.0, 1.0, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![3, 4, 5], vec![6, 7, 8]],
+    );
+    d.uv = vec![
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.6, 0.1], [0.6, 0.4], [0.9, 0.1],
+    ];
+    let defects = chart_defects(&d, &[0, 1, 2]);
+    assert_eq!(defects.overlap_pairs, vec![(0, 1)]);
+    assert_eq!(defects.flipped, vec![2]);
+}

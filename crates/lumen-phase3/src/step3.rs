@@ -2164,6 +2164,470 @@ fn uv_repair_impl(doc: &mut MeshDoc, defects: &[String], groups: &[Vec<u32>]) ->
     Ok(())
 }
 
+// ---------------------------------------------------------------- seam feedback
+
+/// Gate (c) distortion bars (SPEC SS8(c)), applied per
+/// chart by the feedback census: a chart whose embedding
+/// breaks a bar is defective even when nothing in it
+/// folds — its faces carry the gate's failing distortion
+/// legs. The bars are the gate's own, read here, never
+/// re-derived.
+pub const CHART_DISTORTION_MEAN_BAR: f32 = 0.25;
+pub const CHART_DISTORTION_P95_BAR: f32 = 1.0;
+
+/// Per-chart defect census under the document's current
+/// UVs: flipped faces (signed area < 0), zero-area faces
+/// (signed area == 0 with positive world area — an
+/// embedding failure the flip test cannot see; counted
+/// and reported, but not a split trigger: the gate's
+/// legs do not count them, and splitting around them
+/// was measured to cascade without moving any leg),
+/// intra-chart overlapping face pairs (the SAT test,
+/// candidate pairs from a 32x32 uniform grid over the
+/// chart bbox — the unwrap candidates' own census
+/// shape; inter-chart pairs are the packer's business,
+/// packed charts occupy disjoint boxes), and distortion:
+/// the chart's density-normalised |log2 area ratio|
+/// mean / p95 (the uv_metrics per-chart construction)
+/// with the faces beyond the p95 bar named as distorted.
+pub struct ChartDefects {
+    pub flipped: Vec<usize>,
+    pub zero_area: Vec<usize>,
+    pub overlap_pairs: Vec<(usize, usize)>,
+    pub distorted: Vec<usize>,
+    pub mean_abs_log2: f32,
+    pub p95_abs_log2: f32,
+}
+
+impl ChartDefects {
+    /// Split triggers: folds, overlaps, gate-bar
+    /// distortion.
+    pub fn is_empty(&self) -> bool {
+        self.flipped.is_empty() && self.overlap_pairs.is_empty()
+            && self.mean_abs_log2 <= CHART_DISTORTION_MEAN_BAR
+            && self.p95_abs_log2 <= CHART_DISTORTION_P95_BAR
+    }
+    pub fn has_distortion_defects(&self) -> bool {
+        self.mean_abs_log2 > CHART_DISTORTION_MEAN_BAR || self.p95_abs_log2 > CHART_DISTORTION_P95_BAR
+    }
+    /// Faces the split placement works on: folded,
+    /// overlapped and distorted faces.
+    pub fn faces(&self) -> BTreeSet<usize> {
+        let mut out: BTreeSet<usize> = BTreeSet::new();
+        for &fi in self.flipped.iter().chain(self.distorted.iter()) { out.insert(fi); }
+        for &(i, j) in &self.overlap_pairs { out.insert(i); out.insert(j); }
+        out
+    }
+}
+
+pub fn chart_defects(doc: &MeshDoc, comp: &[usize]) -> ChartDefects {
+    let mut flipped = Vec::new();
+    let mut zero_area = Vec::new();
+    for &fi in comp {
+        let a = uv_signed_area(&doc.uv, &doc.faces[fi]);
+        if a < 0.0 { flipped.push(fi); } else if a == 0.0 && face_area(&doc.positions, &doc.faces[fi]) > 0.0 { zero_area.push(fi); }
+    }
+    // Distortion, density-normalised per chart exactly as
+    // uv_metrics computes it.
+    let (mut su, mut sw) = (0.0f32, 0.0f32);
+    for &fi in comp {
+        su += uv_area(&doc.uv, &doc.faces[fi]);
+        sw += face_area(&doc.positions, &doc.faces[fi]);
+    }
+    let k = if sw > 0.0 { su / sw } else { 0.0 };
+    let mut ratios: Vec<(usize, f32)> = Vec::new();
+    if k > 0.0 {
+        for &fi in comp {
+            let w = face_area(&doc.positions, &doc.faces[fi]);
+            if w > 0.0 {
+                let r = (uv_area(&doc.uv, &doc.faces[fi]) / (w * k)).log2().abs();
+                ratios.push((fi, r));
+            }
+        }
+    }
+    let mut sorted: Vec<f32> = ratios.iter().map(|&(_, r)| r).collect();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mean = if sorted.is_empty() { 0.0 } else { sorted.iter().sum::<f32>() / sorted.len() as f32 };
+    let p95 = if sorted.is_empty() { 0.0 } else { sorted[((sorted.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(sorted.len() - 1)] };
+    let mut distorted: Vec<usize> = ratios.iter().filter(|&&(_, r)| r > CHART_DISTORTION_P95_BAR).map(|&(fi, _)| fi).collect();
+    if distorted.is_empty() && mean > CHART_DISTORTION_MEAN_BAR {
+        // Defective by the mean alone: place the split on
+        // the chart's single worst face.
+        if let Some(&(fi, _)) = ratios.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()) { distorted.push(fi); }
+    }
+    // Candidate pairs from a uniform grid over the chart
+    // bbox (same construction as the unwrap acceptance
+    // census), exact-tested with faces_overlap.
+    let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
+    for &fi in comp { for &v in &doc.faces[fi] { let p = doc.uv[v as usize]; min = [min[0].min(p[0]), min[1].min(p[1])]; max = [max[0].max(p[0]), max[1].max(p[1])]; } }
+    let cell = [((max[0] - min[0]) / 32.0).max(1e-12), ((max[1] - min[1]) / 32.0).max(1e-12)];
+    let mut grid: std::collections::BTreeMap<(i32, i32), Vec<usize>> = std::collections::BTreeMap::new();
+    for (pos, &fi) in comp.iter().enumerate() {
+        let f = &doc.faces[fi];
+        let mut fmin = [f32::MAX; 2]; let mut fmax = [f32::MIN; 2];
+        for &v in f { let p = doc.uv[v as usize]; fmin = [fmin[0].min(p[0]), fmin[1].min(p[1])]; fmax = [fmax[0].max(p[0]), fmax[1].max(p[1])]; }
+        let (x0, x1) = (((fmin[0] - min[0]) / cell[0]).floor() as i32, ((fmax[0] - min[0]) / cell[0]).floor() as i32);
+        let (y0, y1) = (((fmin[1] - min[1]) / cell[1]).floor() as i32, ((fmax[1] - min[1]) / cell[1]).floor() as i32);
+        for x in x0..=x1 { for y in y0..=y1 { grid.entry((x, y)).or_default().push(pos); } }
+    }
+    let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for cell_faces in grid.values() {
+        for (ai, &i) in cell_faces.iter().enumerate() {
+            for &j in &cell_faces[ai + 1..] { pairs.insert(if i < j { (i, j) } else { (j, i) }); }
+        }
+    }
+    let overlap_pairs = pairs.iter()
+        .filter(|&&(i, j)| faces_overlap(&doc.uv, &doc.faces[comp[i]], &doc.faces[comp[j]]))
+        .map(|&(i, j)| (comp[i], comp[j]))
+        .collect();
+    ChartDefects { flipped, zero_area, overlap_pairs, distorted, mean_abs_log2: mean, p95_abs_log2: p95 }
+}
+
+/// Vertex adjacency of one chart (undirected, sorted).
+fn chart_vert_adj(doc: &MeshDoc, comp: &[usize]) -> std::collections::BTreeMap<u32, Vec<u32>> {
+    let mut adj: std::collections::BTreeMap<u32, Vec<u32>> = std::collections::BTreeMap::new();
+    for &fi in comp {
+        let f = &doc.faces[fi];
+        for k in 0..f.len() {
+            let (a, b) = (f[k], f[(k + 1) % f.len()]);
+            adj.entry(a).or_default().push(b);
+            adj.entry(b).or_default().push(a);
+        }
+    }
+    for ns in adj.values_mut() { ns.sort_unstable(); ns.dedup(); }
+    adj
+}
+
+/// BFS distances + parents over a vertex adjacency.
+fn vert_bfs(adj: &std::collections::BTreeMap<u32, Vec<u32>>, src: u32) -> (std::collections::BTreeMap<u32, u32>, std::collections::BTreeMap<u32, u32>) {
+    let mut dist: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::from([(src, 0)]);
+    let mut par: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    let mut q = VecDeque::from([src]);
+    while let Some(v) = q.pop_front() {
+        for &u in &adj[&v] {
+            if dist.contains_key(&u) { continue; }
+            dist.insert(u, dist[&v] + 1);
+            par.insert(u, v);
+            q.push_back(u);
+        }
+    }
+    (dist, par)
+}
+
+/// The seam edges that split one defective chart at its
+/// defect. The chart's BFS diameter endpoints A..B give
+/// a layering (distance from A). The defective faces
+/// span layers [lmin, lmax]; the cut is the pair of
+/// layer frontiers bracketing that span, so the defect
+/// band is cut out as its own chart and the rest of the
+/// chart keeps its extent (a whole-chart bisection was
+/// measured to cost more pack occupancy per cured leg:
+/// every split re-prices the pack through the charts'
+/// bounding boxes, and two half-charts' boxes outgrow
+/// the parent's by more than a band's does). When the
+/// span covers the whole layering, the cut falls back
+/// to the single frontier at the span's median layer;
+/// when no frontier separates faces, to the diameter
+/// path itself. Deterministic: BFS in sorted-adjacency
+/// order, ties by lowest vertex index.
+fn chart_split_seams(doc: &MeshDoc, comp: &[usize], defects: &ChartDefects) -> Vec<[u32; 2]> {
+    let adj = chart_vert_adj(doc, comp);
+    if adj.len() < 2 { return Vec::new(); }
+    let start = *adj.keys().next().unwrap();
+    let (d0, _) = vert_bfs(&adj, start);
+    let far = |d: &std::collections::BTreeMap<u32, u32>| -> u32 {
+        let mut best = start; let mut bd = 0u32;
+        for (&v, &dv) in d { if dv > bd { bd = dv; best = v; } }
+        best
+    };
+    let a = far(&d0);
+    let (da, par) = vert_bfs(&adj, a);
+    let b = far(&da);
+    if a == b { return Vec::new(); }
+    let dmax = da[&b];
+    // Layer span of the defective faces' verts.
+    let dfaces = defects.faces();
+    let (mut lmin, mut lmax) = (u32::MAX, 0u32);
+    for &fi in &dfaces {
+        for &v in &doc.faces[fi] {
+            if let Some(&dv) = da.get(&v) { lmin = lmin.min(dv); lmax = lmax.max(dv); }
+        }
+    }
+    if lmin == u32::MAX { return Vec::new(); }
+    // Frontier at level t: chart edges whose endpoints
+    // straddle t (one side <= t, the other > t).
+    let frontier = |t: u32| -> Vec<[u32; 2]> {
+        let mut out: Vec<[u32; 2]> = Vec::new();
+        for &fi in comp {
+            let f = &doc.faces[fi];
+            for k in 0..f.len() {
+                let (x, y) = (f[k], f[(k + 1) % f.len()]);
+                if (da[&x] <= t) != (da[&y] <= t) { out.push(seam_key(x, y)); }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    };
+    // Faces on each side of a level (by first vert).
+    let side_faces = |t: u32| -> (usize, usize) {
+        let (mut lo, mut hi) = (0usize, 0usize);
+        for &fi in comp {
+            if da[&doc.faces[fi][0]] <= t { lo += 1; } else { hi += 1; }
+        }
+        (lo, hi)
+    };
+    let mut cut: Vec<[u32; 2]> = Vec::new();
+    if lmin > 0 {
+        let (lo, hi) = side_faces(lmin - 1);
+        if lo > 0 && hi > 0 { cut.extend(frontier(lmin - 1)); }
+    }
+    if lmax < dmax {
+        let (lo, hi) = side_faces(lmax);
+        if lo > 0 && hi > 0 { cut.extend(frontier(lmax)); }
+    }
+    if cut.is_empty() {
+        // The defect spans the whole layering (or the
+        // band frontiers separate nothing): one frontier
+        // at the span's median layer.
+        let m = (lmin + lmax) / 2;
+        if m < dmax {
+            let (lo, hi) = side_faces(m);
+            if lo > 0 && hi > 0 { cut = frontier(m); }
+        }
+    }
+    if cut.is_empty() {
+        // Diameter path fallback.
+        let mut path = vec![b];
+        let mut cur = b;
+        while cur != a {
+            match par.get(&cur) { Some(&p) => { path.push(p); cur = p; } None => return Vec::new() }
+        }
+        let mut edges: Vec<[u32; 2]> = path.windows(2).map(|w| seam_key(w[0], w[1])).collect();
+        edges.sort_unstable();
+        edges.dedup();
+        return edges;
+    }
+    cut.sort_unstable();
+    cut.dedup();
+    cut
+}
+
+/// Outcome of a seam-feedback unwrap run: how the loop
+/// terminated and the defect census of the final unwrap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeamFeedbackReport {
+    /// Unwrap passes run (split rounds + 1).
+    pub rounds: usize,
+    /// Charts split over the whole run.
+    pub splits: usize,
+    pub charts_before: usize,
+    pub charts_after: usize,
+    /// Charts still defective after the final unwrap
+    /// (split triggers only: folds, overlaps, distortion
+    /// bars).
+    pub defective_charts: usize,
+    /// Charts breaking a distortion bar after the final
+    /// unwrap (a subset of defective_charts).
+    pub distorted_charts: usize,
+    pub flipped: usize,
+    pub zero_area: usize,
+    pub overlaps: usize,
+    /// The final round's packed gate legs (uv_metrics on
+    /// a packed clone): all four defect legs inside
+    /// their bars.
+    pub legs_pass: bool,
+    /// The final round's packed occupancy.
+    pub occupancy: f32,
+    /// The round whose document the loop returned
+    /// (1-based unwrap count). Equals rounds unless the
+    /// bound ran out with the legs still failing, in
+    /// which case the loop returns its best measured
+    /// state instead (see seam_feedback_unwrap).
+    pub returned_round: usize,
+    /// Per-round census after each unwrap.
+    pub rounds_detail: Vec<SeamFeedbackRound>,
+}
+
+/// One round of the feedback loop, as measured after
+/// that round's unwrap: the chart census of the
+/// unwrapped document, and the packed gate readings
+/// (post-repair, the gate apparatus's convention).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeamFeedbackRound {
+    pub charts: usize,
+    pub flipped: usize,
+    pub zero_area: usize,
+    pub overlaps: usize,
+    pub distorted_charts: usize,
+    pub occupancy: f32,
+    pub mean_abs_log2: f32,
+    pub p95_abs_log2: f32,
+}
+
+/// Default bound on split rounds.
+pub const SEAM_FEEDBACK_MAX_ROUNDS: usize = 8;
+/// Guard: never split past this many charts.
+pub const SEAM_FEEDBACK_MAX_CHARTS: usize = 16384;
+/// Guard: charts split per round, worst first — a round
+/// of splits re-prices the whole pack, so the loop takes
+/// the worst offenders in bounded batches and re-reads
+/// the census between batches.
+pub const SEAM_FEEDBACK_MAX_SPLITS_PER_ROUND: usize = 24;
+
+/// Unwrap with seam feedback (gap item 9 follow-on, the
+/// Owner-ruled cure of 2026-12-26): unwrap; census each
+/// chart for flipped / overlapping faces and for
+/// gate-bar distortion; read the packed gate legs on a
+/// packed clone; while any defect leg fails and the
+/// round bound allows, split the worst defective charts
+/// along new seams bracketing their defects
+/// (chart_split_seams) and re-unwrap. The loop stops at
+/// the first round whose packed legs all pass — the
+/// gate's legs are global, and curing every chart past
+/// the point where they pass was measured to keep
+/// costing pack occupancy. The document's marked seams
+/// are consumed by the first unwrap as usual; feedback
+/// seams are marked on the split document between
+/// rounds. The legs are read on a packed clone after
+/// the pipeline's own repair step, the gate apparatus's
+/// reading convention. If the bound runs out with the legs still
+/// failing, the loop returns the best state it measured
+/// rather than the last one: among rounds whose packed
+/// census was fold-free (no flipped faces, no overlaps),
+/// the highest-occupancy round's document, with
+/// returned_round naming it; if no round was fold-free,
+/// the final round. The ranking is stated here and is
+/// part of the mechanism, not a per-fixture choice.
+/// Deterministic: fixed round bound, index-order
+/// censuses, worst-first batch order with index ties, no
+/// convergence tests. Charts of one face cannot be split
+/// (a single triangle's fold is its own winding) and a
+/// chart whose split yields no seam stays defective —
+/// both are reported in the returned census, never
+/// silently dropped.
+pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: usize, margin: f32) -> SeamFeedbackReport {
+    let mut splits = 0usize;
+    let mut charts_before = 0usize;
+    let mut split_rounds = 0usize;
+    let mut rounds_detail: Vec<SeamFeedbackRound> = Vec::new();
+    let mut best_fold_free: Option<(f32, MeshDoc, SeamFeedbackReport)> = None;
+    loop {
+        unwrap_impl(doc, iterations);
+        let chart_list = charts(doc);
+        if split_rounds == 0 { charts_before = chart_list.len(); }
+        let mut report = SeamFeedbackReport {
+            rounds: split_rounds + 1,
+            splits,
+            charts_before,
+            charts_after: chart_list.len(),
+            defective_charts: 0,
+            distorted_charts: 0,
+            flipped: 0,
+            zero_area: 0,
+            overlaps: 0,
+            legs_pass: false,
+            occupancy: 0.0,
+            returned_round: split_rounds + 1,
+            rounds_detail: Vec::new(),
+        };
+        let mut defective: Vec<(&Vec<usize>, ChartDefects)> = Vec::new();
+        for comp in &chart_list {
+            let d = chart_defects(doc, comp);
+            report.zero_area += d.zero_area.len();
+            if !d.is_empty() {
+                report.defective_charts += 1;
+                if d.has_distortion_defects() { report.distorted_charts += 1; }
+                report.flipped += d.flipped.len();
+                report.overlaps += d.overlap_pairs.len();
+                defective.push((comp, d));
+            }
+        }
+        // Packed gate legs on a clone, read the way the
+        // gate apparatus reads them: pack, then the
+        // pipeline's own repair (flipped + out_of_range —
+        // the pack step itself can mirror a chart into a
+        // flip, measured on the proxy: 2 flipped faces
+        // and 2 overlaps exist only after packing, and
+        // repair is what clears them), then the metrics.
+        // A repair refusal (the pre-cure reference's
+        // UvRepairFlippedUnfixable is the standing
+        // example) reads as legs failing. Pack and repair
+        // are deterministic, so these are the caller's
+        // legs.
+        let mut packed = doc.clone();
+        pack_impl(&mut packed, margin);
+        let repair_ok = uv_repair_impl(
+            &mut packed,
+            &["flipped".to_string(), "out_of_range".to_string()],
+            &[],
+        )
+        .is_ok();
+        let pm = uv_metrics(&packed, 1000.0, margin, &[], None);
+        report.occupancy = pm.occupancy;
+        report.legs_pass = repair_ok && pm.flipped == 0 && pm.overlaps_outside_groups == 0
+            && pm.mean_abs_log2 <= CHART_DISTORTION_MEAN_BAR
+            && pm.p95_abs_log2 <= CHART_DISTORTION_P95_BAR;
+        rounds_detail.push(SeamFeedbackRound {
+            charts: report.charts_after,
+            flipped: report.flipped,
+            zero_area: report.zero_area,
+            overlaps: report.overlaps,
+            distorted_charts: report.distorted_charts,
+            occupancy: report.occupancy,
+            mean_abs_log2: pm.mean_abs_log2,
+            p95_abs_log2: pm.p95_abs_log2,
+        });
+        report.rounds_detail = rounds_detail.clone();
+        if repair_ok && pm.flipped == 0 && pm.overlaps_outside_groups == 0 {
+            let better = match &best_fold_free {
+                None => true,
+                Some((occ, _, _)) => report.occupancy > *occ,
+            };
+            if better { best_fold_free = Some((report.occupancy, doc.clone(), report.clone())); }
+        }
+        if report.legs_pass || defective.is_empty() { return report; }
+        if split_rounds >= max_rounds || chart_list.len() >= SEAM_FEEDBACK_MAX_CHARTS {
+            // Bound out with the legs still failing:
+            // return the best fold-free state measured,
+            // if one exists.
+            if let Some((_, best_doc, mut best_report)) = best_fold_free
+                && best_report.returned_round != report.rounds {
+                    best_report.rounds = report.rounds;
+                    best_report.rounds_detail = rounds_detail.clone();
+                    *doc = best_doc;
+                    return best_report;
+                }
+            return report;
+        }
+        // Worst first: fold/overlap defect count, then
+        // p95 distortion, then chart index.
+        let mut order: Vec<usize> = (0..defective.len()).collect();
+        order.sort_by(|&x, &y| {
+            let (cx, cy) = (&defective[x].1, &defective[y].1);
+            let fx = cx.flipped.len() + cx.overlap_pairs.len();
+            let fy = cy.flipped.len() + cy.overlap_pairs.len();
+            fy.cmp(&fx)
+                .then(cy.p95_abs_log2.partial_cmp(&cx.p95_abs_log2).unwrap())
+                .then(defective[x].0[0].cmp(&defective[y].0[0]))
+        });
+        let mut new_seams: Vec<[u32; 2]> = Vec::new();
+        let mut split_now = 0usize;
+        for &di in order.iter().take(SEAM_FEEDBACK_MAX_SPLITS_PER_ROUND) {
+            let (comp, d) = &defective[di];
+            if comp.len() < 2 { continue; }
+            let edges = chart_split_seams(doc, comp, d);
+            if !edges.is_empty() { new_seams.extend(edges); split_now += 1; }
+        }
+        if split_now == 0 { return report; }
+        new_seams.sort_unstable();
+        new_seams.dedup();
+        doc.seams = new_seams;
+        splits += split_now;
+        split_rounds += 1;
+    }
+}
+
 // ---------------------------------------------------------------- metrics
 
 /// UV gate metrics (SPEC SS8(c)) for one document. `mm_per_unit`
