@@ -41,8 +41,9 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use lumen_factory::base::build_base_mesh;
 use lumen_factory::blend::{compose_targets, load_templates};
-use lumen_factory::gltf::{MorphTarget, parse_glb, write_glb};
+use lumen_factory::gltf::{MorphTarget, parse_glb, write_glb, write_glb_with_texture};
 use lumen_factory::identity::{ingest, load_record};
+use lumen_factory::lod::{bake_mobile, build_lod_chain};
 use lumen_factory::params::ParameterRecord;
 use lumen_factory::project::{BuildOptions, build_character, build_character_with_params};
 use lumen_factory::validate::validate_bytes;
@@ -68,6 +69,24 @@ enum Commands {
         /// the channel fields) against it instead of measuring.
         #[arg(long)]
         check: Option<PathBuf>,
+    },
+    /// Build the base mesh, its LOD chain, and the mobile bake.
+    Lod {
+        /// Output directory for <name>.glb, <name>_LOD1.glb,
+        /// <name>_LOD2.glb, and <name>_mobile.glb.
+        #[arg(long)]
+        out_dir: PathBuf,
+        /// Base file name (default `base`).
+        #[arg(long, default_value = "base")]
+        name: String,
+        /// Mobile atlas size: 1024 or 2048 only.
+        #[arg(long, default_value_t = 1024)]
+        atlas_size: u32,
+        /// Optional source albedo atlas (PNG/JPEG): its per-part
+        /// UV regions are resampled into the mobile atlas. Without
+        /// it the atlas is left white (named skip).
+        #[arg(long)]
+        texture: Option<PathBuf>,
     },
     /// Build the procedural base mesh and write it as a GLB.
     Base {
@@ -198,6 +217,71 @@ enum Commands {
 fn run() -> Result<(), FactoryError> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::Lod {
+            out_dir,
+            name,
+            atlas_size,
+            texture,
+        } => {
+            let mesh = build_base_mesh()?;
+            let chain = build_lod_chain(&mesh)?;
+            let source = match &texture {
+                Some(path) => Some(std::fs::read(path)?),
+                None => None,
+            };
+            let bake = bake_mobile(&mesh, atlas_size, source.as_deref())?;
+            std::fs::create_dir_all(&out_dir)?;
+            let write_named = |file: &str, bytes: &[u8]| -> Result<(), FactoryError> {
+                std::fs::write(out_dir.join(file), bytes)?;
+                Ok(())
+            };
+            write_named(&format!("{name}.glb"), &write_glb(&mesh, &[])?)?;
+            write_named(&format!("{name}_LOD1.glb"), &write_glb(&chain.lod1, &[])?)?;
+            write_named(&format!("{name}_LOD2.glb"), &write_glb(&chain.lod2, &[])?)?;
+            write_named(
+                &format!("{name}_mobile.glb"),
+                &write_glb_with_texture(&bake.mesh, &[], Some(&bake.atlas_png))?,
+            )?;
+            let mut totals = [0usize; 3];
+            for report in &chain.reports {
+                totals[0] += report.lod0_triangles;
+                totals[1] += report.lod1_triangles;
+                totals[2] += report.lod2_triangles;
+                println!(
+                    "part {}: lod0={} lod1={} lod2={} lod1_err_mean={:.4}% lod1_err_max={:.4}% lod2_err_mean={:.4}% lod2_err_max={:.4}%",
+                    report.name,
+                    report.lod0_triangles,
+                    report.lod1_triangles,
+                    report.lod2_triangles,
+                    report.lod1_mean_error_percent,
+                    report.lod1_max_error_percent,
+                    report.lod2_mean_error_percent,
+                    report.lod2_max_error_percent
+                );
+            }
+            println!(
+                "totals: lod0={} lod1={} lod2={}",
+                totals[0], totals[1], totals[2]
+            );
+            println!(
+                "mobile_materials: {} -> {}",
+                bake.materials_before, bake.materials_after
+            );
+            println!(
+                "mobile_draws: {} -> {}",
+                bake.materials_before, bake.materials_after
+            );
+            println!("atlas_size: {}", bake.atlas_size);
+            println!(
+                "texture_source: {}",
+                texture
+                    .as_ref()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "none (white atlas; UV repack + merge only)".to_string())
+            );
+            println!("out_dir: {}", out_dir.display());
+            Ok(())
+        }
         Commands::Base { out } => {
             let mesh = build_base_mesh()?;
             let bytes = write_glb(&mesh, &[])?;

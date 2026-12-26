@@ -483,12 +483,18 @@ fn write_glb_impl(
             morph_targets.len()
         )));
     }
-    let head_len = mesh
-        .parts
-        .iter()
-        .find(|part| part.name == "head")
-        .map(|part| part.vertices.len())
-        .ok_or_else(|| FactoryError::MeshInvalid("head part missing".to_string()))?;
+    // The head part is only required when morph targets are
+    // actually present: a merged non-`head` mesh (the mobile bake)
+    // with no targets must write cleanly.
+    let head_len = if morph_targets.is_empty() {
+        0
+    } else {
+        mesh.parts
+            .iter()
+            .find(|part| part.name == "head")
+            .map(|part| part.vertices.len())
+            .ok_or_else(|| FactoryError::MeshInvalid("head part missing".to_string()))?
+    };
     for target in morph_targets {
         if target.deltas.len() != head_len {
             return Err(FactoryError::BadParam(format!(

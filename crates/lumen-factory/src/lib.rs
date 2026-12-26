@@ -42,6 +42,7 @@ pub mod groom;
 pub mod ground;
 pub mod head_census;
 pub mod identity;
+pub mod lod;
 pub mod params;
 pub mod project;
 pub mod toon;
