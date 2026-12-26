@@ -938,6 +938,116 @@ are the verification of record.
   reported at the workspace gate as pre-existing if it
   fires — no fix folded in.
 
+## Phase 3 Step 4 — rasterised viewport + pointer stroke path (2026-12-25)
+
+Step 4 of SPEC SS9, the phase's last step: the GUI face lands
+after the commands it issues exist. Gate (d) is the phase
+exit proof. Artefacts: in-tree
+`crates/lumen-phase3/measure-step4.json`; seat artefacts
+(primo `~/.local/share/pax/engine-phase3-lumen-step1-20261225/step4-artefacts/`):
+the two viewport frames below.
+
+- **What landed (crates/lumen-phase3 only).** New module
+  `viewport`: (1) the rasterised viewport — the tree's own
+  software rasteriser (`fixtures::render_still_bmp`,
+  orthographic front view, z-buffered, flat-shaded, BMP
+  out), exposed as `render_frame` over the CURRENT document
+  state on every call; the viewport holds no model of its
+  own, so execute/undo/redo are reflected by construction
+  (pinned: frame changes by one stroke, undo restores the
+  prior frame byte-identically, redo restores the stroked
+  frame). (2) The pointer stroke path (SS3.1):
+  `capture_pointer_stroke` unprojects viewport pixels at
+  capture time onto the mesh's view sphere — centre = the
+  document frame centre (`fixtures::head_frame`, the same
+  frame the rasteriser projects with), radius =
+  max(rad.x, rad.y), front hemisphere — or, outside the
+  sphere, onto the view plane through the centre. The
+  recorded Stroke is issued as the ordinary sculpt command
+  for its tool: identical command path to headless/TUI/MCP,
+  no direct mesh mutation from the pointer, ever. The GUI
+  binary (`lumen-phase3-gui`) gains `--render <bmp>` /
+  `--render-size`; the shared script language gains
+  `render` / `render-to`, `pointer`, `pointer-capture`
+  (recorded stroke as JSON, no issuance) and `stroke-json`
+  (issue from recorded data alone) — identical lines on
+  every face. **The census does not grow: 27 commands**,
+  identical on headless, TUI, GUI and MCP (pointer capture
+  is a face-local input method producing command data, not
+  a command). Raster path choice, of record: the smallest
+  honest route (Ponytail) — the software rasteriser already
+  in the tree; no GPU path is required by any gate.
+- **Gate (d) — PASS, every leg.** (i) The gate-(a)
+  40-stroke script + retopo script + UV task (the travelling
+  chain of Steps 1-3) run per face over fresh head fixtures:
+  doc hash `d9b35cd1d4b958cfe0496f22ef79600bbd4d928927c6cec98240e6f5cd68a78a`
+  and canonical-bytes sha256
+  `170bc6fefce7f92bfc086b02dd08b0fad35e0cba8091d8c5a007ebbd063d7d06`
+  identical on headless, TUI and GUI; op-logs identical.
+  Per-face binary parity on a mixed script (sculpt +
+  pointer + retopo + UV + render) is pinned in
+  `tests/step4.rs` through the actual cli/tui/gui binaries,
+  including the GUI's `--render` frame agreeing with the
+  script's own render line. (ii) Census 27 on every face
+  including MCP (the MCP census is the same CAPABILITIES
+  constant, re-pinned this step). (iii) **Op-log continuity
+  across a face switch mid-script** (measure form): strokes
+  1-20 headless, stroke 21 applied **by pointer** in the
+  GUI segment (8 samples, captured on that exact state),
+  strokes 22-40 after, then TUI-segment undo x2 / redo x1:
+  final hash
+  `63178a547f8bad193a205664f4de6e113b1920ccfa76eace428b44f81552fd49`
+  byte-identical to the single-face run carrying the same
+  recorded stroke data at position 21, one continuous
+  op-log (46 entries, identical). The binary form of the
+  same leg (three processes, one state file) is pinned in
+  `tests/step4.rs`. This discharges the SS1 enabling cure.
+  (iv) **Pointer determinism:** capture twice on the same
+  state -> identical Stroke; the recorded samples replayed
+  alone (JSON round-trip, no pointer) reproduce the live
+  pointer stroke byte-identically. (v) **Viewport
+  honesty:** frames of the sculpted head before/after one
+  pointer stroke, filed fixture-class in the seat
+  artefacts: before sha256
+  `15c848bb48625a86c2a0065a33d371c0642ad9ec6bd31e046a09a5f3309a45eb`
+  (307,254 B, 64,378 covered px), after sha256
+  `353e499db52ff29c9cd6782b0111476a79996d66b3850eb305e18d706302d923`
+  (307,254 B, 57,959 covered px) — the frames differ, as
+  they must. Independent readback: a known single-quad
+  document renders centre-covered / corner-background with
+  covered count 3,364 vs the analytic ~3,318 (pixel-centre
+  rounding), pinned in tests.
+- **Half validation / half adversarial (SS11.5).** Scoped
+  suites 60 passed / 0 failed (battery 9, adversarial 5,
+  digest_equivalence 3, step2 8, step3 25, step4 10).
+  Adversarial legs: out-of-viewport pointer samples
+  (x = width, x = -1) refused `PointerOutOfViewport`; NaN
+  coordinate refused `PointerNonFiniteCoordinate`; NaN
+  radius refused `PointerNonFiniteParameter`; zero-sample
+  stream refused `PointerEmptyStroke`; every refusal
+  leaves the document hash and the op-log untouched, no
+  panic. Face-switch storm: 6 pointer strokes alternated
+  across cli/gui/tui processes over one state file — final
+  hash and op-log identical to the single-face run.
+  `render 0 320` refused `RenderBadSize`.
+- **Broker full-workspace gate.** (Filled after the gate
+  run, in the follow-up ledger commit, as in Steps 1-3.)
+- **Owner's-editor rule.** The GUI proof ran only as the
+  lane's own isolated `lumen-phase3-gui` processes on
+  primo; no live editor or terminal session was attached,
+  and no driver process was left running (verified at
+  landing).
+- **Residual line (Step 4).** NOT DONE, by name: the
+  phase's closing grill and torogao's Step 3/4 are outside
+  this lane; SS8(a) keeper still = Owner's eye, not
+  claimed; Phase 2 carried residuals NOT absorbed (pointer
+  gizmo drag for rigs, node canvases, timeline surfaces
+  stay named residuals per SPEC SS1); gate (c) ZZZ partial
+  legs and full-body A10.1 legs stand as recorded in
+  Step 3; the pre-existing `lumen-engine` SPIR-V freeze
+  failure is reported at the workspace gate as
+  pre-existing if it fires — no fix folded in.
+
 ## Reconciliation vs torogao ledger
 
 At opening, lumen trails torogao on: editor existence (none vs

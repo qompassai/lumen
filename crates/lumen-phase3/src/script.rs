@@ -4,9 +4,20 @@
 //!   set_level <n>
 //!   stroke <tool> <cx> <cy> <cz> <radius> <strength> [level <n>]
 //!   undo | redo
+//! Step 4 lines (identical on every face; they issue the
+//! ordinary commands — the census does not grow):
+//!   render <w> <h>            -> frame sha256/bytes/covered of the current state
+//!   render-to <w> <h> <path>  -> same line; also writes the BMP frame
+//!   pointer <tool> <radius> <strength> <x,y;x,y;...>   -> capture at the
+//!        fixed VIEW_W x VIEW_H viewport and issue the sculpt command
+//!   pointer-capture <tool> <radius> <strength> <x,y;...> -> the recorded
+//!        stroke as JSON, no issuance (replay source: stroke-json)
+//!   stroke-json <json>        -> issue the sculpt command from recorded
+//!        stroke data alone (no pointer read)
 //! A `stroke` line builds a one-centre stroke (samples along a
 //! short deterministic path) — the same data on every face.
 use crate::mesh::{MeshCommand, MeshEditor, RepairCommand, RetopoCommand, Stroke, StrokeSample, Tool, UvCommand, sphere_fixture};
+use crate::viewport::{VIEW_H, VIEW_W, Viewport, capture_pointer_stroke, covered_pixels, frame_hash, render_frame};
 
 fn num<T: std::str::FromStr>(s: &str, what: &str) -> Result<T, String> {
     s.parse::<T>()
@@ -24,10 +35,36 @@ pub fn tool_from(name: &str) -> Result<Tool, String> {
         other => return Err(format!("MeshUnknownTool: {other:?}")),
     })
 }
+fn parse_points(txt: &str) -> Result<Vec<(f32, f32)>, String> {
+    if txt.is_empty() {
+        return Ok(Vec::new());
+    }
+    txt.split(';')
+        .map(|pair| {
+            let mut it = pair.split(',');
+            let x: f32 = num(it.next().unwrap_or(""), "pointer x")?;
+            let y: f32 = num(it.next().unwrap_or(""), "pointer y")?;
+            Ok((x, y))
+        })
+        .collect()
+}
 pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String, String>> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
         return None;
+    }
+    // stroke-json carries a whole recorded stroke as JSON data
+    // (may contain no whitespace, but take the line remainder
+    // verbatim regardless).
+    if let Some(json) = line.strip_prefix("stroke-json ") {
+        let result = (|| -> Result<String, String> {
+            let stroke: Stroke = serde_json::from_str(json.trim())
+                .map_err(|e| format!("MeshBadStroke: {e}"))?;
+            ed.as_mut()
+                .ok_or("MeshNoDocument")?
+                .execute(&MeshCommand::Sculpt(stroke))
+        })();
+        return Some(result);
     }
     let parts: Vec<&str> = line.split_whitespace().collect();
     let result = (|| -> Result<String, String> {
@@ -46,6 +83,44 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
             "doc-hash" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.doc.hash()),
             "op-log" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.op_log.join(";")),
             "viewport" => Ok(ed.as_ref().ok_or("MeshNoDocument")?.viewport_model()),
+            "render" | "render-to" => {
+                let e = ed.as_ref().ok_or("MeshNoDocument")?;
+                let w: usize = num(parts.get(1).copied().unwrap_or("320"), "render width")?;
+                let h: usize = num(parts.get(2).copied().unwrap_or("320"), "render height")?;
+                if w == 0 || h == 0 || w > 4096 || h > 4096 {
+                    return Err(format!("RenderBadSize: {w}x{h}"));
+                }
+                let frame = render_frame(&e.doc, w, h);
+                let line_out = format!(
+                    "frame sha256={} bytes={} covered={}",
+                    frame_hash(&frame),
+                    frame.len(),
+                    covered_pixels(&frame)
+                );
+                if parts[0] == "render-to" {
+                    let path = parts.get(3).copied().ok_or("MeshBadArity: render-to <w> <h> <path>")?;
+                    std::fs::write(path, &frame)
+                        .map_err(|e2| format!("RenderWriteFailed: {path}: {e2}"))?;
+                }
+                Ok(line_out)
+            }
+            "pointer" | "pointer-capture" => {
+                let e = ed.as_mut().ok_or("MeshNoDocument")?;
+                if parts.len() < 5 {
+                    return Err("MeshBadArity: pointer <tool> <radius> <strength> <x,y;...>".into());
+                }
+                let tool = tool_from(parts[1])?;
+                let radius: f32 = num(parts[2], "radius")?;
+                let strength: f32 = num(parts[3], "strength")?;
+                let points = parse_points(parts[4])?;
+                let vp = Viewport::for_doc(&e.doc, VIEW_W, VIEW_H);
+                let stroke = capture_pointer_stroke(&e.doc, &vp, tool, &points, radius, strength)?;
+                if parts[0] == "pointer-capture" {
+                    serde_json::to_string(&stroke).map_err(|e2| format!("MeshBadStroke: {e2}"))
+                } else {
+                    e.execute(&MeshCommand::Sculpt(stroke))
+                }
+            }
             "set_level" => {
                 if parts.len() != 2 {
                     return Err("MeshBadArity: set_level <n>".into());

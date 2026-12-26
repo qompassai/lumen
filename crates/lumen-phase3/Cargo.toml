@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
-description = "lumen Phase 3 Steps 1-2: mesh command core + multiresolution stack on the Phase 2 command stack — mesh document/section, stroke data model (seven brushes at every built level), mesh.sculpt.set_level, delta undo records, per-section incremental digest under lumen's ruled identity (canonical-byte identity + relational reproduction). Lumen's own implementation; no code shared with torogao."
+description = "lumen Phase 3 Steps 1-4: mesh command core + multiresolution stack + retopo/UV/repair + rasterised viewport and pointer stroke path on the Phase 2 command stack — mesh document/section, stroke data model (seven brushes at every built level), mesh.sculpt.set_level, delta undo records, per-section incremental digest under lumen's ruled identity (canonical-byte identity + relational reproduction), census 27 on every face. Lumen's own implementation; no code shared with torogao."
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
