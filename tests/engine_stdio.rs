@@ -1,11 +1,13 @@
 //! Engine stdio gates (U1-U3): the modern-era server serves
-//! the twelve `engine_*` tools (29 registered tools total),
-//! drives a full session over stdio, and refuses a missing
-//! rig with a typed refusal instead of a panic.
+//! the twelve `engine_*` tools on the full registered
+//! surface, drives a full session over stdio, and refuses a
+//! missing rig with a typed refusal instead of a panic.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
+
+mod common;
 
 const META: &str = r#""_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "engine-test", "version": "0"}, "io.modelcontextprotocol/clientCapabilities": {}}"#;
 
@@ -147,7 +149,7 @@ const ENGINE_TOOLS: [&str; 12] = [
 ];
 
 #[test]
-fn tools_list_serves_32_tools_with_the_12_engine_names() {
+fn tools_list_serves_the_registered_surface_with_the_12_engine_names() {
     let project = temp_dir("list");
     let mut server = RawServer::spawn(&project);
     let frames = server.exchange(&[tools_list(1)], 1);
@@ -155,11 +157,20 @@ fn tools_list_serves_32_tools_with_the_12_engine_names() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 38, "tools/list serves 38 tools: {tools:?}");
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("tool name"))
         .collect();
+    // The served surface is the registered surface, derived
+    // from the live server by the harness (tests/common) — no
+    // hand-kept count here (ponytail audit L-P1, 2026-12-25).
+    let mut sorted: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        common::registered_tool_names(),
+        "tools/list serves exactly the registered surface: {tools:?}"
+    );
     for engine_tool in ENGINE_TOOLS {
         assert!(
             names.contains(&engine_tool),

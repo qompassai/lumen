@@ -131,51 +131,18 @@ fn stdio_tools_list_includes_style_ops() {
     let tools = replies[0]["result"]["tools"]
         .as_array()
         .expect("tools array");
-    let mut names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
-    names.sort_unstable();
-    assert_eq!(
-        names,
-        [
-            "bevy_discover",
-            "canon_convert",
-            "canon_gate",
-            "canon_generate",
-            "canon_resolve",
-            "cel_census",
-            "cel_render",
-            "engine_capture",
-            "engine_clip_load",
-            "engine_deliver_asset",
-            "engine_face_state",
-            "engine_pose",
-            "engine_seek",
-            "engine_session_close",
-            "engine_session_freeze",
-            "engine_session_open",
-            "engine_session_replay",
-            "engine_session_status",
-            "engine_step",
-            "hf_dataset_upload",
-            "lumen_img2img",
-            "lumen_ingest_clip",
-            "lumen_models",
-            "lumen_status",
-            "lumen_txt2img",
-            "run_wave_declare_card_offer",
-            "run_wave_declare_config",
-            "run_wave_declare_wave_table",
-            "shot_execute",
-            "shot_timing_check",
-            "shot_timing_preset",
-            "sprite_info",
-            "sprite_motion_run",
-            "style_apply",
-            "style_list",
-            "validate_atlas",
-            "vrm_grade",
-            "vrm_inspect"
-        ]
-    );
+    let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
+    // This suite's surface contract is the two style ops. The
+    // full registered list is derived from the live server and
+    // asserted where the surface itself is the subject
+    // (tests/profiles.rs, via tests/common) — not restated
+    // here (ponytail audit L-P1, 2026-12-25).
+    for op in ["style_list", "style_apply"] {
+        assert!(
+            names.contains(&op),
+            "tools/list must include {op}: {names:?}"
+        );
+    }
 }
 
 #[test]

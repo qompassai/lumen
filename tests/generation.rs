@@ -34,6 +34,8 @@ use std::time::Duration;
 use lumen::generation::admission::sha256_bytes;
 use serde_json::{Value, json};
 
+mod common;
+
 const STDIO_REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 
 fn modern_meta() -> Value {
@@ -256,20 +258,24 @@ fn fold_tools_list_matches_both_baselines() {
     // B2 (D-292/D-312): the canon tools (canon_resolve, canon_gate,
     // canon_generate) are additive on top of the folded surface;
     // 1.0.0 (R-607) adds canon_convert as the fourth canon tool.
+    // The folded session serves the whole registered surface:
+    // the harness derives that set from the live server
+    // (tests/common), so this census pins no count or list of
+    // it (ponytail audit L-P1, 2026-12-25; the count this assert
+    // replaces was a hand-kept arithmetic history of every
+    // landing since the fold).
     // The 11 fold-baseline tools below must still match byte-for-byte
     // (the generation tools' fixture entries carry the lane-gate
     // `lane` property — the one ruled divergence, see the header).
+    let mut names: Vec<String> = tools
+        .iter()
+        .map(|t| t["name"].as_str().expect("tool name").to_string())
+        .collect();
+    names.sort();
     assert_eq!(
-        tools.len(),
-        38,
-        "folded surface 7 + 4, plus 4 canon tools (B2 + R-607), \
-         plus hf_dataset_upload (Decision 24 re-registration), \
-         plus 12 engine tools (U1 + U2 + U3 + engine-session/1 \
-         records, dual-usability rewrite #11, 2026-12-01), \
-         plus lumen_ingest_clip (C-03 S7 parity wiring, 2026-11-30), \
-         plus 3 run_wave_declare_* tools (M-41 lumen mirror, 2026-12-07), \n         plus sprite_motion_run (G-38 host wiring, 2026-12-20), \
-         plus cel_render and cel_census (SK-0702 cel capability, 2026-12-24), \
-         plus shot_timing_check and shot_timing_preset (anime-studio intake Phase 3, 2026-12-25) plus shot_execute (Q1 shot execution binding, 2026-12-25)"
+        names,
+        common::registered_tool_names(),
+        "the folded session must serve exactly the registered surface"
     );
     let baseline: Value =
         serde_json::from_str(include_str!("fixtures/generation-baseline-tools.json"))

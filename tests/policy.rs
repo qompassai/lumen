@@ -17,46 +17,11 @@ use lumen::policy::{
 };
 use serde_json::{Map, Value, json};
 
-const REGISTERED: &[&str] = &[
-    "lumen_img2img",
-    "lumen_ingest_clip",
-    "lumen_models",
-    "lumen_status",
-    "lumen_txt2img",
-    "run_wave_declare_card_offer",
-    "run_wave_declare_config",
-    "run_wave_declare_wave_table",
-    "shot_timing_check",
-    "shot_timing_preset",
-    "shot_execute",
-    "bevy_discover",
-    "canon_convert",
-    "canon_gate",
-    "canon_generate",
-    "canon_resolve",
-    "cel_census",
-    "cel_render",
-    "hf_dataset_upload",
-    "sprite_info",
-    "sprite_motion_run",
-    "style_apply",
-    "style_list",
-    "validate_atlas",
-    "vrm_grade",
-    "vrm_inspect",
-    "engine_capture",
-    "engine_clip_load",
-    "engine_deliver_asset",
-    "engine_face_state",
-    "engine_pose",
-    "engine_seek",
-    "engine_session_close",
-    "engine_session_freeze",
-    "engine_session_open",
-    "engine_session_replay",
-    "engine_session_status",
-    "engine_step",
-];
+// The registered surface is derived from the live server by
+// the test harness (tests/common): `policy::check` runs against
+// what the binary actually serves, never a hand-copied list
+// (ponytail audit L-P1, 2026-12-25).
+mod common;
 const STDIO_REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 
 fn default_policy() -> Policy {
@@ -206,12 +171,13 @@ fn reply_text(reply: &Value) -> String {
 
 #[test]
 fn ok_default_policy_passes_check_for_registered_and_library_tools() {
-    let report = policy::check(&default_policy(), REGISTERED);
+    let report = policy::check(&default_policy(), &common::registered_tool_refs());
     assert!(report.problems.is_empty(), "{:?}", report.problems);
     // check() unions the two lists (style ops sit in both since D2:
     // registered on stdio AND library tools), so the expectation is the
     // union size, not the sum.
-    let expected: std::collections::BTreeSet<&str> = REGISTERED
+    let registered = common::registered_tool_refs();
+    let expected: std::collections::BTreeSet<&str> = registered
         .iter()
         .chain(LIBRARY_TOOLS.iter())
         .copied()
@@ -382,7 +348,10 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 38"));
+    assert!(out.contains(&format!(
+        "registered tools: {}",
+        common::registered_tool_names().len()
+    )));
 }
 
 #[test]
@@ -413,7 +382,7 @@ fn ok_stdio_server_runs_allowed_call() {
 #[test]
 fn adv_check_fails_on_registered_tool_without_labels() {
     let policy = Policy::from_toml_str(&policy_without_sprite_info_labels()).expect("loads");
-    let report = policy::check(&policy, REGISTERED);
+    let report = policy::check(&policy, &common::registered_tool_refs());
     assert_eq!(
         report.problems,
         vec!["tool `sprite_info` has no labels".to_string()]
@@ -422,7 +391,7 @@ fn adv_check_fails_on_registered_tool_without_labels() {
     let r = Session::new().admit(&policy, "sprite_info", Some(&args(json!({"path":"a.png"}))));
     assert_eq!(denied_rule(r), policy::RULE_UNLABELED_TOOL);
     // A newly registered tool with no labels also fails check.
-    let mut registered = REGISTERED.to_vec();
+    let mut registered = common::registered_tool_refs();
     registered.push("export_wasm4_cart");
     let report = policy::check(&default_policy(), &registered);
     assert_eq!(
@@ -437,7 +406,10 @@ fn adv_check_flags_unknown_tool_labels_and_rule_typos() {
         "tools = [\"run_lua_script\"]",
         "tools = [\"run_lua_scirpt\"]",
     ) + "\n[tools.sprite_infoo]\nreads = [\"low\"]\nsink = \"trusted\"\n";
-    let report = policy::check(&Policy::from_toml_str(&text).expect("loads"), REGISTERED);
+    let report = policy::check(
+        &Policy::from_toml_str(&text).expect("loads"),
+        &common::registered_tool_refs(),
+    );
     assert_eq!(
         report.problems,
         vec![
