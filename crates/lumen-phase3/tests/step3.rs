@@ -6,7 +6,7 @@
 //! degenerate retopo targets, tie attacks.
 use lumen_phase3::fixtures::factory_fixture_sha256;
 use lumen_phase3::mesh::*;
-use lumen_phase3::script::run_line;
+use lumen_phase3::script::{mcp_call, run_line};
 use lumen_phase3::step3::shape_census;
 
 fn doc(positions: Vec<[f32; 3]>, faces: Vec<Vec<u32>>) -> MeshDoc {
@@ -422,33 +422,34 @@ fn step3_script_faces_agree() {
 }
 
 #[test]
-fn mcp_step3_live_call() {
-    use std::io::Write;
-    let mcp = env!("CARGO_BIN_EXE_lumen-phase3-mcp");
-    let mut child = std::process::Command::new(mcp)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    {
-        let stdin = child.stdin.as_mut().unwrap();
-        writeln!(stdin, "{}", serde_json::json!({"method":"tools/call","name":"mesh.repair.weld",
-            "arguments":{"command":{"Weld":{"epsilon":0.0}}}})).unwrap();
-        writeln!(stdin, "{}", serde_json::json!({"method":"tools/call","name":"mesh.uv.pack",
-            "arguments":{"command":{"Pack":{"margin":0.01,"target_resolution":2048}}}})).unwrap();
-        // Name/command mismatch must be refused by name.
-        writeln!(stdin, "{}", serde_json::json!({"method":"tools/call","name":"mesh.repair.weld",
-            "arguments":{"command":{"MakeManifold":null}}})).unwrap();
-    }
-    let out = child.wait_with_output().unwrap();
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut lines = text.lines();
-    let call: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    assert!(call.get("result").is_some(), "{call}");
-    let call2: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    assert!(call2.get("result").is_some(), "{call2}");
-    let bad: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    assert!(bad.to_string().contains("MeshCommandMismatch"), "{bad}");
+fn dispatch_step3_live_call() {
+    // The MCP face retired with the root fold-in (2026-12-25):
+    // the root `lumen` server serves this stack through its
+    // mesh_call tool, dispatching through the same mcp_call
+    // driven here, over the fixture document the retired face
+    // started from. The frames and verdicts are the retired
+    // process test's own.
+    let mut ed: Option<MeshEditor> = Some(MeshEditor::new(sphere_fixture(1800)));
+    let call = mcp_call(
+        &mut ed,
+        "mesh.repair.weld",
+        &serde_json::json!({"command":{"Weld":{"epsilon":0.0}}}),
+    );
+    assert!(call.is_ok(), "{call:?}");
+    let call2 = mcp_call(
+        &mut ed,
+        "mesh.uv.pack",
+        &serde_json::json!({"command":{"Pack":{"margin":0.01,"target_resolution":2048}}}),
+    );
+    assert!(call2.is_ok(), "{call2:?}");
+    // Name/command mismatch must be refused by name.
+    let bad = mcp_call(
+        &mut ed,
+        "mesh.repair.weld",
+        &serde_json::json!({"command":{"MakeManifold":null}}),
+    );
+    let bad = bad.expect_err("mismatched command refuses");
+    assert!(bad.contains("MeshCommandMismatch"), "{bad}");
 }
 
 // ---------- fixture pin ----------

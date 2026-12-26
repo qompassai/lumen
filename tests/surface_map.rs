@@ -21,6 +21,7 @@ const END: &str = "<!-- END GENERATED SURFACE TABLES -->";
 
 const DUAL: &str = "ruled dual-face (rewrite #5, shared face function)";
 const STATEFUL: &str = "ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD)";
+const PHASE_STACK: &str = "ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD)";
 const A2A_DUAL: &str = "ruled A2A-dual (2026-10-18 decision); no CLI face";
 const CLI_LEGACY: &str = "CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4)";
 const COMMISSIONED: &str =
@@ -165,6 +166,9 @@ fn reason(
         }
         if verb.starts_with("engine_") {
             return STATEFUL.to_string();
+        }
+        if matches!(verb, "phase1_call" | "editor_call" | "mesh_call") {
+            return PHASE_STACK.to_string();
         }
         panic!("unclassified MCP-only verb: {verb}");
     }

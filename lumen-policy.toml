@@ -188,6 +188,21 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Phase command stacks folded into the root server (2026-12-25,
+# ponytail audit L-G1/L-P3): in-process dispatch over documents
+# the caller supplies; no file I/O, no paths, no egress.
+[tools.phase1_call]
+reads = ["low"]
+sink = "trusted"
+
+[tools.editor_call]
+reads = ["low"]
+sink = "trusted"
+
+[tools.mesh_call]
+reads = ["low"]
+sink = "trusted"
+
 [tools.bevy_discover]
 reads = ["low"]
 sink = "brp"

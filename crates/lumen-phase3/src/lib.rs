@@ -12,8 +12,10 @@
 //! `lumen-phase3-gui` (Step 4: rasterised viewport over the
 //! current document state + pointer stroke path issuing the
 //! ordinary sculpt commands — see `viewport`),
-//! `lumen-phase3-mcp` (tools over the same stack; tool census
-//! == command census).
+//! `lumen-phase3-mcp` retired 2026-12-25: the root `lumen`
+//! server serves this stack through its `mesh_call` tool
+//! (the fold-in, ponytail audit L-G1/L-P3) — tools over the
+//! same stack, there; tool census == command census.
 
 pub mod audit;
 pub mod fixtures;

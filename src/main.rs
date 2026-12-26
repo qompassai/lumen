@@ -52,6 +52,17 @@
 //! complete registered surface. Tool definitions are identical
 //! under both profiles; the profile only selects which registered
 //! tools are listed and callable.
+//!
+//! As of 2026-12-25 the Phase 1/2/3 command stacks are folded in
+//! (ponytail audit L-G1/L-P3): `phase1_call`, `editor_call`, and
+//! `mesh_call` dispatch the three stacks' censuses (4 + 8 + 27
+//! commands) over the crates' own face functions, with the
+//! stacks' state held in this process (see the fields on
+//! `Lumen`). The stacks' separate MCP face binaries
+//! (lumen-phase2-mcp, lumen-phase3-mcp) retire with this fold;
+//! their CLI/TUI/GUI faces stay in their crates as the by-hand
+//! surface. The three dispatch tools are stateful single-face,
+//! for the same cause as the engine session tools above.
 
 #![forbid(unsafe_code)]
 
@@ -834,6 +845,20 @@ pub struct Lumen {
     /// canon state the server keeps, it is append-only evidence
     /// for the view, and no tool result reads it.
     canon_roll: Arc<std::sync::Mutex<std::collections::VecDeque<serde_json::Value>>>,
+    /// The Phase 1 capability stack (fold-in, 2026-12-25): the
+    /// one command stack `phase1_call` executes against, so the
+    /// op-log is continuous per server process, as on the
+    /// crate's CLI/TUI/GUI faces.
+    phase1_stack: Arc<std::sync::Mutex<lumen_phase1::CommandStack>>,
+    /// The Phase 2 editor document (fold-in, 2026-12-25): the
+    /// one `Editor` `editor_call` dispatches against, the state
+    /// the retired lumen-phase2-mcp face held per process.
+    editor_doc: Arc<std::sync::Mutex<lumen_phase2::Editor>>,
+    /// The Phase 3 mesh document (fold-in, 2026-12-25): the one
+    /// `MeshEditor` `mesh_call` dispatches against, seeded with
+    /// the deterministic fixture the retired lumen-phase3-mcp
+    /// face started from.
+    mesh_doc: Arc<std::sync::Mutex<Option<lumen_phase3::MeshEditor>>>,
 }
 
 /// How many canon outcomes the Apps view's roll retains.
@@ -939,6 +964,19 @@ pub struct CanonGenerateRequest {
     pub params: CanonParamsRequest,
     pub inputs: Vec<CanonInputRequest>,
     pub outputs: Option<Vec<CanonOutputRequest>>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct PhaseCallRequest {
+    /// The command name on the phase stack, exactly as the tool
+    /// description's census spells it — or "capabilities", which
+    /// returns the stack's census.
+    pub name: String,
+    /// The command's JSON arguments, in the shape the stack's
+    /// own faces take. Omit for argument-free commands (the
+    /// stacks' undo/redo commands).
+    #[serde(default)]
+    pub arguments: serde_json::Value,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -1576,6 +1614,119 @@ fn shot_execute_face(req: &ShotExecuteReq) -> Result<String, String> {
     }
 }
 
+/// The spec document text out of a phase1_call argument object
+/// (fold-in, 2026-12-25): a free function, not a closure, so the
+/// returned reference elides to the argument object lifetime.
+fn phase1_spec_text(args: &serde_json::Value) -> Result<&str, String> {
+    args.get("spec")
+        .ok_or_else(|| "Phase1MissingArg: spec".to_string())?
+        .as_str()
+        .ok_or_else(|| "Phase1BadArgType: spec".to_string())
+}
+
+/// Phase 1 capability core (fold-in, 2026-12-25): parse the
+/// caller's document into the named command and execute it on
+/// the server's shared stack. The argument shapes are the stack
+/// script faces' own, with the document supplied inline instead
+/// of by path: spec.validate / register.check / blend.compile
+/// take {"spec": "<document text>"}; ik.solve takes the IK
+/// document itself. Parse refusals render as the script faces
+/// render them; command refusals keep the core's names.
+fn phase1_call_face(
+    stack: &mut lumen_phase1::CommandStack,
+    name: &str,
+    args: &serde_json::Value,
+) -> Result<String, String> {
+    use lumen_phase1::{BlendSpec, Command, ProductionSpec};
+    if name == "capabilities" {
+        return Ok(ok_json(&serde_json::json!({
+            "capabilities": lumen_phase1::CAPABILITIES,
+        })));
+    }
+    let cmd = match name {
+        "spec.validate" | "register.check" => {
+            let spec = ProductionSpec::parse(phase1_spec_text(args)?).map_err(err_json)?;
+            if name == "spec.validate" {
+                Command::ValidateSpec(spec)
+            } else {
+                Command::CheckRegister(spec)
+            }
+        }
+        "blend.compile" => {
+            let spec = BlendSpec::parse(phase1_spec_text(args)?).map_err(err_json)?;
+            Command::CompileBlend(spec)
+        }
+        "ik.solve" => {
+            #[derive(serde::Deserialize)]
+            struct IkDoc {
+                kind: String,
+                #[serde(default)]
+                two_bone: Option<lumen_phase1::ik::TwoBoneConstraint>,
+                #[serde(default)]
+                chain: Option<lumen_phase1::ik::ChainConstraint>,
+            }
+            let doc: IkDoc = serde_json::from_value(args.clone())
+                .map_err(|e| err_json(format!("ik doc does not parse: {e}")))?;
+            match doc.kind.as_str() {
+                "two-bone" => Command::SolveTwoBone(
+                    doc.two_bone
+                        .ok_or_else(|| err_json("ik doc missing \"two_bone\""))?,
+                ),
+                "chain" => Command::SolveChain(
+                    doc.chain
+                        .ok_or_else(|| err_json("ik doc missing \"chain\""))?,
+                ),
+                other => return Err(err_json(format!("unknown ik kind {other:?}"))),
+            }
+        }
+        other => return Err(err_json(format!("Phase1UnknownTool: {other:?}"))),
+    };
+    match stack.execute(&cmd) {
+        Ok(outcome) => Ok(ok_json(&outcome)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+/// Phase 2 editor stack (fold-in, 2026-12-25): dispatch through
+/// the crate's own MCP mapping, the function the retired
+/// lumen-phase2-mcp face looped over. A successful command
+/// returns the editor document's hash, as on that face.
+fn editor_call_face(
+    ed: &mut lumen_phase2::Editor,
+    name: &str,
+    args: &serde_json::Value,
+) -> Result<String, String> {
+    if name == "capabilities" {
+        return Ok(ok_json(&serde_json::json!({
+            "capabilities": lumen_phase2::CAPABILITIES,
+        })));
+    }
+    match lumen_phase2::script::mcp_call(ed, name, args) {
+        Ok(hash) => Ok(ok_json(&serde_json::json!({ "result": hash }))),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+/// Phase 3 mesh stack (fold-in, 2026-12-25): dispatch through
+/// the crate's own MCP mapping, the function the retired
+/// lumen-phase3-mcp face looped over. A successful command
+/// returns the mesh document's hash, as on that face.
+fn mesh_call_face(
+    ed: &mut Option<lumen_phase3::MeshEditor>,
+    name: &str,
+    args: &serde_json::Value,
+) -> Result<String, String> {
+    if name == "capabilities" {
+        return Ok(ok_json(&serde_json::json!({
+            "capabilities": lumen_phase3::CAPABILITIES,
+        })));
+    }
+    match lumen_phase3::script::mcp_call(ed, name, args) {
+        Ok(hash) => Ok(ok_json(&serde_json::json!({ "result": hash }))),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 fn sprite_info_face(root: &Path, path: &str) -> Result<String, String> {
     match sprite_info(root, path) {
         Ok(info) => Ok(ok_json(&info)),
@@ -1722,6 +1873,22 @@ impl Lumen {
         if let Some(route) = tool_router.map.get_mut("engine_session_status") {
             route.attr.meta = Some(app::tool_ui_meta());
         }
+        // Phase fold-in (2026-12-25): each dispatch tool's served
+        // description carries its stack's command census verbatim,
+        // taken from the crate's CAPABILITIES constant here at
+        // construction, so the served census cannot drift from
+        // the stack the tool dispatches to.
+        for (tool, census) in [
+            ("phase1_call", lumen_phase1::CAPABILITIES.as_slice()),
+            ("editor_call", lumen_phase2::CAPABILITIES.as_slice()),
+            ("mesh_call", lumen_phase3::CAPABILITIES.as_slice()),
+        ] {
+            if let Some(route) = tool_router.map.get_mut(tool) {
+                let base = route.attr.description.take().unwrap_or_default();
+                route.attr.description =
+                    Some(format!("{base} Command census: {}.", census.join(", ")).into());
+            }
+        }
         Self {
             tool_router,
             profile,
@@ -1732,6 +1899,11 @@ impl Lumen {
                 next_id: 1,
                 sessions: std::collections::BTreeMap::new(),
             })),
+            phase1_stack: Arc::new(std::sync::Mutex::new(lumen_phase1::CommandStack::new())),
+            editor_doc: Arc::new(std::sync::Mutex::new(lumen_phase2::Editor::new())),
+            mesh_doc: Arc::new(std::sync::Mutex::new(Some(lumen_phase3::MeshEditor::new(
+                lumen_phase3::sphere_fixture(1800),
+            )))),
         }
     }
 
@@ -1843,6 +2015,51 @@ impl Lumen {
     )]
     fn shot_execute(&self, Parameters(req): Parameters<ShotExecuteReq>) -> String {
         shot_execute_face(&req).unwrap_or_else(|rendered| rendered)
+    }
+
+    // Phase command-stack fold-in (2026-12-25, ponytail audit
+    // L-G1/L-P3): the Phase 1 capability core, the Phase 2 editor
+    // stack, and the Phase 3 mesh stack, served by the root
+    // server over the crates' own face functions. Stateful
+    // single-face: the stacks' documents live in this server
+    // process, the state the retired phase MCP faces held.
+    #[tool(
+        description = "Dispatch one Phase 1 capability-core command (lumen-phase1: register-elected production specs, the deterministic blending compiler, spec-level IK) on the server's shared command stack, and return the command outcome: the canonical artefact and its SHA-256. spec.validate and register.check take arguments {\"spec\": \"<production spec document text>\"}; blend.compile takes {\"spec\": \"<blend spec document text>\"}; ik.solve takes the IK document itself as arguments ({\"kind\": \"two-bone\", \"two_bone\": {...}} or {\"kind\": \"chain\", \"chain\": {...}}). The name \"capabilities\" returns the stack's census. Refusals are by name."
+    )]
+    fn phase1_call(&self, Parameters(req): Parameters<PhaseCallRequest>) -> String {
+        let mut stack = match self.phase1_stack.lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                return err_json("Phase1SessionUnavailable: command stack lock poisoned");
+            }
+        };
+        phase1_call_face(&mut stack, &req.name, &req.arguments).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Dispatch one Phase 2 editor command (lumen-phase2: gizmo/weight-paint/corrective/IK authoring over the Phase 1 core) against the editor document held by this server process, and return the document hash after the command. Arguments are the command's own JSON fields, exactly as the stack's faces take them (e.g. editor.weight-paint takes {\"vertex\": 7, \"bone\": \"shoulder.L\", \"weight_milli\": 750}); editor.undo and editor.redo take no arguments. The name \"capabilities\" returns the stack's census. Refusals are by name, and a refused command never mutates the document."
+    )]
+    fn editor_call(&self, Parameters(req): Parameters<PhaseCallRequest>) -> String {
+        let mut ed = match self.editor_doc.lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                return err_json("EditorSessionUnavailable: editor document lock poisoned");
+            }
+        };
+        editor_call_face(&mut ed, &req.name, &req.arguments).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Dispatch one Phase 3 mesh command (lumen-phase3: multiresolution sculpt, bounded repair, retopo, UV) against the mesh document held by this server process — seeded at launch with the stack's deterministic 1,800-vertex fixture, the retired lumen-phase3-mcp face's starting document — and return the document hash after the command. Arguments are the command's own JSON fields, exactly as the stack's faces take them (mesh.sculpt.* take {\"stroke\": {...}}, mesh.sculpt.set_level takes {\"level\": n}, the repair/retopo/UV families take {\"command\": {...}}); mesh.undo and mesh.redo take no arguments. The name \"capabilities\" returns the stack's census. Refusals are by name."
+    )]
+    fn mesh_call(&self, Parameters(req): Parameters<PhaseCallRequest>) -> String {
+        let mut ed = match self.mesh_doc.lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                return err_json("MeshSessionUnavailable: mesh document lock poisoned");
+            }
+        };
+        mesh_call_face(&mut ed, &req.name, &req.arguments).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(

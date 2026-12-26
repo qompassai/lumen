@@ -67,6 +67,12 @@ STATEFUL = (
     "server process; a CLI invocation is a fresh process per command "
     "(LUMEN-PARITY-RECORD)"
 )
+PHASE_STACK = (
+    "ruled single-face (stateful command-stack fold-in, 2026-12-25): the "
+    "Phase 1/2/3 command stacks' state lives inside one server process; "
+    "the stacks' by-hand faces are their own CLI/TUI/GUI binaries in "
+    "their crates (LUMEN-PARITY-RECORD)"
+)
 A2A_DUAL = "ruled A2A-dual (2026-10-18 decision); no CLI face"
 CLI_LEGACY = (
     "CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; "
@@ -183,6 +189,8 @@ def reason(verb, mcp_set, cli_path, a2a_cap):
             return f"MCP-only at this ref; previously unruled -- CLI {COMMISSIONED} (T3)"
         if verb.startswith("engine_"):
             return STATEFUL
+        if verb in ("phase1_call", "editor_call", "mesh_call"):
+            return PHASE_STACK
         raise AssertionError(f"unclassified MCP-only verb: {verb}")
     if cli_path:
         return CLI_LEGACY

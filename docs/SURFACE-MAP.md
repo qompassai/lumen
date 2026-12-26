@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 38; CLI leaf faces of the `lumen` binary 31; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 111.
+Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 31; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 114.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -146,6 +146,7 @@ Counts: MCP tools 38; CLI leaf faces of the `lumen` binary 31; standalone CLI ve
 | `dream_ambient` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
 | `dream_text` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
 | `dream_transition` | -- | -- | yes | A2A-only dream-automation verb: no MCP counterpart -- ruled by this map (T4) |
+| `editor_call` | yes | -- | -- | ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD) |
 | `engine` | -- | `engine` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `engine_capture` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_clip_load` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
@@ -186,12 +187,14 @@ Counts: MCP tools 38; CLI leaf faces of the `lumen` binary 31; standalone CLI ve
 | `lumen_models` | yes | `gen models` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `lumen_status` | yes | `gen status` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `lumen_txt2img` | yes | `gen txt2-img` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `mesh_call` | yes | -- | -- | ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD) |
 | `new_sprite` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `pack` | -- | `pack` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `palette_apply` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `palette_extract` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `palette_presets` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `palette_ramp` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `phase1_call` | yes | -- | -- | ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD) |
 | `pmx_census` | -- | `pmx_census` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
 | `pmx_convert` | -- | `pmx_convert` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
 | `policy check` | -- | `policy check` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |

@@ -82,6 +82,13 @@ asefile = "0.3"
 # (crates/sprite-motion-core) — from src/sprite_motion.rs.
 lumen-sprite-motion = { path = "crates/lumen-sprite-motion" }
 sprite-motion-core = { path = "crates/sprite-motion-core" }
+# Phase command-stack fold-in (2026-12-25, ponytail audit L-G1/L-P3):
+# the root package drives lumen's own Phase 1/2/3 command-stack
+# crates from src/main.rs; the stacks' MCP faces fold into the
+# root server as the phase1_call / editor_call / mesh_call tools.
+lumen-phase1 = { path = "crates/lumen-phase1" }
+lumen-phase2 = { path = "crates/lumen-phase2" }
+lumen-phase3 = { path = "crates/lumen-phase3" }
 rectangle-pack = "0.4"
 imageproc = "0.25"
 clap = { version = "4", features = ["derive"] }

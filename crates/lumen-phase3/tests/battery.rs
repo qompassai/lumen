@@ -2,7 +2,7 @@
 //! symmetry, manifold/topology invariance, mask interaction,
 //! delta bound, undo/redo relational reproduction.
 use lumen_phase3::mesh::*;
-use lumen_phase3::script::run_line;
+use lumen_phase3::script::{mcp_call, run_line};
 
 fn run_script_faces(script: &str) -> Vec<String> {
     let mut outs = Vec::new();
@@ -119,35 +119,37 @@ fn cross_process_continuity_via_binaries() {
 }
 
 #[test]
-fn mcp_census_equals_command_census() {
-    use std::io::Write;
-    let mcp = env!("CARGO_BIN_EXE_lumen-phase3-mcp");
-    let mut child = std::process::Command::new(mcp)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    {
-        let stdin = child.stdin.as_mut().unwrap();
-        writeln!(stdin, "{{\"method\":\"tools/list\"}}").unwrap();
-        let stroke = serde_json::json!({"tool":"Draw","samples":[{"pos":[1.0,0.3,0.0],"radius":0.35,"strength":0.4}],
-            "radius_curve":[[0.0,1.0],[1.0,1.0]],"strength_curve":[[0.0,1.0],[1.0,1.0]],"falloff":"Smooth",
-            "seed":7,"symmetry":"None","level":0,"sign":1.0,"mask_target":1.0});
-        writeln!(stdin, "{}", serde_json::json!({"method":"tools/call","name":"mesh.sculpt.draw","arguments":{"stroke":stroke}})).unwrap();
+fn dispatch_census_matches_command_census() {
+    // The MCP face retired with the root fold-in (2026-12-25):
+    // the root `lumen` server now serves this stack through its
+    // mesh_call tool, dispatching through the same mcp_call
+    // driven here, over a document seeded with the same fixture
+    // the retired face started from. The census contract is
+    // unchanged: every census name routes to a command (never
+    // MeshUnknownTool), an unknown name refuses by name, and a
+    // live call returns the doc hash.
+    let mut ed: Option<MeshEditor> = Some(MeshEditor::new(sphere_fixture(1800)));
+    for name in CAPABILITIES {
+        let routed = mcp_call(&mut ed, name, &serde_json::json!({}));
+        assert!(
+            !matches!(&routed, Err(e) if e.starts_with("MeshUnknownTool")),
+            "{name} must route through the dispatch: {routed:?}"
+        );
     }
-    let out = child.wait_with_output().unwrap();
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut lines = text.lines();
-    let list: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    let tools: Vec<&str> = list["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|v| v.as_str().unwrap())
-        .collect();
-    assert_eq!(tools, CAPABILITIES.to_vec());
-    let call: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    assert!(call.get("result").is_some(), "{call}");
+    let unknown = mcp_call(&mut ed, "mesh.bogus", &serde_json::json!({}));
+    assert!(
+        matches!(&unknown, Err(e) if e.starts_with("MeshUnknownTool")),
+        "unknown name refuses by name: {unknown:?}"
+    );
+    let stroke = serde_json::json!({"tool":"Draw","samples":[{"pos":[1.0,0.3,0.0],"radius":0.35,"strength":0.4}],
+        "radius_curve":[[0.0,1.0],[1.0,1.0]],"strength_curve":[[0.0,1.0],[1.0,1.0]],"falloff":"Smooth",
+        "seed":7,"symmetry":"None","level":0,"sign":1.0,"mask_target":1.0});
+    let call = mcp_call(
+        &mut ed,
+        "mesh.sculpt.draw",
+        &serde_json::json!({"stroke": stroke}),
+    );
+    assert!(call.is_ok(), "dispatch call returns the doc hash: {call:?}");
 }
 
 #[test]

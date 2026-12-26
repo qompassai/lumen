@@ -15,8 +15,11 @@
 //! Faces: library (code), `lumen-phase2-cli`, `lumen-phase2-tui`,
 //! `lumen-phase2-gui` (viewport-MODEL level: gizmo/bone model
 //! as data — the rasterised viewport is NOT claimed and returns
-//! to the ledger by name), `lumen-phase2-mcp` (tools over the
-//! same stack; tool census == command census).
+//! to the ledger by name), `lumen-phase2-mcp` retired
+//! 2026-12-25: the root `lumen` server serves this stack
+//! through its `editor_call` tool (the fold-in, ponytail
+//! audit L-G1/L-P3) — tools over the same stack, there;
+//! tool census == command census.
 
 pub mod corpus;
 pub mod editor;
