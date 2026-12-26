@@ -1445,8 +1445,9 @@ fn naga_validate(source: &str) -> ClipResult<(naga::Module, naga::valid::ModuleI
     // (BINDINGS) and `array<f32, 32>` is not a host-shareable
     // uniform stride (STRUCT_LAYOUTS) — while the semantic
     // flags (expressions, blocks, control-flow uniformity,
-    // constants) accept it and the SPIR-V writer emits
-    // deterministically.
+    // constants) accept it. (SPIR-V emission determinism is
+    // pinned separately, in `spirv_options`: naga's default
+    // writer flags are profile-dependent.)
     let flags = naga::valid::ValidationFlags::all()
         - naga::valid::ValidationFlags::BINDINGS
         - naga::valid::ValidationFlags::STRUCT_LAYOUTS;
@@ -1461,23 +1462,44 @@ fn naga_validate(source: &str) -> ClipResult<(naga::Module, naga::valid::ModuleI
     Ok((module, info))
 }
 
+/// The SPIR-V writer options the freeze hash is defined
+/// over. Never `Options::default()` alone: naga 30.0.2's
+/// default adds `WriterFlags::DEBUG` only when the consuming
+/// binary is compiled with debug assertions (naga's
+/// `back/spv/mod.rs`, `impl Default for Options`), so the
+/// default stream differs by build profile — the DEBUG
+/// stream carries `OpName` words the other lacks (301 vs
+/// 262 words on the frozen golden module) and the two
+/// streams hash differently. That was the recurring
+/// `TG-CLIP-FREEZE-SPIRV-MISMATCH` failure: torogao-format
+/// recorded its golden from a debug-assertions build, and
+/// every release-profile gate here emitted the other
+/// stream. The freeze contract is cross-profile, so the
+/// flags are pinned with DEBUG always set — the golden
+/// stream — in both profiles.
+fn spirv_options() -> naga::back::spv::Options<'static> {
+    let mut options = naga::back::spv::Options::default();
+    options.flags |= naga::back::spv::WriterFlags::DEBUG;
+    options
+}
+
 /// The SPIR-V hash of one shader module's source: Naga parse
 /// and validation, SPIR-V emission by the pinned writer
-/// (naga 30.0.2, default options), and the SHA-256 of the
-/// emitted words as a little-endian u32 byte stream. The
-/// hash is defined only across that pinned writer version;
-/// a Naga upgrade is a format event (the registry entry for
-/// `torogao-motion-clip/2`), on either engine's side.
+/// (naga 30.0.2, pinned options — see `spirv_options`), and
+/// the SHA-256 of the emitted words as a little-endian u32
+/// byte stream. The hash is defined only across that pinned
+/// writer version; a Naga upgrade is a format event (the
+/// registry entry for `torogao-motion-clip/2`), on either
+/// engine's side.
 pub fn shader_spirv_sha256(source: &str) -> ClipResult<String> {
     let (module, info) = naga_validate(source)?;
     let words =
-        naga::back::spv::write_vec(&module, &info, &naga::back::spv::Options::default(), None)
-            .map_err(|error| {
-                ClipError::new(
-                    "TG-CLIP-SHADER-NAGA",
-                    format!("SPIR-V emission failed: {error}"),
-                )
-            })?;
+        naga::back::spv::write_vec(&module, &info, &spirv_options(), None).map_err(|error| {
+            ClipError::new(
+                "TG-CLIP-SHADER-NAGA",
+                format!("SPIR-V emission failed: {error}"),
+            )
+        })?;
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in words {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -1677,6 +1699,44 @@ mod tests {
         assert_eq!(
             freeze_hash(&doc),
             "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        );
+    }
+
+    /// The frozen golden module's WGSL, byte for byte as
+    /// torogao-format froze it (the same source the
+    /// `clip_shader_naga` integration fixture carries).
+    const GOLDEN_WGSL: &str = "// Hair flutter: a tick-driven wave over the skinned vertex,\n// scaled by the clip's Flutter parameter. The tick is the\n// only time this module ever reads.\nvar<uniform> tick: u32;\nvar<uniform> param_Flutter: f32;\nvar<uniform> joint_matrices: array<mat4x4<f32>, 64>;\nvar<uniform> morph_weights: array<f32, 32>;\nfn flutter_phase() -> f32 {\n  return f32(tick % 48u) / 48.0 * param_Flutter;\n}\n";
+
+    /// Regression for the recurring release-gate failure
+    /// (`TG-CLIP-FREEZE-SPIRV-MISMATCH` at every Phase 3
+    /// gate): naga's default SPIR-V writer flags add
+    /// `WriterFlags::DEBUG` only under debug assertions, so
+    /// an unpinned emission hashes differently in release.
+    /// The pinned options must carry DEBUG in every profile,
+    /// and the golden module must emit the golden stream —
+    /// 301 words, torogao-format's recorded hash — in every
+    /// profile. This test runs in the release gate, which is
+    /// where the failure lived.
+    #[test]
+    fn spirv_emission_is_pinned_to_the_golden_stream_in_every_profile() {
+        assert!(
+            spirv_options()
+                .flags
+                .contains(naga::back::spv::WriterFlags::DEBUG),
+            "the freeze hash is defined over the DEBUG stream; the pin must hold it"
+        );
+        let (module, info) = naga_validate(GOLDEN_WGSL).expect("the golden module validates");
+        let words = naga::back::spv::write_vec(&module, &info, &spirv_options(), None)
+            .expect("the golden module emits SPIR-V");
+        assert_eq!(
+            words.len(),
+            301,
+            "the golden stream is 301 words (the release-default stream is 262)"
+        );
+        assert_eq!(
+            shader_spirv_sha256(GOLDEN_WGSL).expect("the golden module hashes"),
+            "0ce49337190556e02d54b187937bef82420e3ec29dfbfb9261557809c58e4c2c",
+            "the SPIR-V hash reproduces torogao-format's recorded golden in this profile"
         );
     }
 
