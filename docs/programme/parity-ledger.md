@@ -682,8 +682,22 @@ are the verification of record.
   per-level buffers, test-pinned), plus the Step 1
   adversarial suite unchanged in shape (its level refusal
   is now `StrokeUnbuiltLevel`, the Step 2 name for the
-  same refusal). (viii) Broker full-workspace gate: see
-  the landing account for the gate of record.
+  same refusal). (viii) Broker full-workspace gate: primo heavy broker
+  (one job at a time, 12 GiB floor, job-id
+  `engine-phase3-lumen-step2-fullgate-20261225`; gate
+  script byte-verified before submission: 552 B, sha256
+  `f422e6f315fcaad488ce7d0c8bfac7225ea71e5332edd9c4af1f2db7bc27294b`,
+  the `--workspace` form with CARGO_TARGET_DIR + TMPDIR on
+  bulk2 because primo root was 100% full): **269 suites,
+  1,759 passed / 1 failed / 12 ignored**, exit 101 on the
+  one failure - `lumen-engine` clip_shader_naga
+  (`torogao_frozen_shader_clip_validates_and_its_hashes_reproduce`,
+  SPIR-V freeze reproduction), the known pre-existing
+  failure: **proven pre-existing this landing** by
+  reproducing it identically on unmodified base `67d8ec8`
+  in a bulk2 worktree, in a crate this step does not touch.
+  It is reported as pre-existing, not a regression, and no
+  fix for it was folded into this step.
 - **Environment note (recorded, not a code defect).** Primo
   root was 100% full during this landing (43 MB free); all
   cargo artefacts and test temp state were placed on bulk2
