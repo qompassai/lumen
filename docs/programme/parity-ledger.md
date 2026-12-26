@@ -905,6 +905,21 @@ are the verification of record.
   UvRepairEmptyDefectList; RepairBadEpsilon,
   FillHolesBadBound, FillHolesLoopTooLarge,
   FixNormalsNonManifoldInput.
+- **Broker full-workspace gate.** Primo heavy broker,
+  job-id `engine-phase3-lumen-step3-fullgate-20261225`,
+  12 GiB floor, admitted attempt 1. Gate script
+  byte-verified before submission (289 B, sha256
+  `01bdf92ebf0d0b4dab0f0a2ddb34c351dfe5febf346991367198457dbeb886e2`;
+  `--workspace` form; CARGO_TARGET_DIR + TMPDIR on bulk2):
+  **271 suites, 1,784 passed / 1 failed / 12 ignored**,
+  exit 101 on the one failure — `lumen-engine`
+  `clip_shader_naga`
+  `torogao_frozen_shader_clip_validates_and_its_hashes_reproduce`,
+  the known pre-existing SPIR-V freeze failure, **proven
+  pre-existing this landing** by reproducing it
+  identically on unmodified `a8507b3` (the main tip this
+  landing rebased onto) in a bulk2 worktree, in a crate
+  this step does not touch. No fix folded in.
 - **Artefacts.** In-tree: `crates/lumen-phase3/measure-step3.json`.
   Seat artefacts (primo
   `~/.local/share/pax/engine-phase3-lumen-step1-20261225/step3-artefacts/`):
