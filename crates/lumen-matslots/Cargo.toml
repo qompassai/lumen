@@ -1,0 +1,25 @@
+[package]
+name = "lumen-matslots"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-matslots: semantic material slots (mat_*) plus a baked RGBA Color-ID mask for exported GLB assets — non-destructive per-slot recolor of the exported artefact and the in-engine one-draw-call tint lookup contract, as a pure function reference. Clean-room implementation (2026-12-25 gap commission item 1, lumen tree); works on exported GLBs, never on the factory/spec."
+
+[lib]
+name = "lumen_matslots"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-matslots"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the same
+# freeze-hash discipline the rest of the workspace holds.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.rust]
+unsafe_code = "forbid"
