@@ -41,6 +41,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod automesh;
 pub mod error;
 pub mod evaluate;
 pub mod inp;
@@ -56,6 +57,7 @@ mod raw;
 mod validate;
 mod validate_motion;
 
+pub use automesh::{AutoMesh, PartClass, Placement, auto_mesh, ellipse_squash, place, sphere_turn};
 pub use error::ParseError;
 pub use evaluate::{EvaluatedContribution, MotionPlayer, curve_value_at};
 pub use inp::{ImportError, ImportReport, ImportedPuppet, ImportedTexture, import_inp};
