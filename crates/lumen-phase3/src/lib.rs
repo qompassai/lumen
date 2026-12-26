@@ -14,11 +14,13 @@
 //! `lumen-phase3-mcp` (tools over the same stack; tool census
 //! == command census).
 
+pub mod fixtures;
 pub mod mesh;
 pub mod script;
+pub mod step3;
 
 pub use mesh::{
     CAPABILITIES, Falloff, MAX_LEVEL, MAX_SAMPLES, MAX_TOUCHED, MAX_UNDO, MeshCommand, MeshDoc,
-    MeshEditor,
+    MeshEditor, RepairCommand, RetopoCommand, UvCommand,
     Stroke, StrokeSample, Symmetry, Tool, sphere_fixture, stroke_script,
 };

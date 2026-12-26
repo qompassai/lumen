@@ -6,7 +6,7 @@
 //!   undo | redo
 //! A `stroke` line builds a one-centre stroke (samples along a
 //! short deterministic path) — the same data on every face.
-use crate::mesh::{MeshCommand, MeshEditor, Stroke, StrokeSample, Tool, sphere_fixture};
+use crate::mesh::{MeshCommand, MeshEditor, RepairCommand, RetopoCommand, Stroke, StrokeSample, Tool, UvCommand, sphere_fixture};
 
 fn num<T: std::str::FromStr>(s: &str, what: &str) -> Result<T, String> {
     s.parse::<T>()
@@ -111,6 +111,79 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
                     .ok_or("MeshNoDocument")?
                     .execute(&MeshCommand::Sculpt(s))
             }
+            "head-fixture" => {
+                let (e, _lvl) = crate::fixtures::base_head_fixture();
+                let h = e.doc.hash();
+                *ed = Some(e);
+                Ok(h)
+            }
+            "zzz-fixture" => {
+                let e = MeshEditor::new(crate::fixtures::zzz_reference());
+                let h = e.doc.hash();
+                *ed = Some(e);
+                Ok(h)
+            }
+            "repair" => {
+                let e = ed.as_mut().ok_or("MeshNoDocument")?;
+                let cmd = match parts.get(1).copied().unwrap_or("") {
+                    "merge_duplicates" => RepairCommand::MergeDuplicates { epsilon: num(parts.get(2).copied().unwrap_or("0"), "epsilon")? },
+                    "weld" => RepairCommand::Weld { epsilon: num(parts.get(2).copied().unwrap_or("0"), "epsilon")? },
+                    "fill_holes" => RepairCommand::FillHoles { max_loop: num(parts.get(2).copied().unwrap_or("1024"), "max_loop")? },
+                    "remove_degenerate" => RepairCommand::RemoveDegenerate { epsilon: num(parts.get(2).copied().unwrap_or("0"), "epsilon")? },
+                    "fix_normals" => RepairCommand::FixNormals,
+                    "make_manifold" => RepairCommand::MakeManifold,
+                    other => return Err(format!("MeshUnknownCommand: repair {other:?}")),
+                };
+                e.execute(&MeshCommand::Repair(cmd))
+            }
+            "retopo" => {
+                let e = ed.as_mut().ok_or("MeshNoDocument")?;
+                let cmd = match parts.get(1).copied().unwrap_or("") {
+                    "begin" => RetopoCommand::Begin { source_name: parts.get(2).copied().unwrap_or("source").to_string() },
+                    "project" => RetopoCommand::Project,
+                    "quad_patch" => RetopoCommand::QuadPatch {
+                        seed: [num(parts[2], "sx")?, num(parts[3], "sy")?, num(parts[4], "sz")?],
+                        rows: num(parts[5], "rows")?, cols: num(parts[6], "cols")?,
+                        span_u: num(parts[7], "span_u")?, span_v: num(parts[8], "span_v")?,
+                    },
+                    "quad_extend" => RetopoCommand::QuadExtend { rows: num(parts.get(2).copied().unwrap_or("1"), "rows")? },
+                    "relax" => RetopoCommand::Relax { iterations: num(parts.get(2).copied().unwrap_or("1"), "iterations")? },
+                    "commit" => RetopoCommand::Commit,
+                    other => return Err(format!("MeshUnknownCommand: retopo {other:?}")),
+                };
+                e.execute(&MeshCommand::Retopo(cmd))
+            }
+            "uv" => {
+                let e = ed.as_mut().ok_or("MeshNoDocument")?;
+                let parse_edges = |txt: &str| -> Result<Vec<[u32; 2]>, String> {
+                    if txt.is_empty() { return Ok(Vec::new()); }
+                    txt.split(',').map(|pair| {
+                        let mut it = pair.split(':');
+                        let a: u32 = num(it.next().unwrap_or(""), "edge a")?;
+                        let b: u32 = num(it.next().unwrap_or(""), "edge b")?;
+                        Ok([a, b])
+                    }).collect()
+                };
+                let cmd = match parts.get(1).copied().unwrap_or("") {
+                    "seam_mark" => UvCommand::SeamMark { edges: parse_edges(parts.get(2).copied().unwrap_or(""))? },
+                    "seam_clear" => {
+                        if parts.get(2).copied() == Some("all") {
+                            UvCommand::SeamClear { edges: Vec::new(), all: true }
+                        } else {
+                            UvCommand::SeamClear { edges: parse_edges(parts.get(2).copied().unwrap_or(""))?, all: false }
+                        }
+                    }
+                    "unwrap" => UvCommand::Unwrap { iterations: num(parts.get(2).copied().unwrap_or("0"), "iterations")? },
+                    "pack" => UvCommand::Pack { margin: num(parts.get(2).copied().unwrap_or("0.01"), "margin")?,
+                        target_resolution: num(parts.get(3).copied().unwrap_or("2048"), "target_resolution")? },
+                    "repair" => UvCommand::Repair {
+                        defects: parts.get(2).copied().unwrap_or("").split(',').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect(),
+                        overlap_groups: Vec::new(),
+                    },
+                    other => return Err(format!("MeshUnknownCommand: uv {other:?}")),
+                };
+                e.execute(&MeshCommand::Uv(cmd))
+            }
             other => Err(format!("MeshUnknownCommand: {other:?}")),
         }
     })();
@@ -145,6 +218,33 @@ pub fn mcp_call(
             .as_mut()
             .ok_or("MeshNoDocument")?
             .execute(&MeshCommand::SetLevel(lvl as u8));
+    }
+    if name.starts_with("mesh.repair.") {
+        let rc: RepairCommand = serde_json::from_value(
+            args.get("command").cloned().unwrap_or(serde_json::Value::Null))
+            .map_err(|e| format!("MeshBadRepairCommand: {e}"))?;
+        if rc.name() != name {
+            return Err(format!("MeshCommandMismatch: call {name} with {:?}", rc.name()));
+        }
+        return ed.as_mut().ok_or("MeshNoDocument")?.execute(&MeshCommand::Repair(rc));
+    }
+    if name.starts_with("mesh.retopo.") {
+        let rc: RetopoCommand = serde_json::from_value(
+            args.get("command").cloned().unwrap_or(serde_json::Value::Null))
+            .map_err(|e| format!("MeshBadRetopoCommand: {e}"))?;
+        if rc.name() != name {
+            return Err(format!("MeshCommandMismatch: call {name} with {:?}", rc.name()));
+        }
+        return ed.as_mut().ok_or("MeshNoDocument")?.execute(&MeshCommand::Retopo(rc));
+    }
+    if name.starts_with("mesh.uv.") {
+        let uc: UvCommand = serde_json::from_value(
+            args.get("command").cloned().unwrap_or(serde_json::Value::Null))
+            .map_err(|e| format!("MeshBadUvCommand: {e}"))?;
+        if uc.name() != name {
+            return Err(format!("MeshCommandMismatch: call {name} with {:?}", uc.name()));
+        }
+        return ed.as_mut().ok_or("MeshNoDocument")?.execute(&MeshCommand::Uv(uc));
     }
     let tool = match name {
         "mesh.sculpt.draw" => Tool::Draw,

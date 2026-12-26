@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const CAPABILITIES: [&str; 10] = [
+pub const CAPABILITIES: [&str; 27] = [
     "mesh.sculpt.set_level",
     "mesh.sculpt.draw",
     "mesh.sculpt.smooth",
@@ -27,6 +27,23 @@ pub const CAPABILITIES: [&str; 10] = [
     "mesh.sculpt.inflate",
     "mesh.sculpt.scrape",
     "mesh.sculpt.mask",
+    "mesh.repair.merge_duplicates",
+    "mesh.repair.weld",
+    "mesh.repair.fill_holes",
+    "mesh.repair.remove_degenerate",
+    "mesh.repair.fix_normals",
+    "mesh.repair.make_manifold",
+    "mesh.retopo.begin",
+    "mesh.retopo.project",
+    "mesh.retopo.quad_patch",
+    "mesh.retopo.quad_extend",
+    "mesh.retopo.relax",
+    "mesh.retopo.commit",
+    "mesh.uv.seam_mark",
+    "mesh.uv.seam_clear",
+    "mesh.uv.unwrap",
+    "mesh.uv.pack",
+    "mesh.uv.repair",
     "mesh.undo",
     "mesh.redo",
 ];
@@ -263,13 +280,16 @@ pub struct StoredLevel {
     pub mask: Vec<f32>,
     pub skin_bones: Vec<[u32; 4]>,
     pub skin_weights: Vec<[f32; 4]>,
+    /// Step 3: UV seam list carried per level (active level's
+    /// seams live in MeshDoc::seams; other levels park theirs here).
+    pub seams: Vec<[u32; 2]>,
     pub accs: [[u64; 4]; 5],
 }
 impl StoredLevel {
     fn empty() -> Self {
         StoredLevel { positions: Vec::new(), faces: Vec::new(), uv: Vec::new(),
             mask: Vec::new(), skin_bones: Vec::new(), skin_weights: Vec::new(),
-            accs: [[0; 4]; 5] }
+            seams: Vec::new(), accs: [[0; 4]; 5] }
     }
 }
 fn section_accs(positions: &[[f32; 3]], faces: &[Vec<u32>], uv: &[[f32; 2]],
@@ -305,6 +325,10 @@ pub struct MeshDoc {
     /// Step 2 multiresolution stack: one slot per level; the
     /// active level's slot is the empty placeholder and its
     /// buffers are the fields above.
+    /// Step 3 (SPEC SS6): UV seam edges on the active level,
+    /// as sorted vertex pairs, kept in index order.
+    #[serde(default)]
+    pub seams: Vec<[u32; 2]>,
     pub levels: Vec<StoredLevel>,
     pub active_level: usize,
     #[serde(skip)]
@@ -395,6 +419,7 @@ impl MeshDoc {
             mask,
             skin_bones,
             skin_weights,
+            seams: Vec::new(),
             levels: vec![StoredLevel::empty()],
             active_level: 0,
             digest: MeshDigest::default(),
@@ -407,7 +432,7 @@ impl MeshDoc {
         doc.refresh_digest();
         Ok(doc)
     }
-    fn build_caches(&mut self) {
+    pub(crate) fn build_caches(&mut self) {
         let n = self.positions.len();
         self.neighbours = vec![Vec::new(); n];
         self.vert_faces = vec![Vec::new(); n];
@@ -469,8 +494,14 @@ impl MeshDoc {
         format!("{:x}", h.finalize())
     }
     pub fn refresh_digest(&mut self) {
-        let a = section_accs(&self.positions, &self.faces, &self.uv, &self.mask,
+        let mut a = section_accs(&self.positions, &self.faces, &self.uv, &self.mask,
             &self.skin_bones, &self.skin_weights);
+        // Step 3: seams are document data (SPEC SS6) — folded
+        // into the topology section accumulator after the faces.
+        for (i, e) in self.seams.iter().enumerate() {
+            let b: Vec<u8> = e.iter().flat_map(|x| x.to_be_bytes()).collect();
+            acc_add(&mut a[1], &indexed_leaf(self.faces.len() + i, &b));
+        }
         let mut d = MeshDigest { valid: true, positions: a[0], topology: a[1],
             uv: a[2], mask: a[3], weights: a[4], hash: String::new() };
         d.recompose();
@@ -518,6 +549,7 @@ impl MeshDoc {
             mask: std::mem::take(&mut self.mask),
             skin_bones: std::mem::take(&mut self.skin_bones),
             skin_weights: std::mem::take(&mut self.skin_weights),
+            seams: std::mem::take(&mut self.seams),
             accs: [self.digest.positions, self.digest.topology, self.digest.uv,
                    self.digest.mask, self.digest.weights],
         };
@@ -530,6 +562,7 @@ impl MeshDoc {
         self.mask = next.mask;
         self.skin_bones = next.skin_bones;
         self.skin_weights = next.skin_weights;
+        self.seams = next.seams;
         self.active_level = lvl;
         self.build_caches();
         let mut d = MeshDigest { valid: true, positions: next.accs[0], topology: next.accs[1],
@@ -627,7 +660,7 @@ impl MeshDoc {
         }
         let accs = section_accs(&pos, &faces, &uv, &mask, &bones, &weights);
         self.levels.push(StoredLevel { positions: pos, faces, uv, mask,
-            skin_bones: bones, skin_weights: weights, accs });
+            skin_bones: bones, skin_weights: weights, seams: Vec::new(), accs });
     }
     pub fn hash(&self) -> String {
         self.digest.hash.clone()
@@ -639,6 +672,18 @@ impl MeshDoc {
     }
     pub fn vertex_count(&self) -> usize {
         self.positions.len()
+    }
+    /// Vertex normals (derived cache, area-weighted, face-index
+    /// order — the mesh.repair.fix_normals recomputation target).
+    pub fn vertex_normals(&self) -> &[[f32; 3]] {
+        &self.normals
+    }
+    /// Recompute derived caches + full digest from content
+    /// (topology/whole-document commands; digest equivalence is
+    /// by construction on this path).
+    pub fn rebuild_all(&mut self) {
+        self.build_caches();
+        self.refresh_digest();
     }
 
     fn grid_candidates(&self, centre: [f32; 3], radius: f32) -> Vec<u32> {
@@ -670,10 +715,91 @@ impl MeshDoc {
     }
 }
 
+/// Step 3 bounded repair set (SPEC SS6 — the list is closed).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RepairCommand {
+    MergeDuplicates { epsilon: f32 },
+    Weld { epsilon: f32 },
+    FillHoles { max_loop: usize },
+    RemoveDegenerate { epsilon: f32 },
+    FixNormals,
+    MakeManifold,
+}
+impl RepairCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            RepairCommand::MergeDuplicates { .. } => "mesh.repair.merge_duplicates",
+            RepairCommand::Weld { .. } => "mesh.repair.weld",
+            RepairCommand::FillHoles { .. } => "mesh.repair.fill_holes",
+            RepairCommand::RemoveDegenerate { .. } => "mesh.repair.remove_degenerate",
+            RepairCommand::FixNormals => "mesh.repair.fix_normals",
+            RepairCommand::MakeManifold => "mesh.repair.make_manifold",
+        }
+    }
+}
+
+/// Step 3 retopo commands (SPEC SS5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RetopoCommand {
+    Begin { source_name: String },
+    Project,
+    QuadPatch { seed: [f32; 3], rows: u32, cols: u32, span_u: f32, span_v: f32 },
+    QuadExtend { rows: u32 },
+    Relax { iterations: u32 },
+    Commit,
+}
+impl RetopoCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            RetopoCommand::Begin { .. } => "mesh.retopo.begin",
+            RetopoCommand::Project => "mesh.retopo.project",
+            RetopoCommand::QuadPatch { .. } => "mesh.retopo.quad_patch",
+            RetopoCommand::QuadExtend { .. } => "mesh.retopo.quad_extend",
+            RetopoCommand::Relax { .. } => "mesh.retopo.relax",
+            RetopoCommand::Commit => "mesh.retopo.commit",
+        }
+    }
+}
+
+/// Step 3 UV commands (SPEC SS6). Repair defect classes are
+/// named strings: "flipped" | "overlap" | "out_of_range";
+/// overlap_groups lists face-index groups allowed to overlap.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum UvCommand {
+    SeamMark { edges: Vec<[u32; 2]> },
+    SeamClear { edges: Vec<[u32; 2]>, all: bool },
+    Unwrap { iterations: u32 },
+    Pack { margin: f32, target_resolution: u32 },
+    Repair { defects: Vec<String>, overlap_groups: Vec<Vec<u32>> },
+}
+impl UvCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            UvCommand::SeamMark { .. } => "mesh.uv.seam_mark",
+            UvCommand::SeamClear { .. } => "mesh.uv.seam_clear",
+            UvCommand::Unwrap { .. } => "mesh.uv.unwrap",
+            UvCommand::Pack { .. } => "mesh.uv.pack",
+            UvCommand::Repair { .. } => "mesh.uv.repair",
+        }
+    }
+}
+
+/// An open retopo session (SPEC SS5): a named source mesh and
+/// the target document being built against it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetopoSession {
+    pub source_name: String,
+    pub source: MeshDoc,
+    pub target: MeshDoc,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MeshCommand {
     Sculpt(Stroke),
     SetLevel(u8),
+    Repair(RepairCommand),
+    Retopo(RetopoCommand),
+    Uv(UvCommand),
     Undo,
     Redo,
 }
@@ -700,14 +826,50 @@ impl DeltaRecord {
     }
 }
 
+/// Delta record for Step 3 commands (SS2.2.1): the before-image
+/// of exactly the sections the command touches. Topology and
+/// whole-document commands snapshot the document section set;
+/// UV-only commands record per-vertex UV before-images; seam
+/// commands record the seam list; retopo commands record the
+/// session. Redo re-executes the pure command from its data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GenericDelta {
+    pub cmd: MeshCommand,
+    pub before_doc: Option<Box<MeshDoc>>,
+    pub before_uv: Option<Vec<(u32, [f32; 2])>>,
+    pub before_seams: Option<Vec<[u32; 2]>>,
+    pub before_retopo: Option<Option<Box<RetopoSession>>>,
+}
+impl GenericDelta {
+    pub fn new(cmd: MeshCommand) -> Self {
+        GenericDelta { cmd, before_doc: None, before_uv: None,
+            before_seams: None, before_retopo: None }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum UndoEntry {
+    Stroke(DeltaRecord),
+    Generic(GenericDelta),
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RedoEntry {
+    Stroke(Stroke),
+    Generic(MeshCommand),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeshEditor {
     pub doc: MeshDoc,
     // Undo/redo stacks ARE serialised: the state file is the
     // cross-process continuity route (a second process resumes
     // and undoes the first's strokes).
-    undo: Vec<DeltaRecord>,
-    redo: Vec<Stroke>,
+    undo: Vec<UndoEntry>,
+    redo: Vec<RedoEntry>,
+    /// Step 3: the open retopo session, if any (serialised for
+    /// the same cross-process continuity).
+    #[serde(default)]
+    pub retopo: Option<Box<RetopoSession>>,
     pub op_log: Vec<String>,
     /// Delta bytes of the most recent sculpt command (gate iii).
     pub last_delta_bytes: usize,
@@ -719,6 +881,7 @@ impl MeshEditor {
             doc,
             undo: Vec::new(),
             redo: Vec::new(),
+            retopo: None,
             op_log: Vec::new(),
             last_delta_bytes: 0,
             last_touched: 0,
@@ -739,9 +902,30 @@ impl MeshEditor {
                 if self.undo.len() >= MAX_UNDO {
                     self.undo.remove(0);
                 }
-                self.undo.push(rec);
+                self.undo.push(UndoEntry::Stroke(rec));
                 self.redo.clear();
                 self.op_log.push(stroke.tool.name().to_string());
+                Ok(self.doc.hash())
+            }
+            MeshCommand::Repair(rc) => {
+                let name = rc.name();
+                let d = crate::step3::apply_repair(self, rc)?;
+                self.push_generic(d);
+                self.op_log.push(name.to_string());
+                Ok(self.doc.hash())
+            }
+            MeshCommand::Retopo(rc) => {
+                let name = rc.name();
+                let d = crate::step3::apply_retopo(self, rc)?;
+                self.push_generic(d);
+                self.op_log.push(name.to_string());
+                Ok(self.doc.hash())
+            }
+            MeshCommand::Uv(uc) => {
+                let name = uc.name();
+                let d = crate::step3::apply_uv(self, uc)?;
+                self.push_generic(d);
+                self.op_log.push(name.to_string());
                 Ok(self.doc.hash())
             }
         }
@@ -763,8 +947,40 @@ impl MeshEditor {
         self.op_log.push("mesh.sculpt.set_level".into());
         Ok(self.doc.hash())
     }
+    fn push_generic(&mut self, d: GenericDelta) {
+        if self.undo.len() >= MAX_UNDO {
+            self.undo.remove(0);
+        }
+        self.undo.push(UndoEntry::Generic(d));
+        self.redo.clear();
+    }
     fn apply_undo(&mut self) -> Result<String, String> {
-        let rec = self.undo.pop().ok_or("MeshNothingToUndo")?;
+        let entry = self.undo.pop().ok_or("MeshNothingToUndo")?;
+        let rec = match entry {
+            UndoEntry::Generic(d) => {
+                let cmd = d.cmd.clone();
+                if let Some(doc) = d.before_doc {
+                    self.doc = *doc;
+                }
+                if let Some(uvs) = d.before_uv {
+                    for (v, old) in uvs {
+                        self.doc.uv[v as usize] = old;
+                    }
+                }
+                if let Some(seams) = d.before_seams {
+                    self.doc.seams = seams;
+                }
+                if let Some(sess) = d.before_retopo {
+                    self.retopo = sess;
+                }
+                self.doc.build_caches();
+                self.doc.refresh_digest();
+                self.redo.push(RedoEntry::Generic(cmd));
+                self.op_log.push("mesh.undo".into());
+                return Ok(self.doc.hash());
+            }
+            UndoEntry::Stroke(rec) => rec,
+        };
         // Undo restores the record's own level (disjoint buffers:
         // strokes at other levels are untouched by construction).
         if (rec.level as usize) != self.doc.active_level {
@@ -776,20 +992,46 @@ impl MeshEditor {
             self.doc.grid_move(v, cur, old_pos);
         }
         self.refresh_normals_around(&rec.touched.iter().map(|t| t.0).collect::<Vec<_>>());
-        self.redo.push(rec.stroke);
+        self.redo.push(RedoEntry::Stroke(rec.stroke));
         self.op_log.push("mesh.undo".into());
         Ok(self.doc.hash())
     }
     fn apply_redo(&mut self) -> Result<String, String> {
-        let stroke = self.redo.pop().ok_or("MeshNothingToRedo")?;
-        // Redo re-executes the pure command from its data (SS2.2.1).
-        let rec = self.apply_stroke(&stroke)?;
-        if self.undo.len() >= MAX_UNDO {
-            self.undo.remove(0);
+        let entry = self.redo.pop().ok_or("MeshNothingToRedo")?;
+        match entry {
+            RedoEntry::Generic(cmd) => {
+                // Redo re-executes the pure command from its data.
+                let d = match &cmd {
+                    MeshCommand::Repair(rc) => crate::step3::apply_repair(self, rc)?,
+                    MeshCommand::Retopo(rc) => crate::step3::apply_retopo(self, rc)?,
+                    MeshCommand::Uv(uc) => crate::step3::apply_uv(self, uc)?,
+                    _ => return Err("MeshBadRedoEntry".into()),
+                };
+                let name = match &cmd {
+                    MeshCommand::Repair(rc) => rc.name(),
+                    MeshCommand::Retopo(rc) => rc.name(),
+                    MeshCommand::Uv(uc) => uc.name(),
+                    _ => unreachable!(),
+                };
+                if self.undo.len() >= MAX_UNDO {
+                    self.undo.remove(0);
+                }
+                self.undo.push(UndoEntry::Generic(d));
+                self.op_log.push(name.to_string());
+                self.op_log.push("mesh.redo".into());
+                Ok(self.doc.hash())
+            }
+            RedoEntry::Stroke(stroke) => {
+                // Redo re-executes the pure command from its data (SS2.2.1).
+                let rec = self.apply_stroke(&stroke)?;
+                if self.undo.len() >= MAX_UNDO {
+                    self.undo.remove(0);
+                }
+                self.undo.push(UndoEntry::Stroke(rec));
+                self.op_log.push("mesh.redo".into());
+                Ok(self.doc.hash())
+            }
         }
-        self.undo.push(rec);
-        self.op_log.push("mesh.redo".into());
-        Ok(self.doc.hash())
     }
     /// Update one vertex's position+mask with incremental digest.
     fn update_entry(&mut self, v: usize, new_pos: [f32; 3], new_mask: f32) {

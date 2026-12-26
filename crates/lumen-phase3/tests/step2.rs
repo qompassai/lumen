@@ -206,7 +206,7 @@ fn cross_process_continuity_across_level_switch() {
 
 #[test]
 fn census_grows_by_set_level_on_all_faces() {
-    assert_eq!(CAPABILITIES.len(), 10);
+    assert_eq!(CAPABILITIES.len(), 27);
     assert!(CAPABILITIES.contains(&"mesh.sculpt.set_level"));
     let mut ed: Option<MeshEditor> = None;
     let mut caps = String::new();

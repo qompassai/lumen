@@ -718,6 +718,211 @@ are the verification of record.
   timeline/dope-sheet/graph visual surfaces). No /opt
   deploy was in this commission.
 
+## Phase 3 — Step 3 (retopo §5, UV §6, bounded repair §6, lumen landing, 2026-12-25)
+
+- **Landed.** Census 10 → 27 commands: the six bounded repair
+  commands (`mesh.repair.{merge_duplicates, weld, fill_holes,
+  remove_degenerate, fix_normals, make_manifold}`), six retopo
+  commands (`mesh.retopo.{begin, project, quad_patch,
+  quad_extend, relax, commit}`), five UV commands
+  (`mesh.uv.{seam_mark, seam_clear, unwrap, pack, repair}`),
+  all on the Phase 2 command stack (execute/undo/redo, op-log,
+  cross-face continuity). Undo generalised:
+  `UndoEntry::{Stroke, Generic}`, redo re-executes the pure
+  command. Census identical on all faces (headless/CLI, TUI,
+  GUI viewport-model, MCP), incl. a live MCP Step 3 call.
+  Scoped suites: battery 9, adversarial 5, digest_equivalence 3,
+  step2 8, step3 25 — 50 passed, 0 failed.
+- **quad_extend formula (of record).** For boundary vertex v,
+  boundary tangent t(v) = normalised sum of the two
+  boundary-edge directions at v; extension direction
+  e(v) = normalise(cross(N(v), t(v))) with N(v) the
+  area-weighted vertex normal, flipped when
+  e(v)·(v − loop_centroid) < 0 so it points away from the
+  patch interior; new vertex = project(v + e(v)·step),
+  step = mean boundary edge length. Extends the
+  first-discovered boundary loop.
+- **Project.** Deterministic closest point (Ericson triangle
+  algorithm), faces in index order, quads as tris (0,1,2)
+  then (0,2,3); strictly-smaller distance wins, so ties keep
+  the lowest face index. Pinned by a doubled-source tie test.
+- **Commit checks.** Refusal `RetopoCommitRefused: failing
+  checks: …` listing `NonManifoldEdges(n)`,
+  `DegenerateFaces(n)`, `QuadRatioBelow95(x)`,
+  `VertexCountAbove8000(n)`.
+- **Cure landed in-step (reproduced first).** Commit counted
+  boundary edges as non-manifold: a 4×6 partial patch
+  (census non-manifold 0, boundary 16) refused as
+  `NonManifoldEdges(16)`, which made every open patch
+  uncommittable and quad_patch/quad_extend dead commands.
+  Commit now refuses on edges with >2 faces only — boundary
+  is manifold-with-boundary, the same ruling make_manifold
+  records. Gate (b) is a closed target (boundary 0), so its
+  numbers are unchanged by the cure.
+- **Cure landed in-step (reproduced first).** Unwrap undo
+  restored only prior UVs onto the seam-split topology;
+  post-undo hash diverged from the pre-unwrap hash. Unwrap
+  is a whole-document command (§2.2.2) and its delta now
+  carries the whole prior document, like make_manifold.
+- **Repair notes.** merge_duplicates and weld share one
+  implementation (quantised-position grouping, eps = 0 is
+  exact bits, survivor = lowest index, buffers compacted in
+  index order, collapsed faces dropped, seams cleared): in
+  this document model weld ≡ merge + re-index. fix_normals
+  is SPEC-pinned to recompute area-weighted vertex normals
+  in face-index order and refuse non-manifold input
+  (`FixNormalsNonManifoldInput`); winding unification is
+  NOT part of it. make_manifold splits >2-face edges and
+  disconnected vertex fans by duplication in index order;
+  boundary edges are left as manifold-with-boundary.
+- **Travelling fixtures (hash-frozen).** The factory base is
+  frozen as a JSON dump at
+  `crates/lumen-phase3/fixtures/factory-base.json`,
+  sha256 `0f53e318c06f54f72a85e4e2ad1d968f1d93d0df3877b388d115a187fed46aa5`
+  (lumen-factory cannot be a path dependency — its own
+  `[workspace]` makes two workspace roots; the dump was
+  produced by a temporary example in the factory tree,
+  run once and deleted, factory tree untouched). Head cage
+  1,044 verts, 72 boundary edges (two 36-vert coincident
+  pole rings) → estate weld (eps 0) → 974 verts →
+  spherical resample (65×130 + 2 poles = 8,452) →
+  set_level 1. **Deviation, named:** subdivision brackets
+  the 34,000-vert working size (16,094 / ~64,376), so the
+  fixture is built by resample and measures **33,802
+  verts** at level 1, not 34,000. Fixture hash
+  `233d74364af03148d04618813775ef4b2918f7c5b2e49d63f26e404d0c0e4b9f`.
+  40-stroke script (all seven brushes, MirrorX, at level 1)
+  replay 5/5; sculpt hash
+  `d0d8671963fcd1f13be41560e59103edff9ff22cc24654e751e1bac8b4bcd5c1`;
+  post-sculpt census: non-manifold 0, boundary 0,
+  degenerate 0, verts unchanged. Symmetry error under
+  MirrorX measured 0.457 of head width over 28,578 paired
+  verts — recorded as measured, pairing method = nearest
+  mirrored vertex; no numeric budget for this leg was
+  confirmed in §8(a). The judged-size still (320×320 BMP,
+  307,254 B) is filed fixture-class in the seat artefacts;
+  the §8(a) keeper verdict is the Owner's eye and is NOT
+  claimed here.
+- **Gate (b) retopo — PASS.** Travelling retopo script only
+  (begin → quad_patch rows 44 cols 80 full spans → relax 2
+  → project → commit): quad ratio **0.9556** (3,440/3,600)
+  ≥ 0.95; verts **3,522** ≤ 8,000; non-manifold edges **0**;
+  degenerate faces **0**; replay **5/5**; hash
+  `99c2ef363244b281a47aad70e9d458681a20f79edcac59a99d5ca0c59da393ac`.
+- **A10 (lumen's own factory implementations, own rigging
+  path).** Legs run on the gate (b) output: joint count
+  **67**; A10.2 census diff **0** (two independent parses
+  compared elementwise); leak **0.0 %** (every vert assigned
+  to Head at weight 1 per the factory skull-pinning rule;
+  non-Head weight mass summed); A10.1 head articulation
+  (LBS yaw about the Head joint at +20°/−15°/+30°) angle
+  errors **[3.05e-5, 3.05e-5, 7.6e-6] degrees**. **Residual
+  by name:** the full-body A10.1 legs (elbow/knee/hip/
+  shoulder/spine angles and the arm→belly leak form)
+  cannot run on a head fixture — named, not claimed, not
+  silently skipped.
+- **Gate (c) UV, head — PASS, all legs.** Density
+  convention (of record): each chart is measured against
+  its own 2048² region atlas — the ZZZ Class A per-region
+  painting convention the budgets were derived from; a
+  single shared atlas cannot reach 8 px/mm on a real-size
+  head. Combined-pack legs (occupancy, overlaps) are
+  measured on the document as packed. 12 charts (index
+  seams on the retopo grid: wrap meridian + meridians at
+  columns 27/53 with pole fans, latitude rings at rows
+  15/22/29). Face chart density **13.73 px/mm** ≥ 8;
+  densities 13.30–18.74 across charts, ratio **1.41** ≤ 4;
+  distortion mean |log2| **0.145** ≤ 0.25, p95 **0.641**
+  ≤ 1.0; flipped **0**; overlaps **0**; occupancy **0.770**
+  ≥ 0.70 at margin 0.01; replay **5/5**. Per-chart honesty:
+  the two relief charts carry the distortion (chart 7 mean
+  0.670 / p95 1.979; chart 10 mean 0.449 / p95 1.192); the
+  aggregate passes because they are a minority of faces.
+- **Gate (c) UV, ZZZ Class A reference — PARTIAL, legs
+  reported as measured.** The reference is a **proxy**,
+  named: no official ZZZ model file exists in the lumen
+  tree (verified by tree search); the reference is the
+  frozen factory base concatenated in factory order,
+  welded, winding-unified, subdivided once: **15,774
+  verts / 31,248 faces — below the Class A band
+  17,673–33,673**, a second named deviation. Winding
+  unification is fixture data preparation, not a repair
+  command: the factory base ships whole segments wound
+  backwards (BFS unification flips exactly 2,000 of
+  31,248 faces; a mis-wound face has negative signed UV
+  area under every embedding, so the zero-flip budget is
+  only meaningful on the unified reference; SPEC pins
+  fix_normals to normal recomputation, so the cure could
+  not live there). Its authored per-part UVs are not
+  usable (24,506/31,784 faces flipped in our convention,
+  mean |log2| 1.173), so the leg genuinely exercises the
+  estate unwrap. Seams: tiered cutting (diameter path for
+  components ≤150 faces; vertex-disjoint quartering above;
+  recursion on charts >250 faces, depth cap 8; sliver
+  merge <4 faces) → 5,949 seam edges, 430 charts.
+  Results: flipped **0** ✓; overlaps **0** ✓; distortion
+  mean **0.227** ≤ 0.25 ✓; p95 **1.068** vs 1.0 ✗;
+  occupancy **0.375** vs 0.70 ✗; body/garment minimum
+  density **1.198 px/mm** vs 2 ✗; density ratio **3,100**
+  vs 4 ✗. The ratio is structurally driven under the
+  pooled convention: mm-scale accessory charts (world
+  area 3e-6 m², near-perfect embeddings) measure density
+  ~840 px/mm against body charts at 0.27–1.2, because the
+  recorded density divides by the chart's own packed long
+  axis — chart size, not embedding quality, sets the
+  extremes. Occupancy is bounded by fill × embedding
+  efficiency over 430 charts; shelf packing measured
+  0.21–0.24, skyline + PCA orientation 0.375. These three
+  legs (and p95) are NOT claimed; they are the measured
+  state of the estate solver on the proxy reference.
+- **Unwrap solver (of record).** Per chart, candidates
+  compete under one lexicographic comparator — fewer
+  flipped faces, then fewer intra-chart overlapping
+  pairs, then lower area-normalised distortion: greedy
+  hinge unfolding; cotangent-harmonic relaxation over the
+  greedy boundary; Tutte rectangle; circle-boundary
+  harmonic; LSCM (2-pin, conjugate gradient on the normal
+  equations, fixed iteration count, no convergence test);
+  area relaxation. Any candidate with flips first passes a
+  flip-monotone relaxation. The overlap term is load
+  bearing: a folded LSCM sheet preserves areas and scores
+  deceptively well (synthetic cap: score 0.39 with 35
+  overlapping pairs; the circle candidate wins the cap
+  cleanly at 0.629). Pack: PCA orientation per chart,
+  one common scale (per-chart normalisation measured
+  worse on the head gate — face density 11.48 → 4.96 —
+  because the recorded per-axis fit is anisotropic),
+  skyline placement in chart-index order, width from a
+  fixed candidate list by best fill.
+- **Refusals by name (pinned by tests).** RetopoNoSession,
+  RetopoSessionAlreadyOpen, RetopoTargetEmpty,
+  RetopoBadPatchDensity/Span/Seed/ExtendRows/
+  RelaxIterations, RetopoCommitRefused (listing checks);
+  UvSeamVertexOutOfRange, UvSeamEdgeNotInMesh,
+  UvSeamNotMarked, UvSeamBadEdgeList,
+  UvUnwrapClosedMeshNoSeams, UvPackBadMargin,
+  UvPackBadResolution, UvRepairUnknownDefectClass,
+  UvRepairEmptyDefectList; RepairBadEpsilon,
+  FillHolesBadBound, FillHolesLoopTooLarge,
+  FixNormalsNonManifoldInput.
+- **Artefacts.** In-tree: `crates/lumen-phase3/measure-step3.json`.
+  Seat artefacts (primo
+  `~/.local/share/pax/engine-phase3-lumen-step1-20261225/step3-artefacts/`):
+  `measure-step3-raw.json` (full per-chart census),
+  `measure-step3-head.json`, the fixture-class still.
+  Theodolite: zeros UNTESTED — no same-session planted
+  control was run; the claim is not made.
+- **Residual line (Step 3).** NOT DONE, by name: Step 4
+  (later commission, untouched); §8(a) keeper still =
+  Owner's eye, not claimed; Phase 2 carried residuals NOT
+  absorbed; gate (c) ZZZ legs p95 / occupancy /
+  body-density / density-ratio NOT met on the proxy
+  reference (numbers above, not hidden); full-body A10.1
+  legs not run (head fixture, reason above); the known
+  pre-existing `lumen-engine` SPIR-V freeze failure is
+  reported at the workspace gate as pre-existing if it
+  fires — no fix folded in.
+
 ## Reconciliation vs torogao ledger
 
 At opening, lumen trails torogao on: editor existence (none vs
