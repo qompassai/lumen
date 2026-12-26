@@ -253,14 +253,31 @@ def main() -> int:
     pargs = config["args"]
     loaded = {}
     for name, rel in pargs["models"].items():
-        # Mirror the base loader: a snapshot-relative path first,
-        # the raw value second (one decoder names a hub repo whose
-        # snapshot the estate cache holds; offline mode keeps the
-        # resolution local).
-        try:
-            loaded[name] = trellis_models.from_pretrained(str(weights / rel))
-        except Exception:
-            loaded[name] = trellis_models.from_pretrained(rel)
+        # Mirror the base loader: a snapshot-relative path first.
+        # One decoder names a hub repo (org/name/subpath); the
+        # estate weights root holds that repo's mirror under its
+        # bare name, so try that second. The raw hub value is the
+        # last resort and, under offline mode, resolves from the
+        # local cache only — it never downloads.
+        candidates = [str(weights / rel)]
+        parts = rel.split("/")
+        if len(parts) >= 3:
+            candidates.append(
+                str(weights.parent / parts[1] / "/".join(parts[2:]))
+            )
+        candidates.append(rel)
+        last_error = None
+        for candidate in candidates:
+            try:
+                loaded[name] = trellis_models.from_pretrained(candidate)
+                break
+            except Exception as error:  # noqa: BLE001 - fall through
+                last_error = error
+        else:
+            raise refuse(
+                f"model {name} failed to load from every local "
+                f"candidate; last error: {last_error}"
+            )
     pipe = Trellis2ImageTo3DPipeline(loaded)
     pipe._pretrained_args = pargs
     for slot in ("sparse_structure", "shape_slat", "tex_slat"):
