@@ -15,12 +15,14 @@
 //! `lumen-phase3-mcp` (tools over the same stack; tool census
 //! == command census).
 
+pub mod audit;
 pub mod fixtures;
 pub mod mesh;
 pub mod script;
 pub mod step3;
 pub mod viewport;
 
+pub use audit::{AuditConfig, CoplanarPair, FloatingIsland, MeshAudit, audit_mesh};
 pub use mesh::{
     CAPABILITIES, Falloff, MAX_LEVEL, MAX_SAMPLES, MAX_TOUCHED, MAX_UNDO, MeshCommand, MeshDoc,
     MeshEditor, RepairCommand, RetopoCommand, UvCommand,
