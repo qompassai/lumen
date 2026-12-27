@@ -55,6 +55,7 @@
 use std::fmt;
 
 pub mod mastering;
+pub mod mesh;
 pub mod vector;
 
 use lumen_engine::eval::Pose;

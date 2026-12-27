@@ -1,0 +1,18 @@
+[package]
+name = "lumen-live2d"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Live2D Cubism (moc3 version 5) runtime and editing for lumen: an estate reader for the recovered format, a flat-rig evaluator (parameters, keyform interpolation, draw order, physics3/motion3/exp3 companions), rendering through lumen-render's mesh route, and the estate flat-rig spec form with its own moc3 writer. Flat rigs (art-mesh keyforms) are the proven envelope; deformers are refused by name — their keyform data sections are not covered by the recovered format evidence. A self-contained crate in lumen's own tree; no fathom dependency, no Live2D SDK code."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing so a spec
+# reads identically everywhere (workspace convention).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+lumen-render = { version = "0.1.0", path = "../lumen-render" }
+
+[lints.rust]
+unsafe_code = "forbid"
