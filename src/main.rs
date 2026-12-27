@@ -335,6 +335,40 @@ enum Command {
         #[command(subcommand)]
         action: HfAction,
     },
+    /// Web build (G-T10): package a GLB export + game module
+    /// for the estate WebGPU runtime.
+    Web {
+        #[command(subcommand)]
+        action: WebAction,
+    },
+}
+
+/// Web build actions (G-T10) — lumen's hook into the
+/// estate-webgpu-kit packager.
+#[derive(Subcommand)]
+enum WebAction {
+    /// Package a game bundle (estate-web-bundle/1) via the
+    /// kit packager.
+    Build {
+        /// Hero GLB in the runtime export form.
+        #[arg(long)]
+        glb: PathBuf,
+        /// Game directory holding game.js + level.json.
+        #[arg(long)]
+        game: PathBuf,
+        /// estate-webgpu-kit directory holding package-game.mjs.
+        #[arg(long)]
+        kit: PathBuf,
+        /// Output bundle directory.
+        #[arg(long)]
+        out: PathBuf,
+        /// Bundle title (defaults to the game module's name).
+        #[arg(long)]
+        title: Option<String>,
+        /// Replace an existing bundle at --out.
+        #[arg(long, default_value_t = false)]
+        force: bool,
+    },
 }
 
 /// CLI face of `engine_session_replay` — the one engine verb with a
@@ -3363,6 +3397,31 @@ fn run_cli_ingest(action: IngestAction) -> i32 {
 
 /// CLI runner for the `engine` face group: replay only — the
 /// stateless exception to the engine single-face ruling.
+/// CLI runner for the `web` face group (G-T10). The face
+/// renders its own exit codes: 0 with the bundle manifest on
+/// stdout, 2 with a named LM-WEB-* refusal on stderr.
+fn run_cli_web(action: WebAction) -> i32 {
+    match action {
+        WebAction::Build {
+            glb,
+            game,
+            kit,
+            out,
+            title,
+            force,
+        } => match cli::run_web_build(&glb, &game, &kit, &out, title.as_deref(), force) {
+            Ok(manifest) => {
+                println!("{manifest}");
+                0
+            }
+            Err(e) => {
+                eprintln!("lumen web build: {e}");
+                2
+            }
+        },
+    }
+}
+
 fn run_cli_engine(action: EngineAction) -> i32 {
     let root = match project_root() {
         Ok(root) => root,
@@ -3613,6 +3672,7 @@ async fn run_cli(command: Command) -> i32 {
             | Command::SpriteMotion { .. }
             | Command::Atlas { .. }
             | Command::Hf { .. }
+            | Command::Web { .. }
     ) {
         return match command {
             Command::Canon { action } => run_cli_canon(action),
@@ -3628,6 +3688,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::SpriteMotion { action } => run_cli_sprite_motion(action),
             Command::Atlas { action } => run_cli_atlas(action),
             Command::Hf { action } => run_cli_hf(action).await,
+            Command::Web { action } => run_cli_web(action),
             _ => unreachable!("guarded by matches! above"),
         };
     }
@@ -3645,6 +3706,7 @@ async fn run_cli(command: Command) -> i32 {
         | Command::Sprite { .. }
         | Command::SpriteMotion { .. }
         | Command::Atlas { .. }
+        | Command::Web { .. }
         | Command::Hf { .. } => unreachable!("handled above"),
         Command::Split {
             input,

@@ -15,6 +15,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use indicatif::{ProgressBar, ProgressStyle};
@@ -662,6 +663,134 @@ pub fn run_watch(dir: &Path) -> Result<(), LumenError> {
 pub const CLI_DEFAULT_WIDTH: u32 = IDLE_GIF_WIDTH;
 pub const CLI_DEFAULT_HEIGHT: u32 = IDLE_GIF_HEIGHT;
 
+// ---------------------------------------------------------------------------
+// web build (G-T10)
+// ---------------------------------------------------------------------------
+
+/// The packager invocation for `web build`, as an argv vector
+/// (the estate-webgpu-kit's package-game.mjs contract).
+pub fn web_packager_args(
+    glb: &Path,
+    game_dir: &Path,
+    kit_dir: &Path,
+    out: &Path,
+    title: Option<&str>,
+    force: bool,
+) -> Vec<String> {
+    let mut argv: Vec<String> = vec![
+        kit_dir
+            .join("package-game.mjs")
+            .to_string_lossy()
+            .into_owned(),
+        "--glb".into(),
+        glb.to_string_lossy().into_owned(),
+        "--game".into(),
+        game_dir.join("game.js").to_string_lossy().into_owned(),
+        "--level".into(),
+        game_dir.join("level.json").to_string_lossy().into_owned(),
+        "--out".into(),
+        out.to_string_lossy().into_owned(),
+    ];
+    if let Some(title) = title {
+        argv.push("--title".into());
+        argv.push(title.to_string());
+    }
+    if force {
+        argv.push("--force".into());
+    }
+    argv
+}
+
+/// `lumen web build`: package a GLB export and game module into
+/// an estate-web-bundle/1 for the estate WebGPU runtime. The
+/// packager lives in the estate-webgpu-kit (package-game.mjs):
+/// the binding is the GLB export form, which is tree-agnostic
+/// (measured — torogao's factory export is the same form,
+/// bounds and root name included), so packaging is built once
+/// in the kit and this function is lumen's hook into it:
+/// in-tree validation, then drive the packager and relay its
+/// manifest. Refusals carry LM-WEB-* names in the error text.
+pub fn run_web_build(
+    glb: &Path,
+    game_dir: &Path,
+    kit_dir: &Path,
+    out: &Path,
+    title: Option<&str>,
+    force: bool,
+) -> Result<String, LumenError> {
+    // In-tree validation, in contract order: the GLB is a
+    // well-formed container under a light census (magic,
+    // version, JSON chunk parses — the packager applies the
+    // runtime-form census itself); the game directory is
+    // complete; the kit is where it was said to be; node can
+    // drive it.
+    let bytes = std::fs::read(glb).map_err(|e| {
+        LumenError::DocInvalid(format!(
+            "LM-WEB-GLB-MALFORMED: cannot read {}: {e}",
+            glb.display()
+        ))
+    })?;
+    let malformed = |why: &str| {
+        LumenError::DocInvalid(format!(
+            "LM-WEB-GLB-MALFORMED: {} is not a GLB container ({why})",
+            glb.display()
+        ))
+    };
+    if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
+        return Err(malformed("bad magic"));
+    }
+    if u32::from_le_bytes(bytes[4..8].try_into().expect("4 bytes")) != 2 {
+        return Err(malformed("GLB version must be 2"));
+    }
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().expect("4 bytes")) as usize;
+    if &bytes[16..20] != b"JSON" || 20 + json_len > bytes.len() {
+        return Err(malformed("first chunk is not the JSON chunk"));
+    }
+    serde_json::from_slice::<serde_json::Value>(&bytes[20..20 + json_len])
+        .map_err(|e| malformed(&format!("glTF JSON unparseable: {e}")))?;
+    for file in ["game.js", "level.json"] {
+        if !game_dir.join(file).is_file() {
+            return Err(LumenError::BadParam(format!(
+                "LM-WEB-GAME-INCOMPLETE: game directory {} has no {file}",
+                game_dir.display()
+            )));
+        }
+    }
+    if !kit_dir.join("package-game.mjs").is_file() {
+        return Err(LumenError::Unavailable(format!(
+            "LM-WEB-KIT-MISSING: no package-game.mjs in kit directory {}",
+            kit_dir.display()
+        )));
+    }
+    let node_ok = Command::new("node")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !node_ok {
+        return Err(LumenError::Unavailable(
+            "LM-WEB-NODE-MISSING: `node --version` failed; the kit packager needs node on PATH"
+                .to_string(),
+        ));
+    }
+    let output = Command::new("node")
+        .args(web_packager_args(glb, game_dir, kit_dir, out, title, force))
+        .output()
+        .map_err(|e| {
+            LumenError::Unavailable(format!("LM-WEB-NODE-MISSING: cannot spawn node: {e}"))
+        })?;
+    if !output.status.success() {
+        return Err(LumenError::Io(format!(
+            "LM-WEB-PACKAGE-FAILED: package-game.mjs exited {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .trim_end()
+        .to_string())
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;
@@ -825,5 +954,34 @@ mod cli_tests {
     fn watch_missing_dir_rejected() {
         let dir = temp_case("watch-missing");
         assert!(run_watch(&dir.join("nope")).is_err());
+    }
+
+    #[test]
+    fn web_packager_argv_shape() {
+        let argv = web_packager_args(
+            Path::new("hero.glb"),
+            Path::new("game"),
+            Path::new("kit"),
+            Path::new("bundle"),
+            Some("Stage Collect"),
+            true,
+        );
+        assert!(argv[0].ends_with("package-game.mjs"));
+        assert_eq!(
+            argv[1..],
+            [
+                "--glb",
+                "hero.glb",
+                "--game",
+                "game/game.js",
+                "--level",
+                "game/level.json",
+                "--out",
+                "bundle",
+                "--title",
+                "Stage Collect",
+                "--force"
+            ]
+        );
     }
 }
