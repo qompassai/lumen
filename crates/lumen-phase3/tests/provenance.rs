@@ -64,7 +64,7 @@ fn wrap_target(source: &MeshDoc) -> MeshDoc {
     .expect("quad patch");
     ed.execute(&MeshCommand::Retopo(RetopoCommand::Relax { iterations: 2 })).expect("relax");
     ed.execute(&MeshCommand::Retopo(RetopoCommand::Project)).expect("project");
-    let commit = ed.execute(&MeshCommand::Retopo(RetopoCommand::Commit));
+    let commit = ed.execute(&MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None }));
     match commit {
         Ok(_) => ed.doc.clone(),
         Err(_) => ed

@@ -45,6 +45,10 @@ pub fn edge_faces(faces: &[Vec<u32>]) -> BTreeMap<(u32, u32), Vec<usize>> {
     }
     m
 }
+/// The SS8(b) head vertex cap of record: commit's
+/// default budget when the payload names none.
+pub const HEAD_MAX_VERTS: usize = 8_000;
+
 /// Shape census of a mesh (gate SS8(b) checks, by name).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeCensus {
@@ -356,7 +360,200 @@ pub fn project_point(source: &MeshDoc, p: V3) -> V3 {
     }
     best_p
 }
-fn project_doc(source: &MeshDoc, target: &mut MeshDoc) {
+/// A face is degenerate under the commit census's own
+/// predicate: a repeated index, or area <= 1e-12.
+fn face_is_degenerate(doc: &MeshDoc, f: &[u32]) -> bool {
+    let mut s: Vec<u32> = f.to_vec(); s.sort_unstable();
+    s.windows(2).any(|w| w[0] == w[1]) || face_area(&doc.positions, f) <= 1e-12
+}
+/// Merge vertex `drop` into vertex `keep` (keep < drop is
+/// NOT required; the caller picks the survivor): faces
+/// are re-indexed, a face's repeated indices dedupe in
+/// order, faces falling below 3 indices drop, and the
+/// dropped vertex leaves every per-vertex buffer.
+fn collapse_edge(doc: &mut MeshDoc, keep: u32, drop: u32) {
+    let mut faces: Vec<Vec<u32>> = Vec::with_capacity(doc.faces.len());
+    for f in &doc.faces {
+        let mut nf: Vec<u32> = Vec::with_capacity(f.len());
+        for &v in f {
+            let m = if v == drop { keep } else { v };
+            if !nf.contains(&m) { nf.push(m); }
+        }
+        if nf.len() >= 3 { faces.push(nf); }
+    }
+    let remap = |v: u32| if v < drop { v } else { v - 1 };
+    for f in &mut faces { for v in f.iter_mut() { *v = remap(*v); } }
+    doc.positions.remove(drop as usize);
+    doc.uv.remove(drop as usize);
+    doc.mask.remove(drop as usize);
+    doc.skin_bones.remove(drop as usize);
+    doc.skin_weights.remove(drop as usize);
+    doc.faces = faces;
+}
+/// Post-projection cleanup. The closest-point projection
+/// is many-to-one wherever a patch cell covers a source
+/// feature smaller than the cell — a convex vertex, a
+/// sharp edge — so whole cells land on one point or one
+/// line and read as zero-area faces at commit (at
+/// full-body scale: 2,197 of 20,608 faces). Contract
+/// those faces away: take the first degenerate face in
+/// index order and collapse one of its edges into the
+/// lower vertex index — cluster-internal edges first,
+/// then the shortest — until no degenerate face
+/// remains. The collapses are
+/// index-topological: two sheets that merely share a
+/// position never merge — a position weld does merge
+/// them and reads NonManifoldEdges at commit instead
+/// (measured: 79 non-manifold edges on this body).
+/// Fails closed if a degenerate face has no collapsible
+/// edge, rather than emitting an unclean target.
+fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
+    let mut collapses = 0usize;
+    let max_collapses = doc.positions.len();
+    // Two phases. Phase 1 contracts only near-zero
+    // edges (< 1e-4): the unambiguous coincidence
+    // clusters, whose corners sit on one source point.
+    // Sliver faces (distinct corners stretched along a
+    // source edge — the spine groove's folds are this
+    // shape) are touched only in phase 2, once the
+    // clusters around them have settled; taking them
+    // first measurably biases the spine articulation
+    // set (its dominant verts live on those folds).
+    let mut phase2 = false;
+    loop {
+        // Rebuilt every round: a collapse re-indexes
+        // the whole document.
+        let ef = edge_faces(&doc.faces);
+        let degen: Vec<bool> = doc.faces.iter().map(|f| face_is_degenerate(doc, f)).collect();
+        if !degen.iter().any(|&d| d) { break; }
+        // Vertex neighbours (share a face), for the
+        // link condition; and vertex -> incident faces,
+        // for the cascade check.
+        let mut nb: Vec<std::collections::BTreeSet<u32>> =
+            (0..doc.positions.len()).map(|_| std::collections::BTreeSet::new()).collect();
+        let mut vf: Vec<Vec<usize>> = vec![Vec::new(); doc.positions.len()];
+        for (fi, f) in doc.faces.iter().enumerate() {
+            for &v in f {
+                vf[v as usize].push(fi);
+                for &u in f {
+                    if u != v { nb[v as usize].insert(u); }
+                }
+            }
+        }
+        // First degenerate face (index order) with an
+        // edge that passes the link condition; the
+        // face's edges are tried in preference order —
+        // cluster-internal first, then shortest, ties
+        // by the lowest vertex pair. In phase 1 a face
+        // is eligible only through a near-zero edge.
+        let mut target: Option<(u32, u32)> = None;
+        'faces: for (fi, f) in doc.faces.iter().enumerate() {
+            if !degen[fi] { continue; }
+            let mut cands: Vec<(bool, bool, u32, u32, u32)> = Vec::new();
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                if a == b { continue; }
+                let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+                if !phase2
+                    && dist(doc.positions[lo as usize], doc.positions[hi as usize]) >= 1e-4
+                {
+                    continue;
+                }
+                let internal = ef.get(&(lo, hi)).map_or(false, |fs| {
+                    fs.iter().any(|&g| g != fi && degen[g])
+                });
+                // Cascade check: would merging hi into
+                // lo make any OTHER face of hi degenerate
+                // (or drop it)? Prefer collapses that do
+                // not — each cascade costs another vertex
+                // (measured: ~144 of them on this body,
+                // the whole margin under the SS7 band
+                // floor).
+                let cascades = vf[hi as usize].iter().any(|&g| {
+                    if g == fi || degen[g] { return false; }
+                    let gf = &doc.faces[g];
+                    let mut nf: Vec<u32> = Vec::with_capacity(gf.len());
+                    for &v in gf {
+                        let m = if v == hi { lo } else { v };
+                        if !nf.contains(&m) { nf.push(m); }
+                    }
+                    if nf.len() < 3 { return true; }
+                    face_area(&doc.positions, &nf) <= 1e-12
+                });
+                let d = dist(doc.positions[lo as usize], doc.positions[hi as usize]);
+                cands.push((!internal, cascades, d.to_bits(), lo, hi));
+            }
+            cands.sort_unstable();
+            cands.dedup();
+            for &(_, _, _, lo, hi) in &cands {
+                // Link condition: every common neighbour
+                // of the endpoints must already share a
+                // face with the edge itself. Collapsing
+                // past a common neighbour outside the
+                // edge's faces welds two distinct edges
+                // into one and manufactures a non-manifold
+                // edge (measured: exactly 1 on this body
+                // without the guard).
+                let mut mates: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+                if let Some(fs) = ef.get(&(lo, hi)) {
+                    for &g in fs {
+                        for &v in &doc.faces[g] {
+                            if v != lo && v != hi { mates.insert(v); }
+                        }
+                    }
+                }
+                let common = &nb[lo as usize] & &nb[hi as usize];
+                if common.is_subset(&mates) {
+                    target = Some((lo, hi));
+                    break 'faces;
+                }
+            }
+        }
+        let Some((keep, drop)) = target else {
+            if !phase2 {
+                // No near-zero edge remains: move to
+                // the sliver phase and rescan.
+                phase2 = true;
+                continue;
+            }
+            return Err("RetopoProjectionUnclean: no degenerate face has a link-safe collapsible edge".into());
+        };
+        collapse_edge(doc, keep, drop);
+        collapses += 1;
+        if collapses > max_collapses {
+            return Err("RetopoProjectionUnclean: degenerate cleanup did not converge".into());
+        }
+    }
+    if collapses > 0 {
+        doc.seams.clear();
+        // Fail closed rather than emit a target the
+        // commit would refuse on a different leg.
+        let c = shape_census(doc);
+        if c.degenerate_faces > 0 || c.non_manifold_edges > 0 {
+            return Err(format!(
+                "RetopoProjectionUnclean: cleanup left {} degenerate faces / {} non-manifold edges",
+                c.degenerate_faces, c.non_manifold_edges
+            ));
+        }
+    }
+    Ok(())
+}
+fn project_doc(source: &MeshDoc, target: &mut MeshDoc) -> Result<(), String> {
+    project_positions(source, target);
+    collapse_degenerates(target)?;
+    target.rebuild_all();
+    Ok(())
+}
+/// Projection without the cleanup: relax's trailing
+/// step. Relax is an intermediate op — its smoothing
+/// is defined over the patch's full vertex set, and
+/// cleaning mid-chain would change the set the
+/// remaining chain steps (and the final Project's own
+/// cleanup) see. The cleanup belongs to the Project
+/// op, the wrap's finishing step; every sanctioned
+/// chain (head gate, full-body battery) ends its
+/// geometry there.
+fn project_positions(source: &MeshDoc, target: &mut MeshDoc) {
     for i in 0..target.positions.len() {
         target.positions[i] = project_point(source, target.positions[i]);
     }
@@ -391,7 +588,7 @@ pub fn apply_retopo(ed: &mut MeshEditor, rc: &RetopoCommand) -> Result<GenericDe
             let s = session_mut(ed)?;
             if s.target.positions.is_empty() { return Err("RetopoTargetEmpty: project needs a target".into()); }
             let source = s.source.clone();
-            project_doc(&source, &mut s.target);
+            project_doc(&source, &mut s.target)?;
         }
         RetopoCommand::QuadPatch { seed, rows, cols, span_u, span_v } => {
             if *rows == 0 || *cols == 0 || *rows > 512 || *cols > 512 {
@@ -427,7 +624,7 @@ pub fn apply_retopo(ed: &mut MeshEditor, rc: &RetopoCommand) -> Result<GenericDe
             if s.target.positions.is_empty() { return Err("RetopoTargetEmpty: relax needs a target".into()); }
             relax_impl(s, *iterations as usize);
         }
-        RetopoCommand::Commit => {
+        RetopoCommand::Commit { max_verts } => {
             d.before_retopo = Some(ed.retopo.clone());
             d.before_doc = Some(Box::new(ed.doc.clone()));
             let s = session_mut(ed)?;
@@ -447,7 +644,8 @@ pub fn apply_retopo(ed: &mut MeshEditor, rc: &RetopoCommand) -> Result<GenericDe
             }
             if c.degenerate_faces > 0 { failing.push(format!("DegenerateFaces({})", c.degenerate_faces)); }
             if c.quad_ratio < 0.95 { failing.push(format!("QuadRatioBelow95({:.4})", c.quad_ratio)); }
-            if c.verts > 8000 { failing.push(format!("VertexCountAbove8000({})", c.verts)); }
+            let vert_cap = max_verts.unwrap_or(HEAD_MAX_VERTS);
+            if c.verts > vert_cap { failing.push(format!("VertexCountAbove{vert_cap}({})", c.verts)); }
             if !failing.is_empty() {
                 return Err(format!("RetopoCommitRefused: failing checks: {}", failing.join(", ")));
             }
@@ -699,7 +897,7 @@ fn relax_impl(s: &mut crate::mesh::RetopoSession, iterations: usize) {
             s.target.positions[v] = [p[0] + (c[0] - p[0]) * 0.5, p[1] + (c[1] - p[1]) * 0.5, p[2] + (c[2] - p[2]) * 0.5];
         }
     }
-    project_doc(&source, &mut s.target);
+    project_positions(&source, &mut s.target);
 }
 
 // ---------------------------------------------------------------- UV

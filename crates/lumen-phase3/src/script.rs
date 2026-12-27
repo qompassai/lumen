@@ -223,7 +223,10 @@ pub fn run_line(ed: &mut Option<MeshEditor>, line: &str) -> Option<Result<String
                     },
                     "quad_extend" => RetopoCommand::QuadExtend { rows: num(parts.get(2).copied().unwrap_or("1"), "rows")? },
                     "relax" => RetopoCommand::Relax { iterations: num(parts.get(2).copied().unwrap_or("1"), "iterations")? },
-                    "commit" => RetopoCommand::Commit,
+                    "commit" => RetopoCommand::Commit { max_verts: match parts.get(2).copied() {
+                        None => None,
+                        Some(t) => Some(num(t, "max_verts")?),
+                    } },
                     other => return Err(format!("MeshUnknownCommand: retopo {other:?}")),
                 };
                 e.execute(&MeshCommand::Retopo(cmd))

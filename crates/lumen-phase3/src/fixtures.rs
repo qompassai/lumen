@@ -505,7 +505,7 @@ pub fn retopo_script(ed: &mut MeshEditor) -> Result<(), String> {
     }))?;
     ed.execute(&MeshCommand::Retopo(RetopoCommand::Relax { iterations: 2 }))?;
     ed.execute(&MeshCommand::Retopo(RetopoCommand::Project))?;
-    ed.execute(&MeshCommand::Retopo(RetopoCommand::Commit))?;
+    ed.execute(&MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None }))?;
     Ok(())
 }
 

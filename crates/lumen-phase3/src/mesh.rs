@@ -759,7 +759,12 @@ pub enum RetopoCommand {
     QuadPatch { seed: [f32; 3], rows: u32, cols: u32, span_u: f32, span_v: f32 },
     QuadExtend { rows: u32 },
     Relax { iterations: u32 },
-    Commit,
+    /// Commit the session target. `max_verts` is the
+    /// payload's vertex budget: None resolves to the
+    /// head cap (step3::HEAD_MAX_VERTS, 8,000); a body
+    /// payload names the SS7 band ceiling instead
+    /// (torogao's Commit payload is the parity shape).
+    Commit { max_verts: Option<usize> },
 }
 impl RetopoCommand {
     pub fn name(&self) -> &'static str {
@@ -769,7 +774,7 @@ impl RetopoCommand {
             RetopoCommand::QuadPatch { .. } => "mesh.retopo.quad_patch",
             RetopoCommand::QuadExtend { .. } => "mesh.retopo.quad_extend",
             RetopoCommand::Relax { .. } => "mesh.retopo.relax",
-            RetopoCommand::Commit => "mesh.retopo.commit",
+            RetopoCommand::Commit { .. } => "mesh.retopo.commit",
         }
     }
 }

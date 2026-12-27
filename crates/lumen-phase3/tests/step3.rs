@@ -167,7 +167,7 @@ fn retopo_partial_patch_extend_commit() {
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::QuadExtend { rows: 2 })).unwrap();
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Relax { iterations: 2 })).unwrap();
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
-    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit)).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None })).unwrap();
     let c = shape_census(&ed.doc);
     assert_eq!(c.non_manifold_edges, 0);
     assert_eq!(c.degenerate_faces, 0);
@@ -180,7 +180,7 @@ fn retopo_partial_patch_extend_commit() {
     exec(&mut ed2, MeshCommand::Retopo(RetopoCommand::Begin { source_name: "t".into() })).unwrap();
     exec(&mut ed2, MeshCommand::Retopo(RetopoCommand::QuadPatch { seed: seed2, rows: 4, cols: 6, span_u: 1.0, span_v: 0.6 })).unwrap();
     exec(&mut ed2, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
-    exec(&mut ed2, MeshCommand::Retopo(RetopoCommand::Commit)).unwrap();
+    exec(&mut ed2, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None })).unwrap();
     assert!(c.verts > shape_census(&ed2.doc).verts, "extend adds verts");
 }
 
@@ -196,7 +196,7 @@ fn retopo_full_span_patch_commits_closed() {
         seed, rows: 44, cols: 80, span_u: std::f32::consts::TAU, span_v: std::f32::consts::PI,
     })).unwrap();
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
-    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit)).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None })).unwrap();
     let c = shape_census(&ed.doc);
     assert_eq!(c.boundary_edges, 0);
     assert_eq!(c.non_manifold_edges, 0);
@@ -215,7 +215,7 @@ fn retopo_replay_deterministic_incl_ties() {
         exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Begin { source_name: "t".into() })).unwrap();
         exec(&mut ed, MeshCommand::Retopo(RetopoCommand::QuadPatch { seed, rows: 4, cols: 6, span_u: 1.0, span_v: 0.6 })).unwrap();
         exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
-        exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit)).unwrap();
+        exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None })).unwrap();
         ed.doc.canonical_bytes()
     };
     assert_eq!(run(), run());
@@ -249,9 +249,31 @@ fn retopo_commit_refuses_oversize_listing_checks() {
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::QuadPatch {
         seed, rows: 90, cols: 100, span_u: std::f32::consts::TAU, span_v: std::f32::consts::PI,
     })).unwrap();
-    let e = exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit)).unwrap_err();
+    let e = exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: None })).unwrap_err();
     assert!(e.contains("RetopoCommitRefused"), "{e}");
     assert!(e.contains("VertexCountAbove8000"), "{e}");
+}
+
+#[test]
+fn retopo_commit_payload_budget_commits_oversize() {
+    // The same 90x100 patch the default budget refuses
+    // (9,002 verts > 8,000) commits under a body payload
+    // naming the SS7 band ceiling; a payload below the
+    // count refuses and names the payload's own cap.
+    let src = sphere_fixture(800);
+    let (mut ed, seed) = small_retopo(&src);
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Begin { source_name: "t".into() })).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::QuadPatch {
+        seed, rows: 90, cols: 100, span_u: std::f32::consts::TAU, span_v: std::f32::consts::PI,
+    })).unwrap();
+    let e = exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: Some(100) })).unwrap_err();
+    assert!(e.contains("VertexCountAbove100(9002)"), "{e}");
+    // The sanctioned chain finishes its geometry at
+    // Project (whose projection cleanup the raw patch
+    // has not had); commit then accepts under the body
+    // payload.
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: Some(34_000) })).unwrap();
 }
 
 #[test]
@@ -261,7 +283,7 @@ fn retopo_empty_target_refused_by_name() {
     let src = sphere_fixture(800);
     let (mut ed, _seed) = small_retopo(&src);
     exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Begin { source_name: "t".into() })).unwrap();
-    for cmd in [RetopoCommand::Project, RetopoCommand::QuadExtend { rows: 1 }, RetopoCommand::Relax { iterations: 1 }, RetopoCommand::Commit] {
+    for cmd in [RetopoCommand::Project, RetopoCommand::QuadExtend { rows: 1 }, RetopoCommand::Relax { iterations: 1 }, RetopoCommand::Commit { max_verts: None }] {
         let e = exec(&mut ed, MeshCommand::Retopo(cmd)).unwrap_err();
         assert!(e.contains("RetopoTargetEmpty"), "{e}");
     }
@@ -893,4 +915,84 @@ fn unwrap_restores_world_scale_on_every_chart_of_a_mixed_doc() {
         let q = chart_q(&ed.doc, comp);
         assert!(q > 0.7 && q < 1.4, "chart left the unwrap at q = {q}");
     }
+}
+
+// ---------- full-body commit blockers (2026-12-26) ----------
+
+/// The battery's full-body chain on the factory
+/// reference: QuadPatch 160x128 spherical -> Relax 2 ->
+/// Project, in a fresh editor.
+fn full_body_editor() -> MeshEditor {
+    let source = lumen_phase3::fixtures::zzz_reference();
+    let mut ed = MeshEditor::new(source.clone());
+    let (cen, rad) = lumen_phase3::fixtures::head_frame(&source);
+    let seed = [cen[0], cen[1] + rad[1], cen[2]];
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Begin {
+        source_name: "full-body-blockers".into(),
+    })).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::QuadPatch {
+        seed, rows: 160, cols: 128,
+        span_u: 2.0 * std::f32::consts::PI, span_v: std::f32::consts::PI,
+    })).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Relax { iterations: 2 })).unwrap();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Project)).unwrap();
+    ed
+}
+
+/// Blocker 1 + 2: the full-body wrap commits under the
+/// body-band payload, and the committed document is
+/// clean under the commit census's own measures —
+/// degenerate 0, non-manifold 0. (Pre-cure this chain
+/// refused with DegenerateFaces(848) once the cap was
+/// lifted; the projection cleanup contracts the
+/// zero-area faces away.)
+#[test]
+fn retopo_full_body_chain_commits_clean_with_body_payload() {
+    let mut ed = full_body_editor();
+    exec(&mut ed, MeshCommand::Retopo(RetopoCommand::Commit { max_verts: Some(34_000) }))
+        .expect("full-body chain must commit under the body payload");
+    let c = shape_census(&ed.doc);
+    assert_eq!(c.degenerate_faces, 0, "committed doc carries zero-area faces");
+    assert_eq!(c.non_manifold_edges, 0, "committed doc carries non-manifold edges");
+    assert!(c.quad_ratio >= 0.95, "quad ratio {} below the commit floor", c.quad_ratio);
+    assert!(c.verts <= 34_000, "verts {} above the body payload", c.verts);
+}
+
+/// Blocker 3: the wrap covers the extremities. Rigged
+/// by the battery's rule (each output vertex takes its
+/// nearest source vertex's skin, ties by lowest index),
+/// the output's used-bone set equals the source's —
+/// pre-cure the mean-radius spherical patch never
+/// projected a vertex onto the fingers or feet and the
+/// census lost 30 bones.
+#[test]
+fn retopo_full_body_wrap_keeps_every_source_bone() {
+    let source = lumen_phase3::fixtures::zzz_reference();
+    let ed = full_body_editor();
+    let target = ed.retopo.as_ref().unwrap().target.clone();
+    let used = |bones: &[[u32; 4]], weights: &[[f32; 4]]| -> std::collections::BTreeSet<u32> {
+        let mut s = std::collections::BTreeSet::new();
+        for i in 0..bones.len() {
+            for k in 0..4 {
+                if weights[i][k] > 0.0 { s.insert(bones[i][k]); }
+            }
+        }
+        s
+    };
+    let src_used = used(&source.skin_bones, &source.skin_weights);
+    let mut out_bones: Vec<[u32; 4]> = Vec::with_capacity(target.positions.len());
+    let mut out_weights: Vec<[f32; 4]> = Vec::with_capacity(target.positions.len());
+    for p in &target.positions {
+        let mut best = f32::MAX;
+        let mut bi = 0usize;
+        for (i, q) in source.positions.iter().enumerate() {
+            let d = (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2);
+            if d < best { best = d; bi = i; }
+        }
+        out_bones.push(source.skin_bones[bi]);
+        out_weights.push(source.skin_weights[bi]);
+    }
+    let out_used = used(&out_bones, &out_weights);
+    let diff: Vec<u32> = src_used.symmetric_difference(&out_used).cloned().collect();
+    assert!(diff.is_empty(), "wrap census diff not empty: {diff:?}");
 }
