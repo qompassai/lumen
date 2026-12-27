@@ -390,42 +390,90 @@ fn collapse_edge(doc: &mut MeshDoc, keep: u32, drop: u32) {
     doc.skin_weights.remove(drop as usize);
     doc.faces = faces;
 }
+/// A degenerate face carries a near-zero edge when two
+/// of its corners sit on (nearly) the same point — a
+/// repeated index, or a cyclic edge shorter than 1e-4.
+/// Those are the coincidence clusters: patch vertices
+/// that projected onto one source point.
+fn face_has_near_zero_edge(doc: &MeshDoc, f: &[u32]) -> bool {
+    let mut s: Vec<u32> = f.to_vec(); s.sort_unstable();
+    if s.windows(2).any(|w| w[0] == w[1]) { return true; }
+    (0..f.len()).any(|k| {
+        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+        a != b && dist(doc.positions[a as usize], doc.positions[b as usize]) < 1e-4
+    })
+}
 /// Post-projection cleanup. The closest-point projection
 /// is many-to-one wherever a patch cell covers a source
 /// feature smaller than the cell — a convex vertex, a
 /// sharp edge — so whole cells land on one point or one
 /// line and read as zero-area faces at commit (at
-/// full-body scale: 2,197 of 20,608 faces). Contract
-/// those faces away: take the first degenerate face in
-/// index order and collapse one of its edges into the
-/// lower vertex index — cluster-internal edges first,
-/// then the shortest — until no degenerate face
-/// remains. The collapses are
-/// index-topological: two sheets that merely share a
-/// position never merge — a position weld does merge
-/// them and reads NonManifoldEdges at commit instead
-/// (measured: 79 non-manifold edges on this body).
+/// full-body scale: 848 of the body's faces). Two
+/// classes, two cures:
+///
+/// Coincidence clusters (a degenerate face carrying a
+/// near-zero edge): the face spans no surface, so it is
+/// EXCISED — the face is removed and every vertex stays.
+/// The first cure contracted these faces away like the
+/// slivers, and the contraction deleted the wrap's
+/// oversampled members in the fold regions: on the
+/// full-body subject 61 of the 63 spine-dominant
+/// vertices the cleanup removed were cluster members at
+/// edge length ~0 with skinning identical to their
+/// survivors, and removing them re-weighted the spine
+/// dominant set's centroid and moved its +30 reading by
+/// +0.129 (the groove-fold charge, 2026-12-27; replay
+/// attribution in the battery record). A zero-area face
+/// carries no surface, so excising it loses nothing
+/// geometric, and the vertices it leaves behind stay in
+/// their neighbouring faces.
+///
+/// Slivers (degenerate, every edge >= 1e-4: distinct
+/// corners stretched along a source edge): excising one
+/// would open the sheet along that edge, so these still
+/// CONTRACT — take the first degenerate face in index
+/// order and collapse one of its edges into the lower
+/// vertex index, cluster-internal edges first, then the
+/// shortest, until no degenerate face remains. The
+/// collapses are index-topological: two sheets that
+/// merely share a position never merge — a position
+/// weld does merge them and reads NonManifoldEdges at
+/// commit instead (measured: 79 non-manifold edges on
+/// this body). Excision runs first each round and
+/// cannot bias any vertex set (it touches no vertex);
+/// a contraction can cascade a neighbour into a fresh
+/// cluster face, which the next round excises on the
+/// same rule.
+///
 /// Fails closed if a degenerate face has no collapsible
 /// edge, rather than emitting an unclean target.
-fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
+fn clean_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
     let mut collapses = 0usize;
-    let max_collapses = doc.positions.len();
-    // Two phases. Phase 1 contracts only near-zero
-    // edges (< 1e-4): the unambiguous coincidence
-    // clusters, whose corners sit on one source point.
-    // Sliver faces (distinct corners stretched along a
-    // source edge — the spine groove's folds are this
-    // shape) are touched only in phase 2, once the
-    // clusters around them have settled; taking them
-    // first measurably biases the spine articulation
-    // set (its dominant verts live on those folds).
-    let mut phase2 = false;
+    let mut changed = false;
+    let max_rounds = doc.positions.len() + doc.faces.len();
+    let mut rounds = 0usize;
     loop {
+        rounds += 1;
+        if rounds > max_rounds {
+            return Err("RetopoProjectionUnclean: degenerate cleanup did not converge".into());
+        }
+        let degen: Vec<bool> = doc.faces.iter().map(|f| face_is_degenerate(doc, f)).collect();
+        if !degen.iter().any(|&d| d) { break; }
+        // Excision first: every degenerate face carrying
+        // a near-zero edge leaves, vertices untouched.
+        // Removing a face cannot make another face
+        // degenerate, so the whole class goes in one pass.
+        let excise: Vec<bool> = doc.faces.iter().zip(&degen)
+            .map(|(f, &d)| d && face_has_near_zero_edge(doc, f)).collect();
+        if excise.iter().any(|&e| e) {
+            let mut i = 0usize;
+            doc.faces.retain(|_| { let e = excise[i]; i += 1; !e });
+            changed = true;
+            continue;
+        }
         // Rebuilt every round: a collapse re-indexes
         // the whole document.
         let ef = edge_faces(&doc.faces);
-        let degen: Vec<bool> = doc.faces.iter().map(|f| face_is_degenerate(doc, f)).collect();
-        if !degen.iter().any(|&d| d) { break; }
         // Vertex neighbours (share a face), for the
         // link condition; and vertex -> incident faces,
         // for the cascade check.
@@ -444,8 +492,7 @@ fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
         // edge that passes the link condition; the
         // face's edges are tried in preference order —
         // cluster-internal first, then shortest, ties
-        // by the lowest vertex pair. In phase 1 a face
-        // is eligible only through a near-zero edge.
+        // by the lowest vertex pair.
         let mut target: Option<(u32, u32)> = None;
         'faces: for (fi, f) in doc.faces.iter().enumerate() {
             if !degen[fi] { continue; }
@@ -454,11 +501,6 @@ fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
                 let (a, b) = (f[k], f[(k + 1) % f.len()]);
                 if a == b { continue; }
                 let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-                if !phase2
-                    && dist(doc.positions[lo as usize], doc.positions[hi as usize]) >= 1e-4
-                {
-                    continue;
-                }
                 let internal = ef.get(&(lo, hi)).map_or(false, |fs| {
                     fs.iter().any(|&g| g != fi && degen[g])
                 });
@@ -510,21 +552,16 @@ fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
             }
         }
         let Some((keep, drop)) = target else {
-            if !phase2 {
-                // No near-zero edge remains: move to
-                // the sliver phase and rescan.
-                phase2 = true;
-                continue;
-            }
             return Err("RetopoProjectionUnclean: no degenerate face has a link-safe collapsible edge".into());
         };
         collapse_edge(doc, keep, drop);
         collapses += 1;
-        if collapses > max_collapses {
+        changed = true;
+        if collapses > doc.positions.len() {
             return Err("RetopoProjectionUnclean: degenerate cleanup did not converge".into());
         }
     }
-    if collapses > 0 {
+    if changed {
         doc.seams.clear();
         // Fail closed rather than emit a target the
         // commit would refuse on a different leg.
@@ -540,7 +577,7 @@ fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), String> {
 }
 fn project_doc(source: &MeshDoc, target: &mut MeshDoc) -> Result<(), String> {
     project_positions(source, target);
-    collapse_degenerates(target)?;
+    clean_degenerates(target)?;
     target.rebuild_all();
     Ok(())
 }

@@ -1049,33 +1049,38 @@ fn a10_fullbody_articulation_source_relative_leg() {
     // now read excess -2.092..-4.227 and stand inside
     // their margins.
     //
-    // One marginal failure is pinned with the
-    // full-body commit-blockers landing (2026-12-26,
-    // later): spine at +30 reads excess +1.052
-    // against the 1.000 floor margin (A = 0.012; the
-    // pre-landing reading on this tree was +0.923).
-    // The blockers cure's projection cleanup contracts
-    // the wrap's zero-area faces; in the spine groove
-    // those faces are the support shell's folds, and
-    // the verts they remove were the set's
-    // under-rotating members, so the cleaned set's
-    // centroid over-rotates by ~+0.12 at this target.
-    // Measured stable across three cleanup orderings
-    // (+1.034..+1.052); it is a genuine interaction
-    // between the two cures, charged here rather than
-    // absorbed into the margin (the leg's definition
-    // and margins do not move). Every other
-    // leg-target stands inside its margin. The teeth
-    // are the planted controls below and the
-    // exact-copy control, which stand as designed.
+    // The one marginal failure the full-body
+    // commit-blockers landing (2026-12-26, later)
+    // pinned here -- spine at +30, excess +1.052
+    // against the 1.000 floor margin -- was cured
+    // 2026-12-27 (the groove-fold follow-on, Owner
+    // ruling: commission, not accept). Replay
+    // attribution corrected the charge's mechanism:
+    // of the 63 spine-set members the blockers
+    // cleanup's contractions removed, 61 were
+    // coincidence-cluster members (near-zero edges,
+    // skinning identical to their survivors) in the
+    // fold band the support shell oversamples, and
+    // their removal re-weighted the set's centroid
+    // (+0.129 at +30; only ~+0.006 came from the
+    // sliver contractions). The cleanup now EXCISES
+    // a degenerate face that carries a near-zero
+    // edge -- the face spans no surface, so it is
+    // removed and every vertex stays -- and still
+    // contracts true slivers (see clean_degenerates).
+    // Spine at +30 reads excess +0.923 again, its
+    // pre-blockers value; every leg-target stands
+    // inside its margin, and the failures list is
+    // pinned EMPTY. The teeth are the planted
+    // controls below and the exact-copy control,
+    // which stand as designed.
     let knee_failures = failures
         .iter()
         .filter(|(n, _)| n.starts_with("knee"))
         .count();
-    assert_eq!(
-        failures,
-        vec![("spine", 30.0)],
-        "expected exactly the pinned spine +30 failure; failures: {failures:?}; knee margins: {knee_margins:?}"
+    assert!(
+        failures.is_empty(),
+        "no leg-target must fail; failures: {failures:?}; knee margins: {knee_margins:?}"
     );
     assert_eq!(
         knee_failures, 0,

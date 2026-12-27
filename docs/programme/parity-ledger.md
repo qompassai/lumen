@@ -1776,6 +1776,29 @@ reason in lumen's `tests/battery.rs`; accepting it or
 commissioning the groove-fold follow-on is the
 Owner's ruling (grill item 4c).
 
+**Groove-fold follow-on — the charge is CURED**
+(2026-12-27; Owner ruled COMMISSION at grill item
+4c). Replay attribution corrected the mechanism:
+61 of the 63 spine-set members the contraction
+cleanup removed were coincidence-cluster members
+(near-zero edges, skinning identical to their
+survivors), and their removal re-weighted the set
+(+0.129 at +30). Lumen's projection cleanup now
+excises a degenerate face carrying a near-zero
+edge (the face is removed, every vertex stays)
+and contracts only true slivers
+(`clean_degenerates` in `crates/lumen-phase3/src/step3.rs`).
+The leg re-reads spine +30 at excess **+0.923**,
+inside the 1.000 margin; the battery pin is
+regenerated to an empty failures list with its
+reason updated. The full-body battery re-run:
+COMMITTED, degenerate 0, census diff 0,
+non-manifold 0, replay 5/5, quad ratio 0.9869,
+leak 0.028022%. The cure's named cost: boundary
+edges 0 -> 746 (617 with a coincident twin within
+1e-4 — the fold seam, geometrically closed;
+account in the battery record).
+
 ### Named spec question for the Owner — census naming
 
 Still unresolved, and recorded here by name so the
