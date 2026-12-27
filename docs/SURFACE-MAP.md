@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 31; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 114.
+Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 32; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 115.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -231,5 +231,6 @@ Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 31; standalone CLI ve
 | `vrm_grade` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `vrm_inspect` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `watch` | -- | `watch` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `web build` | -- | `web build` | -- | CLI-only by construction: the web-bundle packager hook (estate-web-bundle/1) over the in-tree web/kit -- a build step over files, no server state; no MCP or A2A face (G-T10; the kit folded in-tree 2026-12-27) |
 
 <!-- END GENERATED SURFACE TABLES -->

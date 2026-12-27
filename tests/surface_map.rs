@@ -129,7 +129,10 @@ fn reason(
     if verb.starts_with("lumen-garment-build ") {
         return "standalone CLI binary `lumen-garment-build` (separate crate); no MCP or A2A face -- CLI-only by construction (G-W1 landing)".to_string();
     }
-    if matches!(verb, "gltf_ingest" | "gltf_rig" | "pmx_census" | "pmx_convert") {
+    if matches!(
+        verb,
+        "gltf_ingest" | "gltf_rig" | "pmx_census" | "pmx_convert"
+    ) {
         return "standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction".to_string();
     }
     let has_mcp = mcp.contains(verb);
@@ -173,6 +176,9 @@ fn reason(
         panic!("unclassified MCP-only verb: {verb}");
     }
     if cli_path.is_some() {
+        if verb == "web build" {
+            return "CLI-only by construction: the web-bundle packager hook (estate-web-bundle/1) over the in-tree web/kit -- a build step over files, no server state; no MCP or A2A face (G-T10; the kit folded in-tree 2026-12-27)".to_string();
+        }
         return CLI_LEGACY.to_string();
     }
     if let Some(cap) = a2a_cap {
@@ -207,7 +213,7 @@ fn render() -> String {
         }
     }
 
-    let containers: [(&str, &str, &str); 8] = [
+    let containers: [(&str, &str, &str); 9] = [
         ("Policy", "PolicyAction", "policy"),
         ("Canon", "CanonAction", "canon"),
         ("Cel", "CelAction", "cel"),
@@ -216,6 +222,7 @@ fn render() -> String {
         ("RunWave", "RunWaveAction", "run-wave"),
         ("ShotTiming", "ShotTimingAction", "shot-timing"),
         ("ShotExecute", "ShotExecuteAction", "shot-execute"),
+        ("Web", "WebAction", "web"),
     ];
     let mut cli_leaves = BTreeSet::new();
     for variant in enum_variants(&main, "Command") {

@@ -343,12 +343,12 @@ enum Command {
     },
 }
 
-/// Web build actions (G-T10) — lumen's hook into the
-/// estate-webgpu-kit packager.
+/// Web build actions (G-T10) — lumen's hook into its
+/// in-tree packager (web/kit).
 #[derive(Subcommand)]
 enum WebAction {
     /// Package a game bundle (estate-web-bundle/1) via the
-    /// kit packager.
+    /// in-tree packager.
     Build {
         /// Hero GLB in the runtime export form.
         #[arg(long)]
@@ -356,9 +356,10 @@ enum WebAction {
         /// Game directory holding game.js + level.json.
         #[arg(long)]
         game: PathBuf,
-        /// estate-webgpu-kit directory holding package-game.mjs.
+        /// Kit directory holding package-game.mjs (default:
+        /// the tree's own web/kit).
         #[arg(long)]
-        kit: PathBuf,
+        kit: Option<PathBuf>,
         /// Output bundle directory.
         #[arg(long)]
         out: PathBuf,
@@ -3409,7 +3410,14 @@ fn run_cli_web(action: WebAction) -> i32 {
             out,
             title,
             force,
-        } => match cli::run_web_build(&glb, &game, &kit, &out, title.as_deref(), force) {
+        } => match cli::run_web_build(
+            &glb,
+            &game,
+            &kit.unwrap_or_else(cli::default_web_kit_dir),
+            &out,
+            title.as_deref(),
+            force,
+        ) {
             Ok(manifest) => {
                 println!("{manifest}");
                 0

@@ -122,6 +122,7 @@ def extract(root: Path):
         "RunWave": ("RunWaveAction", "run-wave"),
         "ShotTiming": ("ShotTimingAction", "shot-timing"),
         "ShotExecute": ("ShotExecuteAction", "shot-execute"),
+        "Web": ("WebAction", "web"),
     }
     for variant in enum_variants(main, "Command"):
         if variant in containers:
@@ -193,6 +194,13 @@ def reason(verb, mcp_set, cli_path, a2a_cap):
             return PHASE_STACK
         raise AssertionError(f"unclassified MCP-only verb: {verb}")
     if cli_path:
+        if verb == "web build":
+            return (
+                "CLI-only by construction: the web-bundle packager hook "
+                "(estate-web-bundle/1) over the in-tree web/kit -- a build "
+                "step over files, no server state; no MCP or A2A face "
+                "(G-T10; the kit folded in-tree 2026-12-27)"
+            )
         return CLI_LEGACY
     if a2a_cap:
         return A2A_ONLY_REASON[a2a_cap]

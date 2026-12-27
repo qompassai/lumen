@@ -668,7 +668,7 @@ pub const CLI_DEFAULT_HEIGHT: u32 = IDLE_GIF_HEIGHT;
 // ---------------------------------------------------------------------------
 
 /// The packager invocation for `web build`, as an argv vector
-/// (the estate-webgpu-kit's package-game.mjs contract).
+/// (the in-tree packager's contract: web/kit/package-game.mjs).
 pub fn web_packager_args(
     glb: &Path,
     game_dir: &Path,
@@ -701,15 +701,28 @@ pub fn web_packager_args(
     argv
 }
 
+/// The in-tree kit directory: `web/kit` at the tree root.
+/// This crate's manifest directory is the tree root, so the
+/// default is one join from it. The verb is built from the
+/// tree it serves, so the build tree is the anchor; `--kit`
+/// overrides the default.
+pub fn default_web_kit_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("web/kit")
+}
+
 /// `lumen web build`: package a GLB export and game module into
 /// an estate-web-bundle/1 for the estate WebGPU runtime. The
-/// packager lives in the estate-webgpu-kit (package-game.mjs):
-/// the binding is the GLB export form, which is tree-agnostic
-/// (measured — torogao's factory export is the same form,
-/// bounds and root name included), so packaging is built once
-/// in the kit and this function is lumen's hook into it:
-/// in-tree validation, then drive the packager and relay its
-/// manifest. Refusals carry LM-WEB-* names in the error text.
+/// packager (package-game.mjs) and the runtime closure it
+/// bundles live in this tree at `web/kit/` — the estate WebGPU
+/// kit folded into the tree (Owner ruling 2026-12-27); each
+/// engine tree carries its own copy. The binding is the GLB
+/// export form, which is tree-agnostic (measured — torogao's
+/// factory export is the same form, bounds and root name
+/// included), so the packaging logic is the same in each
+/// tree's copy and this function is lumen's hook into its
+/// own: in-tree validation, then drive the packager and relay
+/// its manifest. Refusals carry LM-WEB-* names in the error
+/// text.
 pub fn run_web_build(
     glb: &Path,
     game_dir: &Path,
@@ -982,6 +995,17 @@ mod cli_tests {
                 "Stage Collect",
                 "--force"
             ]
+        );
+    }
+
+    #[test]
+    fn web_kit_default_is_in_tree() {
+        let kit = default_web_kit_dir();
+        assert!(kit.ends_with("web/kit"), "default kit: {}", kit.display());
+        assert!(
+            kit.join("package-game.mjs").is_file(),
+            "the folded in-tree packager is present at {}",
+            kit.display()
         );
     }
 }
