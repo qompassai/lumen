@@ -190,7 +190,7 @@ fn gate_d_script_byte_identical_across_faces() {
     let frame_bytes = std::fs::read(&frame).unwrap();
     assert!(gui.contains(&format!("frame sha256={}", frame_hash(&frame_bytes))), "GUI frame receipt matches its file");
     assert!(render_line.contains(&frame_hash(&frame_bytes)), "script render line and GUI frame agree: {render_line}");
-    assert_eq!(CAPABILITIES.len(), 27, "census unchanged by Step 4");
+    assert_eq!(CAPABILITIES.len(), 28, "Step 4 left the census at 27; mesh.uv.pack_regions (per-region packing, 2026-12-26) grew it to 28");
 }
 
 #[test]

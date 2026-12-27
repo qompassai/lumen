@@ -771,6 +771,20 @@ pub fn apply_uv(ed: &mut MeshEditor, uc: &UvCommand) -> Result<GenericDelta, Str
             pack_impl(&mut ed.doc, *margin);
             ed.doc.refresh_digest();
         }
+        UvCommand::PackRegions { margin, target_resolution, face_regions } => {
+            if !margin.is_finite() || *margin < 0.0 || *margin >= 0.25 {
+                return Err(format!("UvPackBadMargin: margin {margin} outside [0, 0.25)"));
+            }
+            if *target_resolution == 0 || *target_resolution > 8192 || !target_resolution.is_power_of_two() {
+                return Err(format!("UvPackBadResolution: {target_resolution} not a power of two in [1, 8192]"));
+            }
+            if face_regions.len() != ed.doc.faces.len() {
+                return Err(format!("UvPackRegionsBadRegionList: {} region ids for {} faces", face_regions.len(), ed.doc.faces.len()));
+            }
+            d.before_uv = Some(ed.doc.uv.iter().enumerate().map(|(i, u)| (i as u32, *u)).collect());
+            pack_regions_impl(&mut ed.doc, *margin, face_regions);
+            ed.doc.refresh_digest();
+        }
         UvCommand::Repair { defects, overlap_groups } => {
             if defects.is_empty() {
                 return Err("UvRepairEmptyDefectList: hand at least one defect class".into());
@@ -1686,18 +1700,18 @@ fn lscm_solve(doc: &MeshDoc, comp: &[usize], pinned_in: &std::collections::BTree
     Some(out)
 }
 
-fn pack_impl(doc: &mut MeshDoc, margin: f32) {
-    let chart_list = charts(doc);
-    // Per-chart local frame: rotate the chart's UVs onto
-    // their principal axes (area-weighted covariance of
-    // face centroids), so an elongated chart's bbox hugs
-    // the chart instead of its diagonal; then the longer
-    // bbox side is made horizontal by a proper quarter-
-    // turn when needed. A rotation has determinant +1:
-    // no face flips, no area change.
-    struct ChartBox { verts: Vec<u32>, cen: [f32; 2], cos: f32, sin: f32, min: [f32; 2], size: [f32; 2], scale: f32, rot: bool }
+struct ChartBox { verts: Vec<u32>, cen: [f32; 2], cos: f32, sin: f32, min: [f32; 2], size: [f32; 2], scale: f32, rot: bool }
+
+/// Per-chart local frames for the charts in `comps`:
+/// rotate each chart's UVs onto their principal axes
+/// (area-weighted covariance of face centroids), so an
+/// elongated chart's bbox hugs the chart instead of its
+/// diagonal; then the longer bbox side is made horizontal
+/// by a proper quarter-turn when needed. A rotation has
+/// determinant +1: no face flips, no area change.
+fn chart_boxes(doc: &MeshDoc, comps: &[Vec<usize>]) -> Vec<ChartBox> {
     let mut boxes: Vec<ChartBox> = Vec::new();
-    for comp in &chart_list {
+    for comp in comps {
         let mut verts: Vec<u32> = comp.iter().flat_map(|&fi| doc.faces[fi].iter().copied()).collect();
         verts.sort_unstable(); verts.dedup();
         // Area-weighted centroid + covariance of face
@@ -1741,15 +1755,22 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         let size = if rot { [raw_size[1], raw_size[0]] } else { raw_size };
         boxes.push(ChartBox { verts, cen, cos, sin, min, size, scale: 1.0, rot });
     }
-    // One common scale for every chart (the largest
-    // chart's long side becomes 1): relative world sizes
-    // are preserved. A per-chart normalisation was tried
-    // and measured WORSE on the head gate (face density
-    // 11.48 -> 4.96, occupancy 0.76 -> 0.68): the pack's
-    // per-axis fit is anisotropic, so per-chart scales
-    // do not divide out of the density census after all
-    // — each chart's long axis meets the fit at its own
-    // PCA angle. Common scale is the rule of record.
+    boxes
+}
+
+/// Skyline layout for one atlas: set the boxes' common
+/// scale and return (placements, layout width, layout
+/// height). One common scale for every chart in the
+/// atlas (the largest chart's long side becomes 1):
+/// relative world sizes are preserved. A per-chart
+/// normalisation was tried and measured WORSE on the
+/// head gate (face density 11.48 -> 4.96, occupancy
+/// 0.76 -> 0.68): the pack's per-axis fit is
+/// anisotropic, so per-chart scales do not divide out
+/// of the density census after all — each chart's long
+/// axis meets the fit at its own PCA angle. Common
+/// scale is the rule of record.
+fn skyline_pack(boxes: &mut [ChartBox]) -> (Vec<(f32, f32)>, f32, f32) {
     let common = 1.0 / boxes.iter().map(|b| b.size[0].max(b.size[1])).fold(0.0f32, f32::max).max(1e-9);
     for b in boxes.iter_mut() { b.scale = common; }
     // Skyline packing in descending scaled-height order
@@ -1783,7 +1804,7 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         order.sort_by(|&a, &b| {
             let (ba, bb) = (&boxes[a], &boxes[b]);
             (bb.size[1] * bb.scale).partial_cmp(&(ba.size[1] * ba.scale)).unwrap()
-                .then((bb.size[0] * bb.scale).partial_cmp(&(ba.size[0] * ba.scale)).unwrap())
+                .then((bb.size[0] * ba.scale).partial_cmp(&(ba.size[0] * ba.scale)).unwrap())
                 .then(a.cmp(&b))
         });
         let (mut layout_w, mut layout_h) = (0.0f32, 0.0f32);
@@ -1845,6 +1866,13 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         }
     }
     let (_, placements, layout_w, layout_h) = best.unwrap();
+    (placements, layout_w, layout_h)
+}
+
+/// Write one atlas: map the layout into the unit
+/// square at `margin` (per-axis fit scale) and stamp
+/// every placed vertex with `atlas`.
+fn write_pack(doc: &mut MeshDoc, boxes: &[ChartBox], placements: &[(f32, f32)], layout_w: f32, layout_h: f32, margin: f32, atlas: u32) {
     let fit = [(1.0 - 2.0 * margin) / layout_w.max(1e-9), (1.0 - 2.0 * margin) / layout_h.max(1e-9)];
     for (bi, b) in boxes.iter().enumerate() {
         let (px, py) = placements[bi];
@@ -1859,10 +1887,63 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
             // determinant +1.
             if b.rot { local = [local[1], b.size[1] * b.scale - local[0]]; }
             doc.uv[v as usize] = [margin + (px + local[0]) * fit[0], margin + (py + local[1]) * fit[1]];
+            if (v as usize) < doc.uv_atlas.len() { doc.uv_atlas[v as usize] = atlas; }
         }
     }
 }
 
+/// Single-atlas pack: every chart into one shared unit
+/// square, atlas 0 everywhere. The form gate (c) shipped
+/// with; retained as the no-region path.
+fn pack_impl(doc: &mut MeshDoc, margin: f32) {
+    let chart_list = charts(doc);
+    doc.uv_atlas = vec![0; doc.positions.len()];
+    if chart_list.is_empty() { return; }
+    let mut boxes = chart_boxes(doc, &chart_list);
+    let (placements, layout_w, layout_h) = skyline_pack(&mut boxes);
+    write_pack(doc, &boxes, &placements, layout_w, layout_h, margin, 0);
+}
+
+/// A chart's region under per-region packing: the
+/// majority face region among its faces, ties to the
+/// lowest region id — the assignment is total and
+/// deterministic. (The density leg's chart region is
+/// the same majority rule over materials; here the
+/// caller's per-face region ids are the input.)
+pub fn chart_region_of(comp: &[usize], face_regions: &[usize]) -> usize {
+    let mut counts: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
+    for &fi in comp {
+        if let Some(&r) = face_regions.get(fi) { *counts.entry(r).or_default() += 1; }
+    }
+    counts.iter().max_by_key(|&(_, &n)| n).map(|(&r, _)| r).unwrap_or(0)
+}
+
+/// Per-region packing (Owner ruling 2026-12-26, gate
+/// (c)): home each region's charts to that region's own
+/// unit-square atlas — the form the SPEC SS8(c) budgets
+/// were derived from (one 2048^2 atlas per region).
+/// Charts are grouped by majority face region (region
+/// ids in ascending order take atlas indices 0, 1, 2,
+/// ...); each group is skyline-packed with its own
+/// common scale into its own square, and every placed
+/// vertex is stamped with its atlas in `doc.uv_atlas`.
+/// With a single region present this is exactly
+/// pack_impl (same boxes, same layout, atlas 0).
+pub fn pack_regions_impl(doc: &mut MeshDoc, margin: f32, face_regions: &[usize]) {
+    let chart_list = charts(doc);
+    doc.uv_atlas = vec![0; doc.positions.len()];
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
+    for (ci, comp) in chart_list.iter().enumerate() {
+        groups.entry(chart_region_of(comp, face_regions)).or_default().push(ci);
+    }
+    for (atlas, cis) in groups.values().enumerate() {
+        let comps: Vec<Vec<usize>> = cis.iter().map(|&ci| chart_list[ci].clone()).collect();
+        if comps.is_empty() { continue; }
+        let mut boxes = chart_boxes(doc, &comps);
+        let (placements, layout_w, layout_h) = skyline_pack(&mut boxes);
+        write_pack(doc, &boxes, &placements, layout_w, layout_h, margin, atlas as u32);
+    }
+}
 fn faces_overlap(uv: &[[f32; 2]], a: &[u32], b: &[u32]) -> bool {
     let bbox = |f: &[u32]| {
         let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
@@ -2164,23 +2245,550 @@ fn uv_repair_impl(doc: &mut MeshDoc, defects: &[String], groups: &[Vec<u32>]) ->
     Ok(())
 }
 
+// ---------------------------------------------------------------- seam feedback
+
+/// Gate (c) distortion bars (SPEC SS8(c)), applied per
+/// chart by the feedback census: a chart whose embedding
+/// breaks a bar is defective even when nothing in it
+/// folds — its faces carry the gate's failing distortion
+/// legs. The bars are the gate's own, read here, never
+/// re-derived.
+pub const CHART_DISTORTION_MEAN_BAR: f32 = 0.25;
+pub const CHART_DISTORTION_P95_BAR: f32 = 1.0;
+
+/// Per-chart defect census under the document's current
+/// UVs: flipped faces (signed area < 0), zero-area faces
+/// (signed area == 0 with positive world area — an
+/// embedding failure the flip test cannot see; counted
+/// and reported, but not a split trigger: the gate's
+/// legs do not count them, and splitting around them
+/// was measured to cascade without moving any leg),
+/// intra-chart overlapping face pairs (the SAT test,
+/// candidate pairs from a 32x32 uniform grid over the
+/// chart bbox — the unwrap candidates' own census
+/// shape; inter-chart pairs are the packer's business,
+/// packed charts occupy disjoint boxes), and distortion:
+/// the chart's density-normalised |log2 area ratio|
+/// mean / p95 (the uv_metrics per-chart construction)
+/// with the faces beyond the p95 bar named as distorted.
+pub struct ChartDefects {
+    pub flipped: Vec<usize>,
+    pub zero_area: Vec<usize>,
+    pub overlap_pairs: Vec<(usize, usize)>,
+    pub distorted: Vec<usize>,
+    pub mean_abs_log2: f32,
+    pub p95_abs_log2: f32,
+}
+
+impl ChartDefects {
+    /// Split triggers: folds, overlaps, gate-bar
+    /// distortion.
+    pub fn is_empty(&self) -> bool {
+        self.flipped.is_empty() && self.overlap_pairs.is_empty()
+            && self.mean_abs_log2 <= CHART_DISTORTION_MEAN_BAR
+            && self.p95_abs_log2 <= CHART_DISTORTION_P95_BAR
+    }
+    pub fn has_distortion_defects(&self) -> bool {
+        self.mean_abs_log2 > CHART_DISTORTION_MEAN_BAR || self.p95_abs_log2 > CHART_DISTORTION_P95_BAR
+    }
+    /// Faces the split placement works on: folded,
+    /// overlapped and distorted faces.
+    pub fn faces(&self) -> BTreeSet<usize> {
+        let mut out: BTreeSet<usize> = BTreeSet::new();
+        for &fi in self.flipped.iter().chain(self.distorted.iter()) { out.insert(fi); }
+        for &(i, j) in &self.overlap_pairs { out.insert(i); out.insert(j); }
+        out
+    }
+}
+
+pub fn chart_defects(doc: &MeshDoc, comp: &[usize]) -> ChartDefects {
+    let mut flipped = Vec::new();
+    let mut zero_area = Vec::new();
+    for &fi in comp {
+        let a = uv_signed_area(&doc.uv, &doc.faces[fi]);
+        if a < 0.0 { flipped.push(fi); } else if a == 0.0 && face_area(&doc.positions, &doc.faces[fi]) > 0.0 { zero_area.push(fi); }
+    }
+    // Distortion, density-normalised per chart exactly as
+    // uv_metrics computes it.
+    let (mut su, mut sw) = (0.0f32, 0.0f32);
+    for &fi in comp {
+        su += uv_area(&doc.uv, &doc.faces[fi]);
+        sw += face_area(&doc.positions, &doc.faces[fi]);
+    }
+    let k = if sw > 0.0 { su / sw } else { 0.0 };
+    let mut ratios: Vec<(usize, f32)> = Vec::new();
+    if k > 0.0 {
+        for &fi in comp {
+            let w = face_area(&doc.positions, &doc.faces[fi]);
+            if w > 0.0 {
+                let r = (uv_area(&doc.uv, &doc.faces[fi]) / (w * k)).log2().abs();
+                ratios.push((fi, r));
+            }
+        }
+    }
+    let mut sorted: Vec<f32> = ratios.iter().map(|&(_, r)| r).collect();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mean = if sorted.is_empty() { 0.0 } else { sorted.iter().sum::<f32>() / sorted.len() as f32 };
+    let p95 = if sorted.is_empty() { 0.0 } else { sorted[((sorted.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(sorted.len() - 1)] };
+    let mut distorted: Vec<usize> = ratios.iter().filter(|&&(_, r)| r > CHART_DISTORTION_P95_BAR).map(|&(fi, _)| fi).collect();
+    if distorted.is_empty() && mean > CHART_DISTORTION_MEAN_BAR {
+        // Defective by the mean alone: place the split on
+        // the chart's single worst face.
+        if let Some(&(fi, _)) = ratios.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()) { distorted.push(fi); }
+    }
+    // Candidate pairs from a uniform grid over the chart
+    // bbox (same construction as the unwrap acceptance
+    // census), exact-tested with faces_overlap.
+    let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
+    for &fi in comp { for &v in &doc.faces[fi] { let p = doc.uv[v as usize]; min = [min[0].min(p[0]), min[1].min(p[1])]; max = [max[0].max(p[0]), max[1].max(p[1])]; } }
+    let cell = [((max[0] - min[0]) / 32.0).max(1e-12), ((max[1] - min[1]) / 32.0).max(1e-12)];
+    let mut grid: std::collections::BTreeMap<(i32, i32), Vec<usize>> = std::collections::BTreeMap::new();
+    for (pos, &fi) in comp.iter().enumerate() {
+        let f = &doc.faces[fi];
+        let mut fmin = [f32::MAX; 2]; let mut fmax = [f32::MIN; 2];
+        for &v in f { let p = doc.uv[v as usize]; fmin = [fmin[0].min(p[0]), fmin[1].min(p[1])]; fmax = [fmax[0].max(p[0]), fmax[1].max(p[1])]; }
+        let (x0, x1) = (((fmin[0] - min[0]) / cell[0]).floor() as i32, ((fmax[0] - min[0]) / cell[0]).floor() as i32);
+        let (y0, y1) = (((fmin[1] - min[1]) / cell[1]).floor() as i32, ((fmax[1] - min[1]) / cell[1]).floor() as i32);
+        for x in x0..=x1 { for y in y0..=y1 { grid.entry((x, y)).or_default().push(pos); } }
+    }
+    let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for cell_faces in grid.values() {
+        for (ai, &i) in cell_faces.iter().enumerate() {
+            for &j in &cell_faces[ai + 1..] { pairs.insert(if i < j { (i, j) } else { (j, i) }); }
+        }
+    }
+    let overlap_pairs = pairs.iter()
+        .filter(|&&(i, j)| faces_overlap(&doc.uv, &doc.faces[comp[i]], &doc.faces[comp[j]]))
+        .map(|&(i, j)| (comp[i], comp[j]))
+        .collect();
+    ChartDefects { flipped, zero_area, overlap_pairs, distorted, mean_abs_log2: mean, p95_abs_log2: p95 }
+}
+
+/// Vertex adjacency of one chart (undirected, sorted).
+fn chart_vert_adj(doc: &MeshDoc, comp: &[usize]) -> std::collections::BTreeMap<u32, Vec<u32>> {
+    let mut adj: std::collections::BTreeMap<u32, Vec<u32>> = std::collections::BTreeMap::new();
+    for &fi in comp {
+        let f = &doc.faces[fi];
+        for k in 0..f.len() {
+            let (a, b) = (f[k], f[(k + 1) % f.len()]);
+            adj.entry(a).or_default().push(b);
+            adj.entry(b).or_default().push(a);
+        }
+    }
+    for ns in adj.values_mut() { ns.sort_unstable(); ns.dedup(); }
+    adj
+}
+
+/// BFS distances + parents over a vertex adjacency.
+fn vert_bfs(adj: &std::collections::BTreeMap<u32, Vec<u32>>, src: u32) -> (std::collections::BTreeMap<u32, u32>, std::collections::BTreeMap<u32, u32>) {
+    let mut dist: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::from([(src, 0)]);
+    let mut par: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    let mut q = VecDeque::from([src]);
+    while let Some(v) = q.pop_front() {
+        for &u in &adj[&v] {
+            if dist.contains_key(&u) { continue; }
+            dist.insert(u, dist[&v] + 1);
+            par.insert(u, v);
+            q.push_back(u);
+        }
+    }
+    (dist, par)
+}
+
+/// The seam edges that split one defective chart at its
+/// defect. The chart's BFS diameter endpoints A..B give
+/// a layering (distance from A). The defective faces
+/// span layers [lmin, lmax]; the cut is the pair of
+/// layer frontiers bracketing that span, so the defect
+/// band is cut out as its own chart and the rest of the
+/// chart keeps its extent (a whole-chart bisection was
+/// measured to cost more pack occupancy per cured leg:
+/// every split re-prices the pack through the charts'
+/// bounding boxes, and two half-charts' boxes outgrow
+/// the parent's by more than a band's does). When the
+/// span covers the whole layering, the cut falls back
+/// to the single frontier at the span's median layer;
+/// when no frontier separates faces, to the diameter
+/// path itself. Deterministic: BFS in sorted-adjacency
+/// order, ties by lowest vertex index.
+fn chart_split_seams(doc: &MeshDoc, comp: &[usize], defects: &ChartDefects) -> Vec<[u32; 2]> {
+    let adj = chart_vert_adj(doc, comp);
+    if adj.len() < 2 { return Vec::new(); }
+    let start = *adj.keys().next().unwrap();
+    let (d0, _) = vert_bfs(&adj, start);
+    let far = |d: &std::collections::BTreeMap<u32, u32>| -> u32 {
+        let mut best = start; let mut bd = 0u32;
+        for (&v, &dv) in d { if dv > bd { bd = dv; best = v; } }
+        best
+    };
+    let a = far(&d0);
+    let (da, par) = vert_bfs(&adj, a);
+    let b = far(&da);
+    if a == b { return Vec::new(); }
+    let dmax = da[&b];
+    // Layer span of the defective faces' verts.
+    let dfaces = defects.faces();
+    let (mut lmin, mut lmax) = (u32::MAX, 0u32);
+    for &fi in &dfaces {
+        for &v in &doc.faces[fi] {
+            if let Some(&dv) = da.get(&v) { lmin = lmin.min(dv); lmax = lmax.max(dv); }
+        }
+    }
+    if lmin == u32::MAX { return Vec::new(); }
+    // Frontier at level t: chart edges whose endpoints
+    // straddle t (one side <= t, the other > t).
+    let frontier = |t: u32| -> Vec<[u32; 2]> {
+        let mut out: Vec<[u32; 2]> = Vec::new();
+        for &fi in comp {
+            let f = &doc.faces[fi];
+            for k in 0..f.len() {
+                let (x, y) = (f[k], f[(k + 1) % f.len()]);
+                if (da[&x] <= t) != (da[&y] <= t) { out.push(seam_key(x, y)); }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    };
+    // Faces on each side of a level (by first vert).
+    let side_faces = |t: u32| -> (usize, usize) {
+        let (mut lo, mut hi) = (0usize, 0usize);
+        for &fi in comp {
+            if da[&doc.faces[fi][0]] <= t { lo += 1; } else { hi += 1; }
+        }
+        (lo, hi)
+    };
+    let mut cut: Vec<[u32; 2]> = Vec::new();
+    if lmin > 0 {
+        let (lo, hi) = side_faces(lmin - 1);
+        if lo > 0 && hi > 0 { cut.extend(frontier(lmin - 1)); }
+    }
+    if lmax < dmax {
+        let (lo, hi) = side_faces(lmax);
+        if lo > 0 && hi > 0 { cut.extend(frontier(lmax)); }
+    }
+    if cut.is_empty() {
+        // The defect spans the whole layering (or the
+        // band frontiers separate nothing): one frontier
+        // at the span's median layer.
+        let m = (lmin + lmax) / 2;
+        if m < dmax {
+            let (lo, hi) = side_faces(m);
+            if lo > 0 && hi > 0 { cut = frontier(m); }
+        }
+    }
+    if cut.is_empty() {
+        // Diameter path fallback.
+        let mut path = vec![b];
+        let mut cur = b;
+        while cur != a {
+            match par.get(&cur) { Some(&p) => { path.push(p); cur = p; } None => return Vec::new() }
+        }
+        let mut edges: Vec<[u32; 2]> = path.windows(2).map(|w| seam_key(w[0], w[1])).collect();
+        edges.sort_unstable();
+        edges.dedup();
+        return edges;
+    }
+    cut.sort_unstable();
+    cut.dedup();
+    cut
+}
+
+/// Outcome of a seam-feedback unwrap run: how the loop
+/// terminated and the defect census of the final unwrap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeamFeedbackReport {
+    /// Unwrap passes run (split rounds + 1).
+    pub rounds: usize,
+    /// Charts split over the whole run.
+    pub splits: usize,
+    pub charts_before: usize,
+    pub charts_after: usize,
+    /// Charts still defective after the final unwrap
+    /// (split triggers only: folds, overlaps, distortion
+    /// bars).
+    pub defective_charts: usize,
+    /// Charts breaking a distortion bar after the final
+    /// unwrap (a subset of defective_charts).
+    pub distorted_charts: usize,
+    pub flipped: usize,
+    pub zero_area: usize,
+    pub overlaps: usize,
+    /// The final round's packed gate legs (uv_metrics on
+    /// a packed clone): all four defect legs inside
+    /// their bars.
+    pub legs_pass: bool,
+    /// The final round's packed occupancy. In the
+    /// per-region form this is the mean of
+    /// `occupancy_by_region`; in the single-atlas form
+    /// the plain packed sum — the form each round was
+    /// packed in decides, as stated on
+    /// seam_feedback_unwrap_regions.
+    pub occupancy: f32,
+    /// Per-region packed occupancy of the final round
+    /// (region id, occupied fraction of that region's
+    /// own atlas), region-id order. A single region-0
+    /// entry in the single-atlas form.
+    pub occupancy_by_region: Vec<(usize, f32)>,
+    /// The round whose document the loop returned
+    /// (1-based unwrap count). Equals rounds unless the
+    /// bound ran out with the legs still failing, in
+    /// which case the loop returns its best measured
+    /// state instead (see seam_feedback_unwrap).
+    pub returned_round: usize,
+    /// Per-round census after each unwrap.
+    pub rounds_detail: Vec<SeamFeedbackRound>,
+}
+
+/// One round of the feedback loop, as measured after
+/// that round's unwrap: the chart census of the
+/// unwrapped document, and the packed gate readings
+/// (post-repair, the gate apparatus's convention).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeamFeedbackRound {
+    pub charts: usize,
+    pub flipped: usize,
+    pub zero_area: usize,
+    pub overlaps: usize,
+    pub distorted_charts: usize,
+    pub occupancy: f32,
+    pub mean_abs_log2: f32,
+    pub p95_abs_log2: f32,
+}
+
+/// Default bound on split rounds.
+pub const SEAM_FEEDBACK_MAX_ROUNDS: usize = 8;
+/// Guard: never split past this many charts.
+pub const SEAM_FEEDBACK_MAX_CHARTS: usize = 16384;
+/// Guard: charts split per round, worst first — a round
+/// of splits re-prices the whole pack, so the loop takes
+/// the worst offenders in bounded batches and re-reads
+/// the census between batches.
+pub const SEAM_FEEDBACK_MAX_SPLITS_PER_ROUND: usize = 24;
+
+/// Unwrap with seam feedback (gap item 9 follow-on, the
+/// Owner-ruled cure of 2026-12-26): unwrap; census each
+/// chart for flipped / overlapping faces and for
+/// gate-bar distortion; read the packed gate legs on a
+/// packed clone; while any defect leg fails and the
+/// round bound allows, split the worst defective charts
+/// along new seams bracketing their defects
+/// (chart_split_seams) and re-unwrap. The loop stops at
+/// the first round whose packed legs all pass — the
+/// gate's legs are global, and curing every chart past
+/// the point where they pass was measured to keep
+/// costing pack occupancy. The document's marked seams
+/// are consumed by the first unwrap as usual; feedback
+/// seams are marked on the split document between
+/// rounds. The legs are read on a packed clone after
+/// the pipeline's own repair step, the gate apparatus's
+/// reading convention. If the bound runs out with the legs still
+/// failing, the loop returns the best state it measured
+/// rather than the last one: among rounds whose packed
+/// census was fold-free (no flipped faces, no overlaps),
+/// the highest-occupancy round's document, with
+/// returned_round naming it; if no round was fold-free,
+/// the final round. The ranking is stated here and is
+/// part of the mechanism, not a per-fixture choice.
+/// Deterministic: fixed round bound, index-order
+/// censuses, worst-first batch order with index ties, no
+/// convergence tests. Charts of one face cannot be split
+/// (a single triangle's fold is its own winding) and a
+/// chart whose split yields no seam stays defective —
+/// both are reported in the returned census, never
+/// silently dropped.
+pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: usize, margin: f32) -> SeamFeedbackReport {
+    seam_feedback_unwrap_regions(doc, iterations, max_rounds, margin, None)
+}
+
+/// seam_feedback_unwrap with per-region packing (Owner
+/// ruling 2026-12-26): when `face_regions` is given (one
+/// region id per face — face count and identity are
+/// invariant under seam splits, so the assignment stays
+/// valid across rounds), each round's packed legs are
+/// read on a per-region pack (charts homed to their
+/// majority region's own atlas, splits re-pack per
+/// region) and the occupancy the loop ranks fold-free
+/// rounds by is the mean of the per-region occupancies,
+/// stated on the report beside the per-region figures.
+/// Without it, the loop is exactly the single-atlas
+/// form above.
+pub fn seam_feedback_unwrap_regions(doc: &mut MeshDoc, iterations: usize, max_rounds: usize, margin: f32, face_regions: Option<&[usize]>) -> SeamFeedbackReport {
+    let mut splits = 0usize;
+    let mut charts_before = 0usize;
+    let mut split_rounds = 0usize;
+    let mut rounds_detail: Vec<SeamFeedbackRound> = Vec::new();
+    let mut best_fold_free: Option<(f32, MeshDoc, SeamFeedbackReport)> = None;
+    loop {
+        unwrap_impl(doc, iterations);
+        let chart_list = charts(doc);
+        if split_rounds == 0 { charts_before = chart_list.len(); }
+        let mut report = SeamFeedbackReport {
+            rounds: split_rounds + 1,
+            splits,
+            charts_before,
+            charts_after: chart_list.len(),
+            defective_charts: 0,
+            distorted_charts: 0,
+            flipped: 0,
+            zero_area: 0,
+            overlaps: 0,
+            legs_pass: false,
+            occupancy: 0.0,
+            occupancy_by_region: Vec::new(),
+            returned_round: split_rounds + 1,
+            rounds_detail: Vec::new(),
+        };
+        let mut defective: Vec<(&Vec<usize>, ChartDefects)> = Vec::new();
+        for comp in &chart_list {
+            let d = chart_defects(doc, comp);
+            report.zero_area += d.zero_area.len();
+            if !d.is_empty() {
+                report.defective_charts += 1;
+                if d.has_distortion_defects() { report.distorted_charts += 1; }
+                report.flipped += d.flipped.len();
+                report.overlaps += d.overlap_pairs.len();
+                defective.push((comp, d));
+            }
+        }
+        // Packed gate legs on a clone, read the way the
+        // gate apparatus reads them: pack, then the
+        // pipeline's own repair (flipped + out_of_range —
+        // the pack step itself can mirror a chart into a
+        // flip, measured on the proxy: 2 flipped faces
+        // and 2 overlaps exist only after packing, and
+        // repair is what clears them), then the metrics.
+        // A repair refusal (the pre-cure reference's
+        // UvRepairFlippedUnfixable is the standing
+        // example) reads as legs failing. Pack and repair
+        // are deterministic, so these are the caller's
+        // legs.
+        let mut packed = doc.clone();
+        let packed_chart_regions: Option<Vec<usize>> = face_regions.map(|fr| {
+            chart_list.iter().map(|comp| chart_region_of(comp, fr)).collect()
+        });
+        match face_regions {
+            Some(fr) => pack_regions_impl(&mut packed, margin, fr),
+            None => pack_impl(&mut packed, margin),
+        }
+        let repair_ok = uv_repair_impl(
+            &mut packed,
+            &["flipped".to_string(), "out_of_range".to_string()],
+            &[],
+        )
+        .is_ok();
+        let pm = uv_metrics(&packed, 1000.0, margin, &[], packed_chart_regions.as_deref());
+        report.occupancy_by_region = pm.occupancy_by_region.clone();
+        report.occupancy = if face_regions.is_some() && !pm.occupancy_by_region.is_empty() {
+            pm.occupancy_by_region.iter().map(|&(_, a)| a).sum::<f32>() / pm.occupancy_by_region.len() as f32
+        } else {
+            pm.occupancy
+        };
+        report.legs_pass = repair_ok && pm.flipped == 0 && pm.overlaps_outside_groups == 0
+            && pm.mean_abs_log2 <= CHART_DISTORTION_MEAN_BAR
+            && pm.p95_abs_log2 <= CHART_DISTORTION_P95_BAR;
+        rounds_detail.push(SeamFeedbackRound {
+            charts: report.charts_after,
+            flipped: report.flipped,
+            zero_area: report.zero_area,
+            overlaps: report.overlaps,
+            distorted_charts: report.distorted_charts,
+            occupancy: report.occupancy,
+            mean_abs_log2: pm.mean_abs_log2,
+            p95_abs_log2: pm.p95_abs_log2,
+        });
+        report.rounds_detail = rounds_detail.clone();
+        if repair_ok && pm.flipped == 0 && pm.overlaps_outside_groups == 0 {
+            let better = match &best_fold_free {
+                None => true,
+                Some((occ, _, _)) => report.occupancy > *occ,
+            };
+            if better { best_fold_free = Some((report.occupancy, doc.clone(), report.clone())); }
+        }
+        if report.legs_pass || defective.is_empty() { return report; }
+        if split_rounds >= max_rounds || chart_list.len() >= SEAM_FEEDBACK_MAX_CHARTS {
+            // Bound out with the legs still failing:
+            // return the best fold-free state measured,
+            // if one exists.
+            if let Some((_, best_doc, mut best_report)) = best_fold_free
+                && best_report.returned_round != report.rounds {
+                    best_report.rounds = report.rounds;
+                    best_report.rounds_detail = rounds_detail.clone();
+                    *doc = best_doc;
+                    return best_report;
+                }
+            return report;
+        }
+        // Worst first: fold/overlap defect count, then
+        // p95 distortion, then chart index.
+        let mut order: Vec<usize> = (0..defective.len()).collect();
+        order.sort_by(|&x, &y| {
+            let (cx, cy) = (&defective[x].1, &defective[y].1);
+            let fx = cx.flipped.len() + cx.overlap_pairs.len();
+            let fy = cy.flipped.len() + cy.overlap_pairs.len();
+            fy.cmp(&fx)
+                .then(cy.p95_abs_log2.partial_cmp(&cx.p95_abs_log2).unwrap())
+                .then(defective[x].0[0].cmp(&defective[y].0[0]))
+        });
+        let mut new_seams: Vec<[u32; 2]> = Vec::new();
+        let mut split_now = 0usize;
+        for &di in order.iter().take(SEAM_FEEDBACK_MAX_SPLITS_PER_ROUND) {
+            let (comp, d) = &defective[di];
+            if comp.len() < 2 { continue; }
+            let edges = chart_split_seams(doc, comp, d);
+            if !edges.is_empty() { new_seams.extend(edges); split_now += 1; }
+        }
+        if split_now == 0 { return report; }
+        new_seams.sort_unstable();
+        new_seams.dedup();
+        doc.seams = new_seams;
+        splits += split_now;
+        split_rounds += 1;
+    }
+}
+
 // ---------------------------------------------------------------- metrics
 
 /// UV gate metrics (SPEC SS8(c)) for one document. `mm_per_unit`
-/// is the fixture's recorded world scale. Density convention
-/// (ledger, Step 3): each chart is measured against its own
-/// 2048^2 region atlas — the ZZZ Class A per-region painting
-/// convention the budgets were derived from — using the chart's
-/// packed-in-own-atlas scale (chart normalised by its largest
-/// bbox dimension, fit into the atlas with the recorded
-/// margin). The combined-pack legs (occupancy, overlaps) are
-/// measured on the document as packed.
+/// is the fixture's recorded world scale. Two densities are
+/// computed per chart. `density_px_per_mm` is the coded
+/// own-atlas figure, retained for continuity of record: each
+/// chart measured against a private 2048^2 atlas (chart
+/// normalised by its largest bbox dimension, fit into the
+/// atlas with the recorded margin) — approximately
+/// 2007 / (chart long axis in mm), so it prices chart size,
+/// not texel density, and it moves when only the packing
+/// changes (gap item 9, ledger). `density_region_px_per_mm`
+/// is the gate leg since the Owner ruling of 2026-12-26:
+/// the per-region measure the SPEC budgets were derived
+/// from. ZZZ Class A paints one 2048^2 atlas per region
+/// (face/hair/body/skin — the SPEC SS8(c) derivation: a
+/// face region on its own 2048^2 atlas measures ~11 px/mm).
+/// A chart's region density is its texel density if its
+/// region's charts were re-homed to their own 2048^2 atlas
+/// at the recorded margin, relative sizes preserved: with
+/// A_R the region's total embedded UV area and q_i the
+/// chart's linear area stretch sqrt(uv_area / world_area),
+/// d_i = 2048*(1-2*margin)/sqrt(A_R) * q_i / mm_per_unit.
+/// It depends only on areas and region membership, so it
+/// is invariant under re-placement, re-ordering, rotation
+/// and common rescaling of the pack. `chart_regions`, when
+/// given, assigns each chart (in `charts` order) a region
+/// id; without it all charts form one region. The
+/// combined-pack legs (occupancy, overlaps) are measured
+/// on the document as packed; overlaps are counted only
+/// between faces in the same atlas (a per-region pack
+/// homes different regions to the same unit square
+/// legitimately), and `occupancy_by_region` restates
+/// occupancy per region atlas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartMetric {
     pub chart: usize,
     pub faces: usize,
     pub area_world: f32,
+    pub area_uv: f32,
     pub density_px_per_mm: f32,
+    pub density_region_px_per_mm: f32,
     pub mean_abs_log2: f32,
     pub p95_abs_log2: f32,
 }
@@ -2190,13 +2798,28 @@ pub struct UvMetrics {
     pub flipped: usize,
     pub overlaps_outside_groups: usize,
     pub occupancy: f32,
+    /// Occupied fraction of each region's own atlas
+    /// (region id, fraction), region-id order, summed
+    /// from the per-chart embedded areas under the
+    /// caller's chart regions. One entry (region 0)
+    /// when no regions are given. Under the single-
+    /// atlas pack this is the combined reading split by
+    /// region membership; under the per-region pack it
+    /// is what each atlas actually carries.
+    pub occupancy_by_region: Vec<(usize, f32)>,
+    /// Distinct atlas indices present on the packed
+    /// document's faces (1 for a single-atlas pack or a
+    /// never-packed document).
+    pub atlases: usize,
     pub density_ratio: f32,
+    pub density_ratio_region: f32,
     pub mean_abs_log2: f32,
     pub p95_abs_log2: f32,
 }
-pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u32>]) -> UvMetrics {
+pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u32>], chart_regions: Option<&[usize]>) -> UvMetrics {
     let chart_list = charts(doc);
     let mut chart_metrics = Vec::new();
+    let mut uv_area_totals: Vec<f32> = Vec::new();
     let mut all_ratios: Vec<f32> = Vec::new();
     for (ci, comp) in chart_list.iter().enumerate() {
         let mut verts: Vec<u32> = comp.iter().flat_map(|&fi| doc.faces[fi].iter().copied()).collect();
@@ -2246,8 +2869,9 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
         let mean = if abs_ratios.is_empty() { 0.0 } else { abs_ratios.iter().sum::<f32>() / abs_ratios.len() as f32 };
         let p95 = if abs_ratios.is_empty() { 0.0 } else { abs_ratios[((abs_ratios.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(abs_ratios.len() - 1)] };
         all_ratios.extend(abs_ratios.iter().copied());
-        chart_metrics.push(ChartMetric { chart: ci, faces: comp.len(), area_world: area_w,
-            density_px_per_mm: density, mean_abs_log2: mean, p95_abs_log2: p95 });
+        uv_area_totals.push(uv_area_total);
+        chart_metrics.push(ChartMetric { chart: ci, faces: comp.len(), area_world: area_w, area_uv: uv_area_total,
+            density_px_per_mm: density, density_region_px_per_mm: 0.0, mean_abs_log2: mean, p95_abs_log2: p95 });
     }
     let flipped = doc.faces.iter().filter(|f| uv_signed_area(&doc.uv, f) < 0.0).count();
     let in_group = |a: usize, b: usize| groups.iter().any(|g| g.contains(&(a as u32)) && g.contains(&(b as u32)));
@@ -2255,14 +2879,18 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
     {
         // Candidate pairs from a UV bbox grid (cell 0.05):
         // exact overlap tests run only on candidates.
-        let mut grid: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
+        // Candidate pairs are keyed by atlas first:
+        // faces in different atlases share the unit
+        // square legitimately and are never candidates.
+        let mut grid: BTreeMap<(u32, i32, i32), Vec<usize>> = BTreeMap::new();
         let cell = 0.05f32;
         for (fi, f) in doc.faces.iter().enumerate() {
+            let at = f.first().map(|&v| doc.uv_atlas.get(v as usize).copied().unwrap_or(0)).unwrap_or(0);
             let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
             for &v in f { let u = doc.uv[v as usize]; min = [min[0].min(u[0]), min[1].min(u[1])]; max = [max[0].max(u[0]), max[1].max(u[1])]; }
             let (x0, x1) = ((min[0] / cell).floor() as i32, (max[0] / cell).floor() as i32);
             let (y0, y1) = ((min[1] / cell).floor() as i32, (max[1] / cell).floor() as i32);
-            for x in x0..=x1 { for y in y0..=y1 { grid.entry((x, y)).or_default().push(fi); } }
+            for x in x0..=x1 { for y in y0..=y1 { grid.entry((at, x, y)).or_default().push(fi); } }
         }
         let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
         for cell_faces in grid.values() {
@@ -2284,7 +2912,35 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
     all_ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let mean = if all_ratios.is_empty() { 0.0 } else { all_ratios.iter().sum::<f32>() / all_ratios.len() as f32 };
     let p95 = if all_ratios.is_empty() { 0.0 } else { all_ratios[((all_ratios.len() as f32 * 0.95).ceil() as usize).saturating_sub(1).min(all_ratios.len() - 1)] };
+    // Per-region density pass (see the convention note on
+    // this function): region UV-area totals come from the
+    // embedded areas only, never from placement.
+    let mut region_uv: std::collections::BTreeMap<usize, f32> = std::collections::BTreeMap::new();
+    for (i, total) in uv_area_totals.iter().enumerate() {
+        let r = chart_regions.and_then(|rs| rs.get(i).copied()).unwrap_or(0);
+        *region_uv.entry(r).or_default() += total;
+    }
+    for (i, cm) in chart_metrics.iter_mut().enumerate() {
+        let r = chart_regions.and_then(|rs| rs.get(i).copied()).unwrap_or(0);
+        let a_r = region_uv.get(&r).copied().unwrap_or(0.0);
+        let q = if cm.area_world > 0.0 { (uv_area_totals[i] / cm.area_world).sqrt() } else { 0.0 };
+        cm.density_region_px_per_mm = if a_r > 0.0 && q > 0.0 {
+            2048.0 * (1.0 - 2.0 * margin) / a_r.sqrt() * q / mm_per_unit
+        } else { 0.0 };
+    }
+    let region_densities: Vec<f32> = chart_metrics.iter().map(|c| c.density_region_px_per_mm).filter(|d| *d > 0.0).collect();
+    let ratio_region = if region_densities.len() > 1 {
+        region_densities.iter().copied().fold(f32::MIN, f32::max) / region_densities.iter().copied().fold(f32::MAX, f32::min)
+    } else { 1.0 };
+    let occupancy_by_region: Vec<(usize, f32)> = region_uv.iter().map(|(&r, &a)| (r, a)).collect();
+    let atlases = {
+        let mut set = std::collections::BTreeSet::new();
+        for f in &doc.faces {
+            if let Some(&v) = f.first() { set.insert(doc.uv_atlas.get(v as usize).copied().unwrap_or(0)); }
+        }
+        if set.is_empty() { 1 } else { set.len() }
+    };
     UvMetrics { charts: chart_metrics, flipped, overlaps_outside_groups: overlaps,
-        occupancy, density_ratio: ratio, mean_abs_log2: mean, p95_abs_log2: p95 }
+        occupancy, occupancy_by_region, atlases, density_ratio: ratio, density_ratio_region: ratio_region, mean_abs_log2: mean, p95_abs_log2: p95 }
 }
 

@@ -133,10 +133,12 @@ fn main() {
         r
     };
     uv_script_head(&mut uv_ed).expect("uv script head");
-    let m = uv_metrics(&uv_ed.doc, 1000.0, 0.01, &[]);
+    let m = uv_metrics(&uv_ed.doc, 1000.0, 0.01, &[], None);
     out.insert("uv_head_charts".into(), serde_json::json!(
         m.charts.iter().map(|c| serde_json::json!({
-            "chart": c.chart, "faces": c.faces, "density_px_per_mm": c.density_px_per_mm,
+            "chart": c.chart, "faces": c.faces, "area_world": c.area_world, "area_uv": c.area_uv,
+            "density_px_per_mm": c.density_px_per_mm,
+            "density_region_px_per_mm": c.density_region_px_per_mm,
             "mean_abs_log2": c.mean_abs_log2, "p95_abs_log2": c.p95_abs_log2,
         })).collect::<Vec<_>>()));
     // Face chart = chart whose faces' centroid is most frontal.
@@ -162,12 +164,16 @@ fn main() {
     }
     out.insert("uv_head_face_chart".into(), face_chart.into());
     out.insert("uv_head_face_density".into(), (m.charts[face_chart].density_px_per_mm as f64).into());
+    out.insert("uv_head_face_density_region".into(), (m.charts[face_chart].density_region_px_per_mm as f64).into());
     out.insert("uv_head_density_ratio".into(), (m.density_ratio as f64).into());
+    out.insert("uv_head_density_ratio_region".into(), (m.density_ratio_region as f64).into());
     out.insert("uv_head_mean_abs_log2".into(), (m.mean_abs_log2 as f64).into());
     out.insert("uv_head_p95_abs_log2".into(), (m.p95_abs_log2 as f64).into());
     out.insert("uv_head_flipped".into(), m.flipped.into());
     out.insert("uv_head_overlaps".into(), m.overlaps_outside_groups.into());
     out.insert("uv_head_occupancy".into(), (m.occupancy as f64).into());
+    out.insert("uv_head_occupancy_by_region".into(), serde_json::json!(m.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
+    out.insert("uv_head_atlases".into(), m.atlases.into());
     out.insert("uv_head_hash".into(), uv_ed.doc.hash().into());
 
     // Replay 5/5 of the UV sequence.
@@ -203,27 +209,46 @@ fn main() {
     if !zseams.is_empty() {
         zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: zseams })).expect("zzz seams");
     }
-    zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Unwrap { iterations: 0 })).expect("zzz unwrap");
+    let zfb = lumen_phase3::step3::seam_feedback_unwrap(&mut zed.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    zed.doc.refresh_digest();
+    out.insert("zzz_fb_rounds".into(), zfb.rounds.into());
+    out.insert("zzz_fb_splits".into(), zfb.splits.into());
+    out.insert("zzz_fb_charts_before".into(), zfb.charts_before.into());
+    out.insert("zzz_fb_charts_after".into(), zfb.charts_after.into());
+    out.insert("zzz_fb_defective_charts".into(), zfb.defective_charts.into());
+    out.insert("zzz_fb_flipped".into(), zfb.flipped.into());
+    out.insert("zzz_fb_zero_area".into(), zfb.zero_area.into());
+    out.insert("zzz_fb_overlaps".into(), zfb.overlaps.into());
+    out.insert("zzz_fb_distorted_charts".into(), zfb.distorted_charts.into());
+    out.insert("zzz_fb_occupancy".into(), (zfb.occupancy as f64).into());
+    out.insert("zzz_fb_legs_pass".into(), zfb.legs_pass.into());
+    out.insert("zzz_fb_returned_round".into(), zfb.returned_round.into());
+    out.insert("zzz_fb_rounds_detail".into(), serde_json::json!(zfb.rounds_detail.iter().map(|r| serde_json::json!({"charts": r.charts, "flipped": r.flipped, "zero_area": r.zero_area, "overlaps": r.overlaps, "distorted_charts": r.distorted_charts, "occupancy": r.occupancy, "mean_abs_log2": r.mean_abs_log2, "p95_abs_log2": r.p95_abs_log2})).collect::<Vec<_>>()));
     zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("zzz pack");
     zed.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Repair {
         defects: vec!["flipped".into(), "out_of_range".into()],
         overlap_groups: Vec::new(),
     })).expect("zzz repair");
-    let zm = uv_metrics(&zed.doc, 1000.0, 0.01, &[]);
+    let zm = uv_metrics(&zed.doc, 1000.0, 0.01, &[], None);
     out.insert("zzz_charts".into(), serde_json::json!(
         zm.charts.iter().map(|c| serde_json::json!({
-            "chart": c.chart, "faces": c.faces, "area_world": c.area_world,
+            "chart": c.chart, "faces": c.faces, "area_world": c.area_world, "area_uv": c.area_uv,
             "density_px_per_mm": c.density_px_per_mm,
+            "density_region_px_per_mm": c.density_region_px_per_mm,
             "mean_abs_log2": c.mean_abs_log2, "p95_abs_log2": c.p95_abs_log2,
         })).collect::<Vec<_>>()));
     let major: Vec<f32> = zm.charts.iter().filter(|c| c.area_world >= 0.02).map(|c| c.density_px_per_mm).collect();
     out.insert("zzz_body_garment_min_density".into(), (major.iter().copied().fold(f32::MAX, f32::min) as f64).into());
+    let major_r: Vec<f32> = zm.charts.iter().filter(|c| c.area_world >= 0.02).map(|c| c.density_region_px_per_mm).collect();
+    out.insert("zzz_body_garment_min_density_region".into(), (major_r.iter().copied().fold(f32::MAX, f32::min) as f64).into());
     out.insert("zzz_density_ratio".into(), (zm.density_ratio as f64).into());
+    out.insert("zzz_density_ratio_region".into(), (zm.density_ratio_region as f64).into());
     out.insert("zzz_mean_abs_log2".into(), (zm.mean_abs_log2 as f64).into());
     out.insert("zzz_p95_abs_log2".into(), (zm.p95_abs_log2 as f64).into());
     out.insert("zzz_flipped".into(), zm.flipped.into());
     out.insert("zzz_overlaps".into(), zm.overlaps_outside_groups.into());
     out.insert("zzz_occupancy".into(), (zm.occupancy as f64).into());
+    out.insert("zzz_occupancy_by_region".into(), serde_json::json!(zm.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
 
     // Gate (c) on the true Class A reference (external
     // fixture, argv[3]): the identical pipeline as the proxy
@@ -242,12 +267,35 @@ fn main() {
         if !rseams.is_empty() {
             red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: rseams })).expect("ref seams");
         }
-        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Unwrap { iterations: 0 })).expect("ref unwrap");
-        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("ref pack");
+        let region_id_of_name = |name: &str| -> usize {
+            if name.contains('\u{989c}') || name.contains('\u{9854}') { 0 }
+            else if name.contains('\u{9aee}') || name.contains('\u{9aea}') { 1 }
+            else if name == "\u{4f53}" { 2 }
+            else if name.contains('\u{808c}') { 3 }
+            else { 4 }
+        };
+        let face_regions: Vec<usize> = face_part.iter().map(|n| region_id_of_name(n.as_str())).collect();
+        let rfb = lumen_phase3::step3::seam_feedback_unwrap_regions(&mut red.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01, Some(&face_regions));
+        red.doc.refresh_digest();
+        out.insert("ref_fb_rounds".into(), rfb.rounds.into());
+        out.insert("ref_fb_splits".into(), rfb.splits.into());
+        out.insert("ref_fb_charts_before".into(), rfb.charts_before.into());
+        out.insert("ref_fb_charts_after".into(), rfb.charts_after.into());
+        out.insert("ref_fb_defective_charts".into(), rfb.defective_charts.into());
+        out.insert("ref_fb_flipped".into(), rfb.flipped.into());
+        out.insert("ref_fb_zero_area".into(), rfb.zero_area.into());
+        out.insert("ref_fb_overlaps".into(), rfb.overlaps.into());
+    out.insert("ref_fb_distorted_charts".into(), rfb.distorted_charts.into());
+        out.insert("ref_fb_occupancy".into(), (rfb.occupancy as f64).into());
+        out.insert("ref_fb_occupancy_by_region".into(), serde_json::json!(rfb.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
+        out.insert("ref_fb_legs_pass".into(), rfb.legs_pass.into());
+        out.insert("ref_fb_returned_round".into(), rfb.returned_round.into());
+    out.insert("ref_fb_rounds_detail".into(), serde_json::json!(rfb.rounds_detail.iter().map(|r| serde_json::json!({"charts": r.charts, "flipped": r.flipped, "zero_area": r.zero_area, "overlaps": r.overlaps, "distorted_charts": r.distorted_charts, "occupancy": r.occupancy, "mean_abs_log2": r.mean_abs_log2, "p95_abs_log2": r.p95_abs_log2})).collect::<Vec<_>>()));
+        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::PackRegions { margin: 0.01, target_resolution: 2048, face_regions: face_regions.clone() })).expect("ref pack regions");
         // Pre-repair reading: the same metric call on the
         // packed document before repair runs, plus the
         // flipped-face census (chart + material per face).
-        let pre = uv_metrics(&red.doc, 1000.0, 0.01, &[]);
+        let pre = uv_metrics(&red.doc, 1000.0, 0.01, &[], None);
         out.insert("ref_pre_flipped".into(), pre.flipped.into());
         out.insert("ref_pre_p95_abs_log2".into(), (pre.p95_abs_log2 as f64).into());
         out.insert("ref_pre_mean_abs_log2".into(), (pre.mean_abs_log2 as f64).into());
@@ -326,7 +374,24 @@ fn main() {
                 out.insert("ref_repair_error".into(), e.clone().into());
             }
         }
-        let rm = uv_metrics(&red.doc, 1000.0, 0.01, &[]);
+        // Chart regions for the per-region density leg:
+        // each chart's dominant material (by face count),
+        // classified by the same region map used below.
+        let region_id_of = |name: &str| -> usize {
+            if name.contains('\u{989c}') || name.contains('\u{9854}') { 0 }
+            else if name.contains('\u{9aee}') || name.contains('\u{9aea}') { 1 }
+            else if name == "\u{4f53}" { 2 }
+            else if name.contains('\u{808c}') { 3 }
+            else { 4 }
+        };
+        let chart_list_rm = lumen_phase3::step3::charts(&red.doc);
+        let chart_regions: Vec<usize> = chart_list_rm.iter().map(|comp| {
+            let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+            for &fi in comp { *counts.entry(face_part[fi].as_str()).or_default() += 1; }
+            let dom = counts.iter().max_by_key(|&(_, &n)| n).map(|(n, _)| *n).unwrap_or("");
+            region_id_of(dom)
+        }).collect();
+        let rm = uv_metrics(&red.doc, 1000.0, 0.01, &[], Some(&chart_regions));
         // Per-chart dominant material + region; pooled
         // density = the chart's texel density in the packed
         // atlas as it lies (2048 px over the unit square).
@@ -342,6 +407,8 @@ fn main() {
         let mut pooled: Vec<f32> = Vec::new();
         let mut region_min: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
         let mut region_pooled_min: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
+        let mut face_min_region = f32::MAX;
+        let mut body_garment_min_region = f32::MAX;
         for (ci, c) in rm.charts.iter().enumerate() {
             let comp = &chart_list[ci];
             let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
@@ -355,10 +422,15 @@ fn main() {
             if c.density_px_per_mm > 0.0 && c.density_px_per_mm < *e { *e = c.density_px_per_mm; }
             let e2 = region_pooled_min.entry(region).or_insert(f32::MAX);
             if d_pooled > 0.0 && d_pooled < *e2 { *e2 = d_pooled; }
+            if c.density_region_px_per_mm > 0.0 {
+                if region == "face" && c.density_region_px_per_mm < face_min_region { face_min_region = c.density_region_px_per_mm; }
+                if (region == "body" || region == "skin") && c.area_world >= 0.02 && c.density_region_px_per_mm < body_garment_min_region { body_garment_min_region = c.density_region_px_per_mm; }
+            }
             ref_charts.push(serde_json::json!({
-                "chart": c.chart, "faces": c.faces, "area_world": c.area_world,
+                "chart": c.chart, "faces": c.faces, "area_world": c.area_world, "area_uv": c.area_uv,
                 "material": dom, "region": region,
                 "density_px_per_mm": c.density_px_per_mm, "density_pooled": d_pooled,
+                "density_region_px_per_mm": c.density_region_px_per_mm,
                 "mean_abs_log2": c.mean_abs_log2, "p95_abs_log2": c.p95_abs_log2,
             }));
         }
@@ -373,11 +445,20 @@ fn main() {
         out.insert("ref_region_min_density".into(), serde_json::json!(region_min.iter().map(|(k, v)| (k.to_string(), *v as f64)).collect::<std::collections::BTreeMap<_, _>>()));
         out.insert("ref_region_min_density_pooled".into(), serde_json::json!(region_pooled_min.iter().map(|(k, v)| (k.to_string(), *v as f64)).collect::<std::collections::BTreeMap<_, _>>()));
         out.insert("ref_density_ratio".into(), (rm.density_ratio as f64).into());
+        // Per-region density legs (Owner ruling 2026-12-26):
+        // face = min over face-region charts; body/garment =
+        // min over body/skin charts in the same major-chart
+        // class the coded leg used (area_world >= 0.02).
+        out.insert("ref_face_region_min_density_region".into(), (face_min_region as f64).into());
+        out.insert("ref_body_garment_min_density_region".into(), (body_garment_min_region as f64).into());
+        out.insert("ref_density_ratio_region".into(), (rm.density_ratio_region as f64).into());
         out.insert("ref_mean_abs_log2".into(), (rm.mean_abs_log2 as f64).into());
         out.insert("ref_p95_abs_log2".into(), (rm.p95_abs_log2 as f64).into());
         out.insert("ref_flipped".into(), rm.flipped.into());
         out.insert("ref_overlaps".into(), rm.overlaps_outside_groups.into());
         out.insert("ref_occupancy".into(), (rm.occupancy as f64).into());
+        out.insert("ref_occupancy_by_region".into(), serde_json::json!(rm.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
+        out.insert("ref_atlases".into(), rm.atlases.into());
         out.insert("ref_chart_count".into(), rm.charts.len().into());
     }
 

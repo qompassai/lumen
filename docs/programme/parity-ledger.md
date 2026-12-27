@@ -827,7 +827,21 @@ are the verification of record.
   painting convention the budgets were derived from; a
   single shared atlas cannot reach 8 px/mm on a real-size
   head. Combined-pack legs (occupancy, overlaps) are
-  measured on the document as packed. 12 charts (index
+  measured on the document as packed. **[Rule-13 strike,
+  2026-12-26: the own-atlas density convention in this
+  bullet is STRUCK as the gate leg by the Owner ruling of
+  2026-12-26 (closing grill, density item). The coded
+  figure prices chart size, not texel density
+  (approximately 2007 / (chart long axis in mm); on the
+  reference it moved 2.84 to 1.90 when only the pack
+  order changed). The gate leg is now the per-region
+  density - see the density addendum after the gate (c)
+  cure addendum below. The coded fields stay in the
+  measure output for continuity of record. On the
+  current tree the head's density legs read face 1.90
+  against the 8 budget and ratio 12.63 against 4:1 -
+  they do NOT pass; the head gate's other legs stand as
+  written.]** 12 charts (index
   seams on the retopo grid: wrap meridian + meridians at
   columns 27/53 with pole fans, latitude rings at rows
   15/22/29). Face chart density **13.73 px/mm** ≥ 8;
@@ -1090,6 +1104,140 @@ are the verification of record.
     and per-region packing questions go to the Phase 3
     closing grill; the torogao gate (c) leg awaits
     torogao Step 3.
+  - **Density leg re-derived per-region (Owner ruling
+    2026-12-26; the closing grill's density item,
+    answering the question the cure addendum carried
+    up).** The budgets are untouched; the leg now
+    measures what their derivation specifies.
+    Derivation: the SPEC S8(c) budgets come from the
+    ZZZ Class A painting convention - one 2048x2048
+    atlas PER REGION (face/hair/body/skin): the face
+    budget 8 px/mm sits under Maren's measured
+    face-atlas density of 11, the body budget 2 is a
+    roughly 3x lift over her body strip's ~0.7, and the
+    4:1 cap forbids her 15.7:1 spread. Neither coded
+    candidate measures that quantity: the own-atlas
+    figure is ~2007 / (chart long axis in mm), chart
+    size rather than density (the cure addendum's
+    2.84 -> 1.90 flip on pack order alone), and a
+    single pooled atlas is structurally capped near
+    1.2 px/mm for a 3.94 m2 character. The re-derived
+    measure: for region R with total embedded UV area
+    A_R = sum a_i, chart i reads d_i = 2048(1 - 2m) /
+    sqrt(A_R) x sqrt(a_i / A_i_world) / mm_per_unit -
+    its texel density if R's charts were re-homed to
+    their own 2048x2048 atlas at the recorded margin,
+    relative sizes preserved. It is a function of
+    areas and region membership only, hence invariant
+    under re-placement, re-ordering, rotation and
+    common rescaling of the pack - the pack-order
+    falsifier the old leg fails by construction.
+    Regions on the reference come from each chart's
+    dominant material (the fixture's material names
+    carry the region); the head and proxy subjects
+    carry no materials and form a single region each,
+    named as such. Sanity check in the derivation's
+    own terms: Nicole's face region, painted on its
+    own atlas, sits at an isometric 10.08 px/mm - the
+    same shape as Maren's 11.
+  - **Falsifier (battery).** Two tests in
+    crates/lumen-phase3/tests/step3.rs:
+    region_density_matches_the_per_region_derivation
+    (hand-computed region values on a synthetic
+    three-chart / two-region document; a 1 mm fragment
+    reads its region's density while its coded figure
+    reads ~70x higher) and
+    region_density_is_invariant_under_replacement_and_rotation
+    (rotate one chart 45 degrees, translate another,
+    rescale all UVs x2.5: region readings identical to
+    1e-3 relative; the rotated chart's coded figure
+    moves > 5%). Both pass.
+  - **Re-run, old vs new.** This landing's tree is
+    3e36079a + this change; the seam-feedback lane had
+    NOT landed, and the flipped/overlap legs below
+    still read as they do for that reason. Every
+    non-density leg and every coded density reproduces
+    the cure addendum exactly. Head (bars: face >= 8,
+    ratio <= 4): face density coded 10.61 -> region
+    **1.90 FAIL**; ratio coded 1.82 -> region
+    **12.63 FAIL**. Driver, measured: chart 7 - one of
+    the two relief charts the Step 3 entry already
+    flags for distortion - holds 0.783 of the head's
+    0.862 total UV area at area stretch q = 9.44
+    against its siblings' ~0.87, so in the packed
+    texture the face chart genuinely receives
+    1.90 px/mm at 2048x2048; the own-atlas PASS was a
+    convention artefact. The head gate's remaining
+    legs stand (flipped 0, overlaps 0, mean 0.147,
+    p95 0.652, occupancy 0.862): gate (c) head is NOT
+    PASS on its density legs under the re-derived leg.
+    Proxy (single region; bars: body/garment >= 2,
+    ratio <= 4): body/garment minimum coded 1.568 ->
+    region **0.173 FAIL**; ratio coded 1,655 -> region
+    **551 FAIL**; the PARTIAL status stands, as named
+    in the cure addendum. True reference (bars: face
+    >= 8, body/garment >= 2, ratio <= 4): face-region
+    minimum coded 11.37 -> region **7.97 FAIL** - the
+    face region is near-uniform (worst chart q 0.096
+    vs region mean 0.121), a near miss, not a fiction;
+    body/garment minimum (the same major-chart class
+    as the coded leg, area_world >= 0.02) coded 1.90
+    -> region **0.077 FAIL** - the drivers are major
+    body/skin charts whose embeddings collapse (charts
+    629/1262/1266 carry ~zero UV area over 64-77
+    faces; their coded figures read 13.08-14.27 by
+    bounding-box size), and the body region's
+    isometric level is itself 1.54, under the bar
+    before any spread; ratio coded 751 -> region
+    **54,243 FAIL** (max: a 1-face skin fragment of
+    2e-6 m2 at 1,031; min: collapsed chart 629 at
+    0.019). The reference stays NOT PASS; each density
+    failure is now a located statement about the
+    unwrap - the collapsed charts are the same
+    population behind the distortion and overlap
+    failures - where the coded legs reported a face
+    PASS and hid the collapses entirely.
+  - **Torogao parity.** Torogao's bench coded the
+    same own-atlas metric; the same re-derived leg is
+    implemented there as its own code (its subjects
+    carry no material regions: one region per subject,
+    named). Head subject: face 12.55 -> **5.04 FAIL**
+    (bar 8), min 12.55 -> 4.92 pass, ratio 1.94 ->
+    1.17 pass. Proxy subject: face 10.58 -> **4.61
+    FAIL**, min 10.58 -> 4.53 pass, ratio 1.67 -> 1.20
+    pass. Its ledger carries the matching strike and
+    addendum.
+  - **Broker full-workspace gate (this addendum).**
+    Primo heavy broker, job-id
+    gap09-density-lumen-20261226, 12 GiB floor; gate
+    script byte-verified before submission (427 B,
+    sha256
+    ddd743ed6b3b5de82d8c2a3b593fee48ba1c73fd1f7b3f82d8750c6ea8c8095d).
+    cargo test --release --workspace --no-fail-fast
+    on the landed tree (this change rebased onto
+    f1f6bd0, the S8(a) re-derivation landing): **286
+    suites, 1,854 passed / 0 failed / 12 ignored**,
+    exit 0 (the pre-rebase run read 1,853; the
+    S8(a) landing's added test accounts for the
+    difference). Clippy: no diagnostics on any added
+    line.
+    Sequencing deviation, named: the gate ran against
+    a lane-private CARGO_TARGET_DIR after the shared
+    per-repo target was shown to mix artefacts between
+    concurrent lanes (a test binary linked a foreign
+    rlib lacking the new field); the deviation changes
+    no source or test content.
+  - **Residual line (density re-derivation).** NOT
+    DONE, by name: gate (c) still does not pass - on
+    the reference every leg fails under at least one
+    honest measure, and the head's density legs now
+    fail with their driver named (chart 7's area
+    share) for the seam-feedback cure to answer; the
+    per-region PACKING question (whether the pack
+    itself should home each region to its own atlas,
+    as the painting convention the budgets assume)
+    remains an Owner question for the closing grill -
+    this addendum re-derived the MEASURE only.
 
 ## Phase 3 Step 4 — rasterised viewport + pointer stroke path (2026-12-25)
 
@@ -1470,3 +1618,34 @@ the Owner, not settled; theodolite zero-error readings
 remain UNTESTED across the Phase 3 landings (no same-session
 planted controls), as the grill pack already states.
 
+## Phase 3 — item-10 follow-on amendment: §8(a) real-head leg re-derived (2026-12-26)
+
+Commission: Phase 3 closing-grill item 3, option 3B (Owner ruling 2026-12-26). Record of record: hatch `~/workspace/gap-commissions-20261225/item10-symmetry.md` (re-derivation section). Lumen only — the torogao addendum in the item-10 record already settled torogao's side (machinery clean by construction; its leg stands on its mirror-true cage).
+
+**The ruling.** The item-10 amendment above returned the §8(a) bar question to the Owner: the ≤0.1% leg cannot be met on the hash-frozen real-head fixture by any implementation that follows §3.4/§3.5. The Owner ruled 3B: keep the 0.1% leg for mirror-true fixtures, and set a second, stated budget for the real-head fixture, derived from the cured machinery's measured residual on that fixture. This amendment is that derivation, executed and pinned.
+
+**Derivation (measured 2026-12-26, brokered on primo, seat at lumen main `3e36079a`).** A temporary in-crate diagnostic (deleted after use) stepped the 40-stroke battery on the fixture while blending each paired vertex's read normal toward its mirror-symmetrised value before every stroke; λ = the fraction of the fixture's measured normal asymmetry retained. Fixture census re-measured: normal mismatch over the 28,578 pairs max **0.909008** / mean **0.001583** (the item-10 census: 0.9090 / 0.0016). Control λ = 1.00 reproduced the cured figure exactly: **0.085696481**. Dose-response (final divergence vs λ): 1.00 → **0.085696**, 0.75 → **0.065175**, 0.50 → **0.056906**, 0.25 → **0.040481**, 0.00 → **0.024350** — monotone: the figure is a function of the fixture's normal asymmetry. The λ = 0 intercept is itself fixture-carried, decomposed by the λ = 0 per-stroke trace: divergence holds ≤ **0.004368** through stroke 28 (per-pair mask differences and quantised pairing, through the shared Draw/Inflate arm — fixture data, not machinery), then the Smooth pass (strokes 28–33) raises it to 0.024350: Smooth averages neighbour positions (§3, mesh.rs), and the fixture's triangulation does not mirror, so a pair's neighbour sets are not mirrors — a connectivity property no spec-conformant implementation can remove. Machinery bound: on symmetric inputs the machinery is mirror-exact (item-10 sphere controls: Grab 0.000001, Pinch 0.000001, Scrape 0.000007, Smooth 0.000001), and on this fixture at λ = 0 the Draw strokes hold divergence ≤ **0.000036** — ε ≤ 3.6e-5. **Floor** = measured − ε ≥ 0.085696 − 0.000036 = **0.085660**, stated **0.0857**: the divergence a provably-perfect mirror implementation produces on this head; ≥ 99.96% of the measured figure is fixture-caused.
+
+**The re-derived leg.** Budget = floor + margin, margin = 25% of floor = **0.0214** (≈600× ε; sized to the statistic — a max over 28,578 pairs of a quantity compounded over 40 strokes — while the defect class it guards against signs at 0.457026, 4.3× the budget). **Real-head fixture: max mirrored-pair displacement divergence ≤ 0.107 of head width.** The §8(a) ≤0.1% leg stands unchanged for mirror-true fixtures. Pinned in `crates/lumen-phase3/tests/battery.rs` (`symmetry_real_head_fixture_within_rederived_budget`, the measure bin's pairing and formula verbatim, derivation in the comment).
+
+**Both-way proof.** Cured tree: the pinned test passes (0.085696 ≤ 0.107). Plant: `crates/lumen-phase3/src/mesh.rs` replaced with the pre-cure file (`449b66c^`, differing from the cured file by exactly the cure's 133 lines) — the same test fails: "§8(a) real-head divergence 0.4570257 exceeds the re-derived budget 0.107". Plant removed; mesh.rs restored and hash-verified (sha256 `7a476d17…`, the cured file). The three item-10 regression tests continue to pin the per-path semantics exactly.
+
+**Gate.** Brokered, primo: `cargo test -p lumen-phase3` **72 passed / 0 failed** across the crate's suites (71 at the item-10 gate + this leg), clippy rc 0 with no new warnings (none in the changed file; the crate's pre-existing warnings in untouched files stand). Changed file rustfmt-clean.
+
+**Residual line.** §8(a) on the real-head fixture is now closed under the re-derived leg: the machinery is cured and the fixture floor is measured, budgeted and pinned. The original ≤0.1% leg is not met on this fixture and never will be by a spec-conformant implementation — that is now a stated property of the leg's scope (mirror-true fixtures), not an open deviation. The §8(a) keeper verdict on the sculpt remains the Owner's eye, untouched by this amendment.
+
+## Phase 3 — A10.1 articulation leg re-derived source-relative (2026-12-26)
+
+Commission: Phase 3 closing-grill item 4b / addendum ruling 8 (Owner ruling 2026-12-26). Record of record: hatch `~/workspace/engine-programme-phase3-20261225/fullbody-a10-battery-20261226.md` (articulation appendix). The original ±2° leg text carries a dated Rule-13 strike in SPEC §5 pointing at this ruling — changed openly, never silently. The absolute ±2° readings stay reported alongside the relative verdicts.
+
+**Why.** The battery's attribution control showed the absolute leg measures, in part, a property the sources never had: under LBS a segment under-rotates by roughly the share of its weight outside the joint's subtree, and each tree's source weights fail many of the same legs the outputs fail (lumen factory weights 21/27 on the source measure). The re-derived leg charges a transfer only for the error it adds.
+
+**The re-derived leg.** Per joint j and target t: excess = err_out − err_src (dominant-child centroid measure, both documents). Budget: excess ≤ margin(j), **margin(j) = max(1.0°, 2 × A(j))**, where A(j) is the measure's set-composition amplitude at j: the dominant sets of both documents are split into halves ranked by polar angle about the joint axis and the centroid measure is re-read on each half; A(j) is the largest half-vs-full deviation across both documents. (Document-order halves were rejected on evidence during derivation: they read the centroid's near-axis degeneracy on ring-ordered geometry, not composition noise.) Pinned as `a10_fullbody_articulation_source_relative_leg` in `crates/lumen-phase3/tests/battery.rs`, derivation in the comment.
+
+**Measured (seat at lumen main `3c195b1`).** A(j) ≤ 0.269° at all nine joints, so every margin sits at the 1.0° floor. **Exactly the six knee leg-targets fail** — excess +2.902° … +6.071° (2.9×–6.1× the margin): the wrap genuinely under-resolves the shin (dominant share 0.333 output vs 0.691 source), and the re-derived leg still catches it. Every other target passes; the largest benign excess is spine +0.706°. The absolute ±2° readings reproduce the battery of record exactly (knees 13.364 / 10.013 / 20.104) and stay reported.
+
+**Teeth.** (a) The knees fail — above. (b) Planted degrading transfer (0.75 of every non-root bone's weight smeared to its parent): the leg fails it at the planted joints — elbow excess +10.669°, hip +1.388°, and the knee dominant set collapses 36 → 0 vertices. (c) Exact-copy control (the source rigged onto itself by nearest vertex = identity, asserted in the test): excess exactly 0.0° at every joint and target.
+
+**Gate.** Brokered, primo (job `a10-artic-lumen-gate-20261226`, admitted 2026-12-26, exit 0): `cargo test -p lumen-phase3` 78 passed / 0 failed across the package's binaries; `cargo test --workspace` rc 0, every binary ok, 0 failed. Changed file rustfmt-clean; clippy clean on the changed code (the crate lib's 24 pre-existing warnings in untouched files stand).
+
+**Residual line.** The re-derived leg closes the articulation question of attribution: lumen's only transfer-caused articulation defect is the knees, and it stands charged at +2.9° … +6.1° excess. Curing the knee wrap is separate work, not this re-derivation, and no bar was moved to hide it: the source-relative budget is derived from the measure's own noise, and the failing excesses exceed it by 2.9×–6.1×.

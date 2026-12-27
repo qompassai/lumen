@@ -461,3 +461,337 @@ fn factory_travelling_fixture_hash_pinned() {
         "0f53e318c06f54f72a85e4e2ad1d968f1d93d0df3877b388d115a187fed46aa5"
     );
 }
+
+// ---------- per-region density (Owner ruling 2026-12-26) ----------
+//
+// The gate-(c) density leg re-derived per region: a chart's
+// density is its texel density if its region's charts were
+// re-homed to their own 2048^2 atlas (the SPEC SS8(c)
+// derivation), not 2048 divided by the chart's own long axis.
+
+use lumen_phase3::step3::uv_metrics;
+
+/// Three disjoint charts: A (quad, world area 0.01 m^2, UV
+/// area 0.04, stretch 2), B (1 mm triangle, world area 5e-7,
+/// UV area 2e-6, stretch 2), C (quad, world area 0.04, UV
+/// area 0.01, stretch 0.5). A and B share region 0; C is
+/// region 1.
+fn density_doc() -> MeshDoc {
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.1, 0.1, 0.0], [0.0, 0.1, 0.0],
+            [0.3, 0.0, 0.0], [0.301, 0.0, 0.0], [0.3, 0.001, 0.0],
+            [0.0, 0.3, 0.0], [0.2, 0.3, 0.0], [0.2, 0.5, 0.0], [0.0, 0.5, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![0, 2, 3], vec![4, 5, 6], vec![7, 8, 9], vec![7, 9, 10]],
+    );
+    d.uv = vec![
+        [0.0, 0.0], [0.2, 0.0], [0.2, 0.2], [0.0, 0.2],
+        [0.5, 0.5], [0.502, 0.5], [0.5, 0.502],
+        [0.6, 0.6], [0.7, 0.6], [0.7, 0.7], [0.6, 0.7],
+    ];
+    d
+}
+
+fn chart_by_area(m: &lumen_phase3::step3::UvMetrics, area: f32) -> usize {
+    m.charts.iter().position(|c| (c.area_world - area).abs() < area * 0.01 + 1e-12)
+        .expect("chart with expected world area")
+}
+
+#[test]
+fn region_density_matches_the_per_region_derivation() {
+    let d = density_doc();
+    let chart_list = lumen_phase3::step3::charts(&d);
+    let regions: Vec<usize> = chart_list.iter()
+        .map(|comp| if comp.contains(&2) { 0 } else if comp.contains(&3) { 1 } else { 0 })
+        .collect();
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&regions));
+    let (ia, ib, ic) = (chart_by_area(&m, 0.01), chart_by_area(&m, 5e-7), chart_by_area(&m, 0.04));
+    // Region 0: A_R = 0.040002, k = 2007.04/sqrt(A_R);
+    // d = k * 2 / 1000 = 20.07 for both A and B.
+    for i in [ia, ib] {
+        let got = m.charts[i].density_region_px_per_mm;
+        assert!((got - 20.07).abs() / 20.07 < 0.01, "region density {got}, want ~20.07");
+    }
+    // Region 1: A_R = 0.01, k = 20070.4; d = k * 0.5 / 1000.
+    let got_c = m.charts[ic].density_region_px_per_mm;
+    assert!((got_c - 10.035).abs() / 10.035 < 0.01, "region density {got_c}, want ~10.035");
+    assert!((m.density_ratio_region - 2.0).abs() < 0.02, "ratio {}", m.density_ratio_region);
+    // The coded own-atlas figure prices the fragment's own
+    // size: B reads ~1419 px/mm there, ~70x its region
+    // density. The region leg must not do that.
+    let coded_b = m.charts[ib].density_px_per_mm;
+    assert!(coded_b > 10.0 * m.charts[ib].density_region_px_per_mm,
+        "coded {coded_b} should dwarf region {} for the fragment", m.charts[ib].density_region_px_per_mm);
+}
+
+#[test]
+fn region_density_is_invariant_under_replacement_and_rotation() {
+    let d = density_doc();
+    let chart_list = lumen_phase3::step3::charts(&d);
+    let regions: Vec<usize> = chart_list.iter()
+        .map(|comp| if comp.contains(&2) { 0 } else if comp.contains(&3) { 1 } else { 0 })
+        .collect();
+    let before = uv_metrics(&d, 1000.0, 0.01, &[], Some(&regions));
+    // A different pack outcome for the same unwrap: rotate
+    // chart A 45 degrees about its UV centroid, translate
+    // chart B, then rescale the whole pack by 2.5. Areas and
+    // region membership are untouched, so the region leg
+    // must read identically; the coded leg prices A's bbox,
+    // which the rotation grows, so it must move.
+    let mut d2 = d.clone();
+    let (cx, cy) = (0.1f32, 0.1f32);
+    let (sn, cs) = (std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2);
+    for uv in d2.uv.iter_mut().take(4) {
+        let (x, y) = (uv[0] - cx, uv[1] - cy);
+        *uv = [cx + x * cs - y * sn, cy + x * sn + y * cs];
+    }
+    for uv in d2.uv.iter_mut().skip(4).take(3) {
+        *uv = [uv[0] + 0.13, uv[1] - 0.07];
+    }
+    for uv in d2.uv.iter_mut() {
+        *uv = [uv[0] * 2.5, uv[1] * 2.5];
+    }
+    let after = uv_metrics(&d2, 1000.0, 0.01, &[], Some(&regions));
+    for (b, a) in before.charts.iter().zip(after.charts.iter()) {
+        let (x, y) = (b.density_region_px_per_mm, a.density_region_px_per_mm);
+        assert!((x - y).abs() / x < 1e-3, "region density moved: {x} -> {y}");
+    }
+    let ia = chart_by_area(&before, 0.01);
+    let (cb, ca) = (before.charts[ia].density_px_per_mm, after.charts[ia].density_px_per_mm);
+    assert!((cb - ca).abs() / cb > 0.05, "coded density should move under rotation: {cb} -> {ca}");
+}
+// ---------- seam feedback (gap item 9 follow-on) ----------
+
+use lumen_phase3::step3::{chart_defects, charts, seam_feedback_unwrap, SEAM_FEEDBACK_MAX_ROUNDS};
+
+/// A miniature lat/long sphere: two poles and four
+/// rings of 12, 120 triangular faces. One meridian of
+/// seam edges (pole to pole at segment 0) makes the
+/// whole sphere a single chart — the curved-chart shape
+/// whose single-pass embedding carries the distortion
+/// the feedback loop exists to cure.
+fn mini_sphere() -> (MeshDoc, Vec<[u32; 2]>) {
+    let seg = 12u32;
+    let mut pos: Vec<[f32; 3]> = vec![[0.0, 1.0, 0.0]];
+    let rings = [30.0f32, 60.0, 90.0, 120.0, 150.0];
+    for &phi_deg in &rings {
+        let phi = phi_deg.to_radians();
+        for i in 0..seg {
+            let th = (i as f32 / seg as f32) * std::f32::consts::TAU;
+            pos.push([phi.sin() * th.cos(), phi.cos(), phi.sin() * th.sin()]);
+        }
+    }
+    let south = pos.len() as u32;
+    pos.push([0.0, -1.0, 0.0]);
+    let ring = |r: u32, i: u32| -> u32 { 1 + r * seg + (i % seg) };
+    let mut faces: Vec<Vec<u32>> = Vec::new();
+    for i in 0..seg {
+        faces.push(vec![0, ring(0, i + 1), ring(0, i)]);
+    }
+    for r in 0..4u32 {
+        for i in 0..seg {
+            let (a, b) = (ring(r, i), ring(r, i + 1));
+            let (c, d) = (ring(r + 1, i), ring(r + 1, i + 1));
+            faces.push(vec![a, b, d]);
+            faces.push(vec![a, d, c]);
+        }
+    }
+    for i in 0..seg {
+        faces.push(vec![south, ring(4, i), ring(4, i + 1)]);
+    }
+    let mut seams: Vec<[u32; 2]> = Vec::new();
+    let mut chain = vec![0u32];
+    for r in 0..5u32 { chain.push(ring(r, 0)); }
+    chain.push(south);
+    for w in chain.windows(2) {
+        seams.push(if w[0] < w[1] { [w[0], w[1]] } else { [w[1], w[0]] });
+    }
+    (doc(pos, faces), seams)
+}
+
+#[test]
+fn seam_feedback_is_a_no_op_on_a_clean_chart() {
+    // The planar grid unwraps clean in one pass: the
+    // loop must not split anything, must stop after the
+    // first round, and must return the plain unwrap
+    // byte-for-byte.
+    let mut plain = MeshEditor::new(open_grid());
+    exec(&mut plain, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let mut fb_doc = open_grid();
+    let report = seam_feedback_unwrap(&mut fb_doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    fb_doc.refresh_digest();
+    assert_eq!(report.splits, 0);
+    assert_eq!(report.rounds, 1);
+    assert!(report.legs_pass);
+    assert_eq!(fb_doc.hash(), plain.doc.hash());
+}
+
+#[test]
+fn seam_feedback_cures_the_single_chart_sphere() {
+    let (sphere, seams) = mini_sphere();
+    // Premise: with only the meridian marked, the single
+    // chart's one-pass embedding is defective (the
+    // census says so, not the test's say-so).
+    let mut plain = MeshEditor::new(sphere.clone());
+    exec(&mut plain, MeshCommand::Uv(UvCommand::SeamMark { edges: seams.clone() })).unwrap();
+    exec(&mut plain, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let plain_charts = charts(&plain.doc);
+    assert_eq!(plain_charts.len(), 1);
+    let premise = chart_defects(&plain.doc, &plain_charts[0]);
+    assert!(!premise.is_empty(), "fixture premise failed: the one-pass sphere chart is clean");
+    // The loop: splits happen, and the returned state
+    // packs fold-free.
+    let mut ed = MeshEditor::new(sphere);
+    exec(&mut ed, MeshCommand::Uv(UvCommand::SeamMark { edges: seams })).unwrap();
+    let report = seam_feedback_unwrap(&mut ed.doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    ed.doc.refresh_digest();
+    let fb_hash = ed.doc.hash();
+    assert!(report.splits > 0, "no splits on a defective chart: {report:?}");
+    assert!(report.rounds > 1);
+    assert!(report.rounds <= SEAM_FEEDBACK_MAX_ROUNDS + 1);
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).unwrap();
+    let m = uv_metrics(&ed.doc, 1000.0, 0.01, &[], None);
+    assert_eq!(m.flipped, 0);
+    assert_eq!(m.overlaps_outside_groups, 0);
+    // The report's occupancy is the returned round's
+    // own packed reading (internal consistency of the
+    // best-state bookkeeping).
+    assert_eq!(report.occupancy, report.rounds_detail[report.returned_round - 1].occupancy);
+
+    // Determinism: a second run lands on the same
+    // document and the same report.
+    let (sphere2, seams2) = mini_sphere();
+    let mut ed2 = MeshEditor::new(sphere2);
+    exec(&mut ed2, MeshCommand::Uv(UvCommand::SeamMark { edges: seams2 })).unwrap();
+    let report2 = seam_feedback_unwrap(&mut ed2.doc, 0, SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+    ed2.doc.refresh_digest();
+    assert_eq!(report, report2);
+    assert_eq!(fb_hash, ed2.doc.hash());
+}
+
+#[test]
+fn chart_defects_sees_planted_overlap_and_flip() {
+    // Planted control for the census itself: two
+    // triangles on identical UVs overlap; a third with
+    // reversed UV winding is flipped. The census must
+    // name both before any zero it reports is believed.
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+            [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0],
+            [4.0, 0.0, 0.0], [5.0, 0.0, 0.0], [4.0, 1.0, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![3, 4, 5], vec![6, 7, 8]],
+    );
+    d.uv = vec![
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.6, 0.1], [0.6, 0.4], [0.9, 0.1],
+    ];
+    let defects = chart_defects(&d, &[0, 1, 2]);
+    assert_eq!(defects.overlap_pairs, vec![(0, 1)]);
+    assert_eq!(defects.flipped, vec![2]);
+}
+
+// ---------- per-region packing (Owner ruling 2026-12-26) ----------
+//
+// Gate (c)'s pack homes each region's charts to that
+// region's own atlas (the form the SPEC SS8(c) budgets
+// were derived from). The document carries the atlas
+// index per vertex; the metrics count overlaps only
+// inside an atlas and restate occupancy per region.
+
+use lumen_phase3::step3::pack_regions_impl;
+
+/// The density section's three disjoint charts (A quad,
+/// B 1 mm triangle, C quad) with per-face regions:
+/// A and B are region 0, C is region 1.
+fn two_region_doc() -> (MeshDoc, Vec<usize>) {
+    let d = density_doc();
+    (d, vec![0, 0, 0, 1, 1])
+}
+
+#[test]
+fn pack_regions_homes_each_region_to_its_own_atlas() {
+    let (mut d, face_regions) = two_region_doc();
+    pack_regions_impl(&mut d, 0.01, &face_regions);
+    // Charts A (verts 0..4) and B (verts 4..7) sit in
+    // atlas 0; chart C (verts 7..11) in atlas 1.
+    assert!(d.uv_atlas[..7].iter().all(|&a| a == 0), "atlas {:?}", d.uv_atlas);
+    assert!(d.uv_atlas[7..].iter().all(|&a| a == 1), "atlas {:?}", d.uv_atlas);
+    // Every chart lands inside its own unit square.
+    for u in &d.uv {
+        assert!(u[0] >= 0.01 - 1e-6 && u[0] <= 0.99 + 1e-6 && u[1] >= 0.01 - 1e-6 && u[1] <= 0.99 + 1e-6,
+            "uv {u:?} outside the margin square");
+    }
+    let chart_list = charts(&d);
+    let chart_regions: Vec<usize> = chart_list.iter()
+        .map(|comp| lumen_phase3::step3::chart_region_of(comp, &face_regions))
+        .collect();
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&chart_regions));
+    assert_eq!(m.atlases, 2);
+    assert_eq!(m.occupancy_by_region.len(), 2);
+    for (r, occ) in &m.occupancy_by_region {
+        assert!(*occ > 0.0 && *occ <= 1.0, "region {r} occupancy {occ}");
+    }
+    // The two atlases' occupancies sum to the combined
+    // figure the metrics have always reported.
+    let sum: f32 = m.occupancy_by_region.iter().map(|&(_, a)| a).sum();
+    assert!((sum - m.occupancy).abs() < 1e-6, "sum {sum} vs combined {}", m.occupancy);
+}
+
+#[test]
+fn pack_regions_with_one_region_is_the_single_atlas_pack() {
+    let (d, _) = two_region_doc();
+    let mut ed = MeshEditor::new(d.clone());
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).unwrap();
+    let mut ed2 = MeshEditor::new(d);
+    exec(&mut ed2, MeshCommand::Uv(UvCommand::PackRegions {
+        margin: 0.01, target_resolution: 2048, face_regions: vec![0; 5],
+    })).unwrap();
+    assert_eq!(ed.doc.uv, ed2.doc.uv);
+    assert!(ed2.doc.uv_atlas.iter().all(|&a| a == 0));
+    assert_eq!(ed.doc.hash(), ed2.doc.hash());
+}
+
+#[test]
+fn pack_regions_refuses_a_short_region_list_by_name() {
+    let (d, _) = two_region_doc();
+    let mut ed = MeshEditor::new(d);
+    let err = exec(&mut ed, MeshCommand::Uv(UvCommand::PackRegions {
+        margin: 0.01, target_resolution: 2048, face_regions: vec![0; 4],
+    })).unwrap_err();
+    assert!(err.contains("UvPackRegionsBadRegionList"), "err: {err}");
+}
+
+#[test]
+fn overlap_counting_is_atlas_aware_planted_control() {
+    // Planted control: two triangles on identical UVs.
+    // In one atlas they overlap; homed to different
+    // atlases the same square is legitimate and the
+    // count must read zero — and back, so the zero is
+    // believed.
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+            [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![3, 4, 5]],
+    );
+    d.uv = vec![
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+    ];
+    d.uv_atlas = vec![0; 6];
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 1);
+    assert_eq!(m.atlases, 1);
+    for a in d.uv_atlas[3..].iter_mut() { *a = 1; }
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 0);
+    assert_eq!(m.atlases, 2);
+    for a in d.uv_atlas[3..].iter_mut() { *a = 0; }
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 1);
+}

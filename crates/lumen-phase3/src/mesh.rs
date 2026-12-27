@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const CAPABILITIES: [&str; 27] = [
+pub const CAPABILITIES: [&str; 28] = [
     "mesh.sculpt.set_level",
     "mesh.sculpt.draw",
     "mesh.sculpt.smooth",
@@ -43,6 +43,7 @@ pub const CAPABILITIES: [&str; 27] = [
     "mesh.uv.seam_clear",
     "mesh.uv.unwrap",
     "mesh.uv.pack",
+    "mesh.uv.pack_regions",
     "mesh.uv.repair",
     "mesh.undo",
     "mesh.redo",
@@ -319,6 +320,17 @@ pub struct MeshDoc {
     pub positions: Vec<[f32; 3]>,
     pub faces: Vec<Vec<u32>>,
     pub uv: Vec<[f32; 2]>,
+    /// Per-region packing (Owner ruling 2026-12-26, gate
+    /// (c)): atlas index per vertex, written wholesale by
+    /// every pack — the single-atlas pack writes all
+    /// zeros, the per-region pack writes each chart's
+    /// region atlas. Empty means "never packed": readers
+    /// treat a missing entry as atlas 0. Serialised with
+    /// the document so a multi-atlas artefact survives
+    /// its round trip; not one of the digest sections,
+    /// like `seams`.
+    #[serde(default)]
+    pub uv_atlas: Vec<u32>,
     pub mask: Vec<f32>,
     pub skin_bones: Vec<[u32; 4]>,
     pub skin_weights: Vec<[f32; 4]>,
@@ -416,6 +428,7 @@ impl MeshDoc {
             positions,
             faces,
             uv,
+            uv_atlas: Vec::new(),
             mask,
             skin_bones,
             skin_weights,
@@ -770,6 +783,7 @@ pub enum UvCommand {
     SeamClear { edges: Vec<[u32; 2]>, all: bool },
     Unwrap { iterations: u32 },
     Pack { margin: f32, target_resolution: u32 },
+    PackRegions { margin: f32, target_resolution: u32, face_regions: Vec<usize> },
     Repair { defects: Vec<String>, overlap_groups: Vec<Vec<u32>> },
 }
 impl UvCommand {
@@ -779,6 +793,7 @@ impl UvCommand {
             UvCommand::SeamClear { .. } => "mesh.uv.seam_clear",
             UvCommand::Unwrap { .. } => "mesh.uv.unwrap",
             UvCommand::Pack { .. } => "mesh.uv.pack",
+            UvCommand::PackRegions { .. } => "mesh.uv.pack_regions",
             UvCommand::Repair { .. } => "mesh.uv.repair",
         }
     }
