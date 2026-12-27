@@ -1,0 +1,15 @@
+[package]
+name = "lumen-game3d"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "game3d/1: lumen's 3D game layer - the five spec documents, the seven-step deterministic simulation, skeletal animation over motion-clip documents, collision, staging, save/load with a per-tick state hash, and a deterministic CPU proof rasterizer"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+lumen-engine = { version = "0.1.0", path = "../lumen-engine" }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -3217,6 +3217,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-game3d"
+version = "0.1.0"
+dependencies = [
+ "lumen-engine",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-garment"
 version = "0.1.0"
 dependencies = [
