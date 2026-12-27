@@ -471,17 +471,53 @@ fn quad_patch_impl(s: &mut crate::mesh::RetopoSession, seed: V3, rows: usize, co
     let mut pos: Vec<V3> = Vec::new();
     let mut faces: Vec<Vec<u32>> = Vec::new();
     if full_u && full_v {
-        // Spherical grid about the source centroid, axis toward
-        // the seed: rings of `cols` verts (wrap-shared), plus a
-        // pole vertex and tri fan at each end.
+        // Radial shell about the source centroid, axis
+        // toward the seed: rings of `cols` verts
+        // (wrap-shared), plus a pole vertex and tri fan
+        // at each end. Every grid point starts at the
+        // source's own extent in its direction -- the
+        // support distance max_p (p - cen) . dir -- so
+        // the shell is the source's radial silhouette:
+        // each surface region has grid points just
+        // outside it along its own direction, and no
+        // direction's points start farther away than
+        // that direction's own surface.
+        //
+        // (Cure, 2026-12-26, third form. The original
+        // laid the grid on a sphere of MEAN vertex
+        // distance: parts farther than the mean sat
+        // outside the shell's reach and closest-point
+        // projection collapsed the far side onto the
+        // body's core -- at body scale the shins, feet
+        // and hands received no vertices at all
+        // (full-body A10 battery: the shin tube held 48
+        // source verts and zero target verts; the knee
+        // articulation leg failed on the starved
+        // dominant set). Two enclosing forms were
+        // measured and rejected on the same leg: a
+        // max-radius sphere cured the knees but sat
+        // ~0.9 m off the shoulders, bridged the armpit
+        // concavity, and failed the hip and shoulder
+        // legs; a bounds ellipsoid cured knees, spine
+        // and one hip but left the shoulders failing
+        // and the other hip's dominant set degenerate
+        // (set-composition amplitude 121 deg). The
+        // support shell keeps the tight fit the mean
+        // sphere had at the shoulders -- its radius
+        // there IS the shoulder's own distance -- while
+        // reaching every protrusion along its own
+        // direction.)
         let mut cen = [0.0f32; 3];
-        for p in &source.positions { cen = [cen[0] + p[0] / source.positions.len() as f32, cen[1] + p[1] / source.positions.len() as f32, cen[2] + p[2] / source.positions.len() as f32]; }
+        for q in &source.positions { cen = [cen[0] + q[0] / source.positions.len() as f32, cen[1] + q[1] / source.positions.len() as f32, cen[2] + q[2] / source.positions.len() as f32]; }
         let axis = norm(sub(seed, cen));
         if axis == [0.0; 3] { return Err("RetopoBadSeed: seed at source centroid".into()); }
         let helper = if axis[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
         let b = norm(cross(axis, helper));
         let c = cross(axis, b);
-        let mean_r = source.positions.iter().map(|p| dist(*p, cen)).sum::<f32>() / source.positions.len() as f32;
+        let rel: Vec<V3> = source.positions.iter().map(|q| sub(*q, cen)).collect();
+        let support = |dir: V3| -> f32 {
+            rel.iter().map(|d| dot(*d, dir)).fold(0.0f32, f32::max)
+        };
         let ring_start = pos.len();
         for j in 0..rows {
             let phi = (j as f32 + 0.5) * std::f32::consts::PI / rows as f32;
@@ -489,13 +525,13 @@ fn quad_patch_impl(s: &mut crate::mesh::RetopoSession, seed: V3, rows: usize, co
                 let th = 2.0 * std::f32::consts::PI * i as f32 / cols as f32;
                 let dir = add(mul(axis, phi.cos()),
                     mul(add(mul(b, th.cos()), mul(c, th.sin())), phi.sin()));
-                pos.push(project_point(&source, add(cen, mul(dir, mean_r))));
+                pos.push(project_point(&source, add(cen, mul(dir, support(dir)))));
             }
         }
         let top = pos.len() as u32;
-        pos.push(project_point(&source, add(cen, mul(axis, mean_r))));
+        pos.push(project_point(&source, add(cen, mul(axis, support(axis)))));
         let bot = pos.len() as u32;
-        pos.push(project_point(&source, add(cen, mul(axis, -mean_r))));
+        pos.push(project_point(&source, add(cen, mul(axis, -support(mul(axis, -1.0))))));
         let at = |j: usize, i: usize| (ring_start + j * cols + (i % cols)) as u32;
         for j in 0..rows - 1 {
             for i in 0..cols {

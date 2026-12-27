@@ -101,12 +101,17 @@ fn battery_subject_leak_is_wholly_source_carried() {
     assert_eq!(decomp.transfer_introduced, 0.0);
     assert_eq!(decomp.source_carried, decomp.positional);
     assert!(
-        (decomp.positional - 0.000735).abs() < 1e-4,
-        "positional {} vs the battery's recorded 0.000735",
+        (decomp.positional - 0.00028022).abs() < 1e-4,
+        "positional {} vs the battery's recorded 0.00028022",
         decomp.positional
     );
+    // (Positional regenerated 2026-12-26: the support-
+    // shell wrap cure moved it 0.000735 -> 0.00028022,
+    // toward the source baseline; the transfer-
+    // introduced reading above still stands at
+    // exactly 0.0.)
     // The source's own baseline (the battery recorded
-    // 0.0088%): the wrap's reading is ~8.4x it, and
+    // 0.0088%): the wrap's reading is ~3.2x it, and
     // every fraction of the excess is donor paint —
     // wrap vertices in the zone whose nearest source
     // vertex is a shoulder-blend torso vertex.
