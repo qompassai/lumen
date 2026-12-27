@@ -771,6 +771,20 @@ pub fn apply_uv(ed: &mut MeshEditor, uc: &UvCommand) -> Result<GenericDelta, Str
             pack_impl(&mut ed.doc, *margin);
             ed.doc.refresh_digest();
         }
+        UvCommand::PackRegions { margin, target_resolution, face_regions } => {
+            if !margin.is_finite() || *margin < 0.0 || *margin >= 0.25 {
+                return Err(format!("UvPackBadMargin: margin {margin} outside [0, 0.25)"));
+            }
+            if *target_resolution == 0 || *target_resolution > 8192 || !target_resolution.is_power_of_two() {
+                return Err(format!("UvPackBadResolution: {target_resolution} not a power of two in [1, 8192]"));
+            }
+            if face_regions.len() != ed.doc.faces.len() {
+                return Err(format!("UvPackRegionsBadRegionList: {} region ids for {} faces", face_regions.len(), ed.doc.faces.len()));
+            }
+            d.before_uv = Some(ed.doc.uv.iter().enumerate().map(|(i, u)| (i as u32, *u)).collect());
+            pack_regions_impl(&mut ed.doc, *margin, face_regions);
+            ed.doc.refresh_digest();
+        }
         UvCommand::Repair { defects, overlap_groups } => {
             if defects.is_empty() {
                 return Err("UvRepairEmptyDefectList: hand at least one defect class".into());
@@ -1686,18 +1700,18 @@ fn lscm_solve(doc: &MeshDoc, comp: &[usize], pinned_in: &std::collections::BTree
     Some(out)
 }
 
-fn pack_impl(doc: &mut MeshDoc, margin: f32) {
-    let chart_list = charts(doc);
-    // Per-chart local frame: rotate the chart's UVs onto
-    // their principal axes (area-weighted covariance of
-    // face centroids), so an elongated chart's bbox hugs
-    // the chart instead of its diagonal; then the longer
-    // bbox side is made horizontal by a proper quarter-
-    // turn when needed. A rotation has determinant +1:
-    // no face flips, no area change.
-    struct ChartBox { verts: Vec<u32>, cen: [f32; 2], cos: f32, sin: f32, min: [f32; 2], size: [f32; 2], scale: f32, rot: bool }
+struct ChartBox { verts: Vec<u32>, cen: [f32; 2], cos: f32, sin: f32, min: [f32; 2], size: [f32; 2], scale: f32, rot: bool }
+
+/// Per-chart local frames for the charts in `comps`:
+/// rotate each chart's UVs onto their principal axes
+/// (area-weighted covariance of face centroids), so an
+/// elongated chart's bbox hugs the chart instead of its
+/// diagonal; then the longer bbox side is made horizontal
+/// by a proper quarter-turn when needed. A rotation has
+/// determinant +1: no face flips, no area change.
+fn chart_boxes(doc: &MeshDoc, comps: &[Vec<usize>]) -> Vec<ChartBox> {
     let mut boxes: Vec<ChartBox> = Vec::new();
-    for comp in &chart_list {
+    for comp in comps {
         let mut verts: Vec<u32> = comp.iter().flat_map(|&fi| doc.faces[fi].iter().copied()).collect();
         verts.sort_unstable(); verts.dedup();
         // Area-weighted centroid + covariance of face
@@ -1741,15 +1755,22 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         let size = if rot { [raw_size[1], raw_size[0]] } else { raw_size };
         boxes.push(ChartBox { verts, cen, cos, sin, min, size, scale: 1.0, rot });
     }
-    // One common scale for every chart (the largest
-    // chart's long side becomes 1): relative world sizes
-    // are preserved. A per-chart normalisation was tried
-    // and measured WORSE on the head gate (face density
-    // 11.48 -> 4.96, occupancy 0.76 -> 0.68): the pack's
-    // per-axis fit is anisotropic, so per-chart scales
-    // do not divide out of the density census after all
-    // — each chart's long axis meets the fit at its own
-    // PCA angle. Common scale is the rule of record.
+    boxes
+}
+
+/// Skyline layout for one atlas: set the boxes' common
+/// scale and return (placements, layout width, layout
+/// height). One common scale for every chart in the
+/// atlas (the largest chart's long side becomes 1):
+/// relative world sizes are preserved. A per-chart
+/// normalisation was tried and measured WORSE on the
+/// head gate (face density 11.48 -> 4.96, occupancy
+/// 0.76 -> 0.68): the pack's per-axis fit is
+/// anisotropic, so per-chart scales do not divide out
+/// of the density census after all — each chart's long
+/// axis meets the fit at its own PCA angle. Common
+/// scale is the rule of record.
+fn skyline_pack(boxes: &mut [ChartBox]) -> (Vec<(f32, f32)>, f32, f32) {
     let common = 1.0 / boxes.iter().map(|b| b.size[0].max(b.size[1])).fold(0.0f32, f32::max).max(1e-9);
     for b in boxes.iter_mut() { b.scale = common; }
     // Skyline packing in descending scaled-height order
@@ -1783,7 +1804,7 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         order.sort_by(|&a, &b| {
             let (ba, bb) = (&boxes[a], &boxes[b]);
             (bb.size[1] * bb.scale).partial_cmp(&(ba.size[1] * ba.scale)).unwrap()
-                .then((bb.size[0] * bb.scale).partial_cmp(&(ba.size[0] * ba.scale)).unwrap())
+                .then((bb.size[0] * ba.scale).partial_cmp(&(ba.size[0] * ba.scale)).unwrap())
                 .then(a.cmp(&b))
         });
         let (mut layout_w, mut layout_h) = (0.0f32, 0.0f32);
@@ -1845,6 +1866,13 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
         }
     }
     let (_, placements, layout_w, layout_h) = best.unwrap();
+    (placements, layout_w, layout_h)
+}
+
+/// Write one atlas: map the layout into the unit
+/// square at `margin` (per-axis fit scale) and stamp
+/// every placed vertex with `atlas`.
+fn write_pack(doc: &mut MeshDoc, boxes: &[ChartBox], placements: &[(f32, f32)], layout_w: f32, layout_h: f32, margin: f32, atlas: u32) {
     let fit = [(1.0 - 2.0 * margin) / layout_w.max(1e-9), (1.0 - 2.0 * margin) / layout_h.max(1e-9)];
     for (bi, b) in boxes.iter().enumerate() {
         let (px, py) = placements[bi];
@@ -1859,10 +1887,63 @@ fn pack_impl(doc: &mut MeshDoc, margin: f32) {
             // determinant +1.
             if b.rot { local = [local[1], b.size[1] * b.scale - local[0]]; }
             doc.uv[v as usize] = [margin + (px + local[0]) * fit[0], margin + (py + local[1]) * fit[1]];
+            if (v as usize) < doc.uv_atlas.len() { doc.uv_atlas[v as usize] = atlas; }
         }
     }
 }
 
+/// Single-atlas pack: every chart into one shared unit
+/// square, atlas 0 everywhere. The form gate (c) shipped
+/// with; retained as the no-region path.
+fn pack_impl(doc: &mut MeshDoc, margin: f32) {
+    let chart_list = charts(doc);
+    doc.uv_atlas = vec![0; doc.positions.len()];
+    if chart_list.is_empty() { return; }
+    let mut boxes = chart_boxes(doc, &chart_list);
+    let (placements, layout_w, layout_h) = skyline_pack(&mut boxes);
+    write_pack(doc, &boxes, &placements, layout_w, layout_h, margin, 0);
+}
+
+/// A chart's region under per-region packing: the
+/// majority face region among its faces, ties to the
+/// lowest region id — the assignment is total and
+/// deterministic. (The density leg's chart region is
+/// the same majority rule over materials; here the
+/// caller's per-face region ids are the input.)
+pub fn chart_region_of(comp: &[usize], face_regions: &[usize]) -> usize {
+    let mut counts: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
+    for &fi in comp {
+        if let Some(&r) = face_regions.get(fi) { *counts.entry(r).or_default() += 1; }
+    }
+    counts.iter().max_by_key(|&(_, &n)| n).map(|(&r, _)| r).unwrap_or(0)
+}
+
+/// Per-region packing (Owner ruling 2026-12-26, gate
+/// (c)): home each region's charts to that region's own
+/// unit-square atlas — the form the SPEC SS8(c) budgets
+/// were derived from (one 2048^2 atlas per region).
+/// Charts are grouped by majority face region (region
+/// ids in ascending order take atlas indices 0, 1, 2,
+/// ...); each group is skyline-packed with its own
+/// common scale into its own square, and every placed
+/// vertex is stamped with its atlas in `doc.uv_atlas`.
+/// With a single region present this is exactly
+/// pack_impl (same boxes, same layout, atlas 0).
+pub fn pack_regions_impl(doc: &mut MeshDoc, margin: f32, face_regions: &[usize]) {
+    let chart_list = charts(doc);
+    doc.uv_atlas = vec![0; doc.positions.len()];
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
+    for (ci, comp) in chart_list.iter().enumerate() {
+        groups.entry(chart_region_of(comp, face_regions)).or_default().push(ci);
+    }
+    for (atlas, cis) in groups.values().enumerate() {
+        let comps: Vec<Vec<usize>> = cis.iter().map(|&ci| chart_list[ci].clone()).collect();
+        if comps.is_empty() { continue; }
+        let mut boxes = chart_boxes(doc, &comps);
+        let (placements, layout_w, layout_h) = skyline_pack(&mut boxes);
+        write_pack(doc, &boxes, &placements, layout_w, layout_h, margin, atlas as u32);
+    }
+}
 fn faces_overlap(uv: &[[f32; 2]], a: &[u32], b: &[u32]) -> bool {
     let bbox = |f: &[u32]| {
         let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
@@ -2437,8 +2518,18 @@ pub struct SeamFeedbackReport {
     /// a packed clone): all four defect legs inside
     /// their bars.
     pub legs_pass: bool,
-    /// The final round's packed occupancy.
+    /// The final round's packed occupancy. In the
+    /// per-region form this is the mean of
+    /// `occupancy_by_region`; in the single-atlas form
+    /// the plain packed sum — the form each round was
+    /// packed in decides, as stated on
+    /// seam_feedback_unwrap_regions.
     pub occupancy: f32,
+    /// Per-region packed occupancy of the final round
+    /// (region id, occupied fraction of that region's
+    /// own atlas), region-id order. A single region-0
+    /// entry in the single-atlas form.
+    pub occupancy_by_region: Vec<(usize, f32)>,
     /// The round whose document the loop returned
     /// (1-based unwrap count). Equals rounds unless the
     /// bound ran out with the legs still failing, in
@@ -2507,6 +2598,22 @@ pub const SEAM_FEEDBACK_MAX_SPLITS_PER_ROUND: usize = 24;
 /// both are reported in the returned census, never
 /// silently dropped.
 pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: usize, margin: f32) -> SeamFeedbackReport {
+    seam_feedback_unwrap_regions(doc, iterations, max_rounds, margin, None)
+}
+
+/// seam_feedback_unwrap with per-region packing (Owner
+/// ruling 2026-12-26): when `face_regions` is given (one
+/// region id per face — face count and identity are
+/// invariant under seam splits, so the assignment stays
+/// valid across rounds), each round's packed legs are
+/// read on a per-region pack (charts homed to their
+/// majority region's own atlas, splits re-pack per
+/// region) and the occupancy the loop ranks fold-free
+/// rounds by is the mean of the per-region occupancies,
+/// stated on the report beside the per-region figures.
+/// Without it, the loop is exactly the single-atlas
+/// form above.
+pub fn seam_feedback_unwrap_regions(doc: &mut MeshDoc, iterations: usize, max_rounds: usize, margin: f32, face_regions: Option<&[usize]>) -> SeamFeedbackReport {
     let mut splits = 0usize;
     let mut charts_before = 0usize;
     let mut split_rounds = 0usize;
@@ -2528,6 +2635,7 @@ pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: us
             overlaps: 0,
             legs_pass: false,
             occupancy: 0.0,
+            occupancy_by_region: Vec::new(),
             returned_round: split_rounds + 1,
             rounds_detail: Vec::new(),
         };
@@ -2556,15 +2664,26 @@ pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: us
         // are deterministic, so these are the caller's
         // legs.
         let mut packed = doc.clone();
-        pack_impl(&mut packed, margin);
+        let packed_chart_regions: Option<Vec<usize>> = face_regions.map(|fr| {
+            chart_list.iter().map(|comp| chart_region_of(comp, fr)).collect()
+        });
+        match face_regions {
+            Some(fr) => pack_regions_impl(&mut packed, margin, fr),
+            None => pack_impl(&mut packed, margin),
+        }
         let repair_ok = uv_repair_impl(
             &mut packed,
             &["flipped".to_string(), "out_of_range".to_string()],
             &[],
         )
         .is_ok();
-        let pm = uv_metrics(&packed, 1000.0, margin, &[], None);
-        report.occupancy = pm.occupancy;
+        let pm = uv_metrics(&packed, 1000.0, margin, &[], packed_chart_regions.as_deref());
+        report.occupancy_by_region = pm.occupancy_by_region.clone();
+        report.occupancy = if face_regions.is_some() && !pm.occupancy_by_region.is_empty() {
+            pm.occupancy_by_region.iter().map(|&(_, a)| a).sum::<f32>() / pm.occupancy_by_region.len() as f32
+        } else {
+            pm.occupancy
+        };
         report.legs_pass = repair_ok && pm.flipped == 0 && pm.overlaps_outside_groups == 0
             && pm.mean_abs_log2 <= CHART_DISTORTION_MEAN_BAR
             && pm.p95_abs_log2 <= CHART_DISTORTION_P95_BAR;
@@ -2657,7 +2776,11 @@ pub fn seam_feedback_unwrap(doc: &mut MeshDoc, iterations: usize, max_rounds: us
 /// given, assigns each chart (in `charts` order) a region
 /// id; without it all charts form one region. The
 /// combined-pack legs (occupancy, overlaps) are measured
-/// on the document as packed.
+/// on the document as packed; overlaps are counted only
+/// between faces in the same atlas (a per-region pack
+/// homes different regions to the same unit square
+/// legitimately), and `occupancy_by_region` restates
+/// occupancy per region atlas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartMetric {
     pub chart: usize,
@@ -2675,6 +2798,19 @@ pub struct UvMetrics {
     pub flipped: usize,
     pub overlaps_outside_groups: usize,
     pub occupancy: f32,
+    /// Occupied fraction of each region's own atlas
+    /// (region id, fraction), region-id order, summed
+    /// from the per-chart embedded areas under the
+    /// caller's chart regions. One entry (region 0)
+    /// when no regions are given. Under the single-
+    /// atlas pack this is the combined reading split by
+    /// region membership; under the per-region pack it
+    /// is what each atlas actually carries.
+    pub occupancy_by_region: Vec<(usize, f32)>,
+    /// Distinct atlas indices present on the packed
+    /// document's faces (1 for a single-atlas pack or a
+    /// never-packed document).
+    pub atlases: usize,
     pub density_ratio: f32,
     pub density_ratio_region: f32,
     pub mean_abs_log2: f32,
@@ -2743,14 +2879,18 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
     {
         // Candidate pairs from a UV bbox grid (cell 0.05):
         // exact overlap tests run only on candidates.
-        let mut grid: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
+        // Candidate pairs are keyed by atlas first:
+        // faces in different atlases share the unit
+        // square legitimately and are never candidates.
+        let mut grid: BTreeMap<(u32, i32, i32), Vec<usize>> = BTreeMap::new();
         let cell = 0.05f32;
         for (fi, f) in doc.faces.iter().enumerate() {
+            let at = f.first().map(|&v| doc.uv_atlas.get(v as usize).copied().unwrap_or(0)).unwrap_or(0);
             let mut min = [f32::MAX; 2]; let mut max = [f32::MIN; 2];
             for &v in f { let u = doc.uv[v as usize]; min = [min[0].min(u[0]), min[1].min(u[1])]; max = [max[0].max(u[0]), max[1].max(u[1])]; }
             let (x0, x1) = ((min[0] / cell).floor() as i32, (max[0] / cell).floor() as i32);
             let (y0, y1) = ((min[1] / cell).floor() as i32, (max[1] / cell).floor() as i32);
-            for x in x0..=x1 { for y in y0..=y1 { grid.entry((x, y)).or_default().push(fi); } }
+            for x in x0..=x1 { for y in y0..=y1 { grid.entry((at, x, y)).or_default().push(fi); } }
         }
         let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
         for cell_faces in grid.values() {
@@ -2792,7 +2932,15 @@ pub fn uv_metrics(doc: &MeshDoc, mm_per_unit: f32, margin: f32, groups: &[Vec<u3
     let ratio_region = if region_densities.len() > 1 {
         region_densities.iter().copied().fold(f32::MIN, f32::max) / region_densities.iter().copied().fold(f32::MAX, f32::min)
     } else { 1.0 };
+    let occupancy_by_region: Vec<(usize, f32)> = region_uv.iter().map(|(&r, &a)| (r, a)).collect();
+    let atlases = {
+        let mut set = std::collections::BTreeSet::new();
+        for f in &doc.faces {
+            if let Some(&v) = f.first() { set.insert(doc.uv_atlas.get(v as usize).copied().unwrap_or(0)); }
+        }
+        if set.is_empty() { 1 } else { set.len() }
+    };
     UvMetrics { charts: chart_metrics, flipped, overlaps_outside_groups: overlaps,
-        occupancy, density_ratio: ratio, density_ratio_region: ratio_region, mean_abs_log2: mean, p95_abs_log2: p95 }
+        occupancy, occupancy_by_region, atlases, density_ratio: ratio, density_ratio_region: ratio_region, mean_abs_log2: mean, p95_abs_log2: p95 }
 }
 

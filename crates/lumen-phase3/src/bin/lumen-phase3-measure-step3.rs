@@ -172,6 +172,8 @@ fn main() {
     out.insert("uv_head_flipped".into(), m.flipped.into());
     out.insert("uv_head_overlaps".into(), m.overlaps_outside_groups.into());
     out.insert("uv_head_occupancy".into(), (m.occupancy as f64).into());
+    out.insert("uv_head_occupancy_by_region".into(), serde_json::json!(m.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
+    out.insert("uv_head_atlases".into(), m.atlases.into());
     out.insert("uv_head_hash".into(), uv_ed.doc.hash().into());
 
     // Replay 5/5 of the UV sequence.
@@ -246,6 +248,7 @@ fn main() {
     out.insert("zzz_flipped".into(), zm.flipped.into());
     out.insert("zzz_overlaps".into(), zm.overlaps_outside_groups.into());
     out.insert("zzz_occupancy".into(), (zm.occupancy as f64).into());
+    out.insert("zzz_occupancy_by_region".into(), serde_json::json!(zm.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
 
     // Gate (c) on the true Class A reference (external
     // fixture, argv[3]): the identical pipeline as the proxy
@@ -264,7 +267,15 @@ fn main() {
         if !rseams.is_empty() {
             red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::SeamMark { edges: rseams })).expect("ref seams");
         }
-        let rfb = lumen_phase3::step3::seam_feedback_unwrap(&mut red.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01);
+        let region_id_of_name = |name: &str| -> usize {
+            if name.contains('\u{989c}') || name.contains('\u{9854}') { 0 }
+            else if name.contains('\u{9aee}') || name.contains('\u{9aea}') { 1 }
+            else if name == "\u{4f53}" { 2 }
+            else if name.contains('\u{808c}') { 3 }
+            else { 4 }
+        };
+        let face_regions: Vec<usize> = face_part.iter().map(|n| region_id_of_name(n.as_str())).collect();
+        let rfb = lumen_phase3::step3::seam_feedback_unwrap_regions(&mut red.doc, 0, lumen_phase3::step3::SEAM_FEEDBACK_MAX_ROUNDS, 0.01, Some(&face_regions));
         red.doc.refresh_digest();
         out.insert("ref_fb_rounds".into(), rfb.rounds.into());
         out.insert("ref_fb_splits".into(), rfb.splits.into());
@@ -276,10 +287,11 @@ fn main() {
         out.insert("ref_fb_overlaps".into(), rfb.overlaps.into());
     out.insert("ref_fb_distorted_charts".into(), rfb.distorted_charts.into());
         out.insert("ref_fb_occupancy".into(), (rfb.occupancy as f64).into());
+        out.insert("ref_fb_occupancy_by_region".into(), serde_json::json!(rfb.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
         out.insert("ref_fb_legs_pass".into(), rfb.legs_pass.into());
         out.insert("ref_fb_returned_round".into(), rfb.returned_round.into());
     out.insert("ref_fb_rounds_detail".into(), serde_json::json!(rfb.rounds_detail.iter().map(|r| serde_json::json!({"charts": r.charts, "flipped": r.flipped, "zero_area": r.zero_area, "overlaps": r.overlaps, "distorted_charts": r.distorted_charts, "occupancy": r.occupancy, "mean_abs_log2": r.mean_abs_log2, "p95_abs_log2": r.p95_abs_log2})).collect::<Vec<_>>()));
-        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).expect("ref pack");
+        red.execute(&MeshCommand::Uv(lumen_phase3::mesh::UvCommand::PackRegions { margin: 0.01, target_resolution: 2048, face_regions: face_regions.clone() })).expect("ref pack regions");
         // Pre-repair reading: the same metric call on the
         // packed document before repair runs, plus the
         // flipped-face census (chart + material per face).
@@ -445,6 +457,8 @@ fn main() {
         out.insert("ref_flipped".into(), rm.flipped.into());
         out.insert("ref_overlaps".into(), rm.overlaps_outside_groups.into());
         out.insert("ref_occupancy".into(), (rm.occupancy as f64).into());
+        out.insert("ref_occupancy_by_region".into(), serde_json::json!(rm.occupancy_by_region.iter().map(|(r, a)| serde_json::json!({"region": r, "occupancy": a})).collect::<Vec<_>>()));
+        out.insert("ref_atlases".into(), rm.atlases.into());
         out.insert("ref_chart_count".into(), rm.charts.len().into());
     }
 

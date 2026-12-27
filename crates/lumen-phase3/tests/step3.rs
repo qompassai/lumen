@@ -693,3 +693,105 @@ fn chart_defects_sees_planted_overlap_and_flip() {
     assert_eq!(defects.overlap_pairs, vec![(0, 1)]);
     assert_eq!(defects.flipped, vec![2]);
 }
+
+// ---------- per-region packing (Owner ruling 2026-12-26) ----------
+//
+// Gate (c)'s pack homes each region's charts to that
+// region's own atlas (the form the SPEC SS8(c) budgets
+// were derived from). The document carries the atlas
+// index per vertex; the metrics count overlaps only
+// inside an atlas and restate occupancy per region.
+
+use lumen_phase3::step3::pack_regions_impl;
+
+/// The density section's three disjoint charts (A quad,
+/// B 1 mm triangle, C quad) with per-face regions:
+/// A and B are region 0, C is region 1.
+fn two_region_doc() -> (MeshDoc, Vec<usize>) {
+    let d = density_doc();
+    (d, vec![0, 0, 0, 1, 1])
+}
+
+#[test]
+fn pack_regions_homes_each_region_to_its_own_atlas() {
+    let (mut d, face_regions) = two_region_doc();
+    pack_regions_impl(&mut d, 0.01, &face_regions);
+    // Charts A (verts 0..4) and B (verts 4..7) sit in
+    // atlas 0; chart C (verts 7..11) in atlas 1.
+    assert!(d.uv_atlas[..7].iter().all(|&a| a == 0), "atlas {:?}", d.uv_atlas);
+    assert!(d.uv_atlas[7..].iter().all(|&a| a == 1), "atlas {:?}", d.uv_atlas);
+    // Every chart lands inside its own unit square.
+    for u in &d.uv {
+        assert!(u[0] >= 0.01 - 1e-6 && u[0] <= 0.99 + 1e-6 && u[1] >= 0.01 - 1e-6 && u[1] <= 0.99 + 1e-6,
+            "uv {u:?} outside the margin square");
+    }
+    let chart_list = charts(&d);
+    let chart_regions: Vec<usize> = chart_list.iter()
+        .map(|comp| lumen_phase3::step3::chart_region_of(comp, &face_regions))
+        .collect();
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&chart_regions));
+    assert_eq!(m.atlases, 2);
+    assert_eq!(m.occupancy_by_region.len(), 2);
+    for (r, occ) in &m.occupancy_by_region {
+        assert!(*occ > 0.0 && *occ <= 1.0, "region {r} occupancy {occ}");
+    }
+    // The two atlases' occupancies sum to the combined
+    // figure the metrics have always reported.
+    let sum: f32 = m.occupancy_by_region.iter().map(|&(_, a)| a).sum();
+    assert!((sum - m.occupancy).abs() < 1e-6, "sum {sum} vs combined {}", m.occupancy);
+}
+
+#[test]
+fn pack_regions_with_one_region_is_the_single_atlas_pack() {
+    let (d, _) = two_region_doc();
+    let mut ed = MeshEditor::new(d.clone());
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Pack { margin: 0.01, target_resolution: 2048 })).unwrap();
+    let mut ed2 = MeshEditor::new(d);
+    exec(&mut ed2, MeshCommand::Uv(UvCommand::PackRegions {
+        margin: 0.01, target_resolution: 2048, face_regions: vec![0; 5],
+    })).unwrap();
+    assert_eq!(ed.doc.uv, ed2.doc.uv);
+    assert!(ed2.doc.uv_atlas.iter().all(|&a| a == 0));
+    assert_eq!(ed.doc.hash(), ed2.doc.hash());
+}
+
+#[test]
+fn pack_regions_refuses_a_short_region_list_by_name() {
+    let (d, _) = two_region_doc();
+    let mut ed = MeshEditor::new(d);
+    let err = exec(&mut ed, MeshCommand::Uv(UvCommand::PackRegions {
+        margin: 0.01, target_resolution: 2048, face_regions: vec![0; 4],
+    })).unwrap_err();
+    assert!(err.contains("UvPackRegionsBadRegionList"), "err: {err}");
+}
+
+#[test]
+fn overlap_counting_is_atlas_aware_planted_control() {
+    // Planted control: two triangles on identical UVs.
+    // In one atlas they overlap; homed to different
+    // atlases the same square is legitimate and the
+    // count must read zero — and back, so the zero is
+    // believed.
+    let mut d = doc(
+        vec![
+            [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+            [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0],
+        ],
+        vec![vec![0, 1, 2], vec![3, 4, 5]],
+    );
+    d.uv = vec![
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+        [0.1, 0.1], [0.4, 0.1], [0.1, 0.4],
+    ];
+    d.uv_atlas = vec![0; 6];
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 1);
+    assert_eq!(m.atlases, 1);
+    for a in d.uv_atlas[3..].iter_mut() { *a = 1; }
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 0);
+    assert_eq!(m.atlases, 2);
+    for a in d.uv_atlas[3..].iter_mut() { *a = 0; }
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
+    assert_eq!(m.overlaps_outside_groups, 1);
+}
