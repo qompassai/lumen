@@ -288,9 +288,13 @@ def main() -> int:
         candidates = [str(weights / rel)]
         parts = rel.split("/")
         if len(parts) >= 3:
-            candidates.append(
-                str(weights.parent / parts[1] / "/".join(parts[2:]))
-            )
+            # The estate mirror holds the repo under its bare
+            # name, lowercased (trellis-image-large for
+            # microsoft/TRELLIS-image-large); try both spellings.
+            for bare in (parts[1], parts[1].lower()):
+                candidates.append(
+                    str(weights.parent / bare / "/".join(parts[2:]))
+                )
         candidates.append(rel)
         last_error = None
         for candidate in candidates:
@@ -333,68 +337,75 @@ def main() -> int:
     pipe.default_pipeline_type = pargs.get("default_pipeline_type", "1024_cascade")
     pipe._device = "cpu"
 
-    stages = []
+    # Every pipeline stage runs under no_grad: the upstream
+    # pipeline methods carry @torch.no_grad() in the class's own
+    # run(), and driving the stages directly without it makes
+    # the decoder's subdivision forward retain its full
+    # autograd graph — measured at 44 GiB and an OOM on the
+    # A6000, against ~1 GiB retained with gradients off.
+    with torch.no_grad():
+        stages = []
 
-    # Stage 1 — matte (estate BiRefNet) unless the input already
-    # carries a usable alpha channel.
-    image = Image.open(input_path)
-    has_alpha = image.mode == "RGBA" and any(
-        a < 255 for a in image.getchannel("A").getdata()
-    )
-    if has_alpha:
-        stages.append({"name": "matte", "detail": "input alpha used directly"})
-    else:
-        matte = build_matte(birefnet_src, birefnet_weights, device)
-        image = matte(image.convert("RGB"))
+        # Stage 1 — matte (estate BiRefNet) unless the input already
+        # carries a usable alpha channel.
+        image = Image.open(input_path)
+        has_alpha = image.mode == "RGBA" and any(
+            a < 255 for a in image.getchannel("A").getdata()
+        )
+        if has_alpha:
+            stages.append({"name": "matte", "detail": "input alpha used directly"})
+        else:
+            matte = build_matte(birefnet_src, birefnet_weights, device)
+            image = matte(image.convert("RGB"))
+            stages.append(
+                {"name": "matte", "detail": "estate BiRefNet build, pinned weights"}
+            )
+
+        # Stage 2 — centre/crop, the pipeline's own preprocessing
+        # (its rembg slot is never called: the image carries alpha).
+        pipe.rembg_model = None
+        image = pipe.preprocess_image(image)
+        stages.append({"name": "preprocess", "detail": "pipeline centre/crop"})
+
+        pipe.to(torch.device(device))
+
+        # Stage 3 — conditioning + sparse structure.
+        torch.manual_seed(args.seed_structure)
+        cond_512 = pipe.get_cond([image], 512)
+        coords = pipe.sample_sparse_structure(cond_512, 32, 1)
         stages.append(
-            {"name": "matte", "detail": "estate BiRefNet build, pinned weights"}
+            {"name": "sparse_structure", "voxels": int(coords.shape[0]), "resolution": 32}
         )
 
-    # Stage 2 — centre/crop, the pipeline's own preprocessing
-    # (its rembg slot is never called: the image carries alpha).
-    pipe.rembg_model = None
-    image = pipe.preprocess_image(image)
-    stages.append({"name": "preprocess", "detail": "pipeline centre/crop"})
+        # Stage 4 — shape cascade (LR 512 -> HR 1024).
+        torch.manual_seed(args.seed_shape)
+        cond_1024 = pipe.get_cond([image], 1024)
+        slat, resolution = pipe.sample_shape_slat_cascade(
+            cond_512,
+            cond_1024,
+            pipe.models["shape_slat_flow_model_512"],
+            pipe.models["shape_slat_flow_model_1024"],
+            512,
+            1024,
+            coords,
+        )
+        stages.append({"name": "shape_cascade", "resolution": int(resolution)})
 
-    pipe.to(torch.device(device))
+        # Stage 5 — shape decode.
+        meshes, _subs = pipe.decode_shape_slat(slat, resolution)
+        mesh = meshes[0]
+        vertices = mesh.vertices.cpu().numpy()
+        faces = mesh.faces.cpu().numpy()
+        stages.append(
+            {
+                "name": "decode",
+                "vertices": int(vertices.shape[0]),
+                "faces": int(faces.shape[0]),
+            }
+        )
 
-    # Stage 3 — conditioning + sparse structure.
-    torch.manual_seed(args.seed_structure)
-    cond_512 = pipe.get_cond([image], 512)
-    coords = pipe.sample_sparse_structure(cond_512, 32, 1)
-    stages.append(
-        {"name": "sparse_structure", "voxels": int(coords.shape[0]), "resolution": 32}
-    )
-
-    # Stage 4 — shape cascade (LR 512 -> HR 1024).
-    torch.manual_seed(args.seed_shape)
-    cond_1024 = pipe.get_cond([image], 1024)
-    slat, resolution = pipe.sample_shape_slat_cascade(
-        cond_512,
-        cond_1024,
-        pipe.models["shape_slat_flow_model_512"],
-        pipe.models["shape_slat_flow_model_1024"],
-        512,
-        1024,
-        coords,
-    )
-    stages.append({"name": "shape_cascade", "resolution": int(resolution)})
-
-    # Stage 5 — shape decode.
-    meshes, _subs = pipe.decode_shape_slat(slat, resolution)
-    mesh = meshes[0]
-    vertices = mesh.vertices.cpu().numpy()
-    faces = mesh.faces.cpu().numpy()
-    stages.append(
-        {
-            "name": "decode",
-            "vertices": int(vertices.shape[0]),
-            "faces": int(faces.shape[0]),
-        }
-    )
-
-    output_path = Path(args.output)
-    write_glb(output_path, vertices, faces)
+        output_path = Path(args.output)
+        write_glb(output_path, vertices, faces)
 
     record = {
         "version": RECORD_VERSION,
