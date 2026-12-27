@@ -1,0 +1,25 @@
+[package]
+name = "lumen-layersplit"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The layersplit/1 artefact format: a flat character image split into rig-ready part layers with occlusion completion. This crate owns the manifest types, the partition validator, and the exposure audit (a movable part, displaced, must expose zero unpainted silhouette pixels at or below its rated displacement). A self-contained shared-core crate: lumen and torogao each bundle their own copy; neither engine is a dependency of the other."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing so a manifest
+# reads identically everywhere (workspace convention).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
