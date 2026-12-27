@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-24",
+            "date": "2026-12-27",
             "generator": "gunsmith 0.16.0",
-            "sourceCommit": "30571d4"
+            "sourceCommit": "3af0217"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -59,6 +59,7 @@
                 "canon_resolve",
                 "cel_census",
                 "cel_render",
+                "editor_call",
                 "engine_capture",
                 "engine_clip_load",
                 "engine_deliver_asset",
@@ -77,9 +78,14 @@
                 "lumen_models",
                 "lumen_status",
                 "lumen_txt2img",
+                "mesh_call",
+                "phase1_call",
                 "run_wave_declare_card_offer",
                 "run_wave_declare_config",
                 "run_wave_declare_wave_table",
+                "shot_execute",
+                "shot_timing_check",
+                "shot_timing_preset",
                 "sprite_info",
                 "sprite_motion_run",
                 "style_apply",
@@ -99,6 +105,7 @@
             "canon_resolve",
             "cel_census",
             "cel_render",
+            "editor_call",
             "engine_capture",
             "engine_clip_load",
             "engine_deliver_asset",
@@ -117,9 +124,14 @@
             "lumen_models",
             "lumen_status",
             "lumen_txt2img",
+            "mesh_call",
+            "phase1_call",
             "run_wave_declare_card_offer",
             "run_wave_declare_config",
             "run_wave_declare_wave_table",
+            "shot_execute",
+            "shot_timing_check",
+            "shot_timing_preset",
             "sprite_info",
             "sprite_motion_run",
             "style_apply",
@@ -142,7 +154,7 @@
   "defaultOutputModes": [
     "application/json"
   ],
-  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP. Serving is profile-scoped: the default launch serves 11 tools; the other declared launches (full) serve their own profile surfaces; together the declared profiles cover the complete 35-tool catalog. Every launch profile is declared under params.profiles with its own invocation (command, args, and environment where the launch is env-selected) and tool set; verification re-fetches every declared launch under its own invocation and diffs each declared set against that launch's live surface. Each skill below declares one profile group's tools.",
+  "description": "Cross-media conversion engine: 2D art, 3D models and engine formats, deterministic over MCP. Serving is profile-scoped: the default launch serves 11 tools; the other declared launches (full) serve their own profile surfaces; together the declared profiles cover the complete 41-tool catalog. Every launch profile is declared under params.profiles with its own invocation (command, args, and environment where the launch is env-selected) and tool set; verification re-fetches every declared launch under its own invocation and diffs each declared set against that launch's live surface. Each skill below declares one profile group's tools.",
   "documentationUrl": "https://github.com/qompassai/lumen",
   "name": "Lumen",
   "provider": {
