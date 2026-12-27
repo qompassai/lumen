@@ -7,7 +7,10 @@
 //! Esoteric's published format documentation, verified against
 //! corpus data by that crate's verdict record). The copies in
 //! the torogao and lumen trees are kept byte-identical apart
-//! from this crate header — the bundled-copy pattern
+//! from this crate header. The three mechanism files are
+//! therefore NOT rustfmt-normalized to this tree's style
+//! edition: byte identity is the maintenance contract, and
+//! `cargo fmt` sweeps skip this crate in both trees. — the bundled-copy pattern
 //! (combat-data precedent) that lets each engine bundle the
 //! shared core and stay usable alone (independence ruling,
 //! 2026-12-01).
