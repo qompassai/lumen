@@ -771,6 +771,7 @@ fn pack_regions_with_one_region_is_the_single_atlas_pack() {
     let mut ed2 = MeshEditor::new(d);
     exec(&mut ed2, MeshCommand::Uv(UvCommand::PackRegions {
         margin: 0.01, target_resolution: 2048, face_regions: vec![0; 5],
+        atlas_target_px_per_mm: None, atlas_mm_per_unit: None,
     })).unwrap();
     assert_eq!(ed.doc.uv, ed2.doc.uv);
     assert!(ed2.doc.uv_atlas.iter().all(|&a| a == 0));
@@ -783,6 +784,7 @@ fn pack_regions_refuses_a_short_region_list_by_name() {
     let mut ed = MeshEditor::new(d);
     let err = exec(&mut ed, MeshCommand::Uv(UvCommand::PackRegions {
         margin: 0.01, target_resolution: 2048, face_regions: vec![0; 4],
+        atlas_target_px_per_mm: None, atlas_mm_per_unit: None,
     })).unwrap_err();
     assert!(err.contains("UvPackRegionsBadRegionList"), "err: {err}");
 }
@@ -995,4 +997,139 @@ fn retopo_full_body_wrap_keeps_every_source_bone() {
     let out_used = used(&out_bones, &out_weights);
     let diff: Vec<u32> = src_used.symmetric_difference(&out_used).cloned().collect();
     assert!(diff.is_empty(), "wrap census diff not empty: {diff:?}");
+}
+
+// ---------- multi-atlas per region (Owner ruling 2026-12-27) ----------
+//
+// Gate (c) follow-on: a region spans as many 2048^2
+// atlases as its surface requires at the budget
+// density; the measure reads density against the
+// region's total allocated texels (the sqrt(K_R)
+// extension of the per-region derivation). The pack
+// holds one common scale across a region's atlases.
+
+use lumen_phase3::step3::{pack_regions_multi_impl, region_atlas_counts};
+use std::collections::BTreeMap;
+
+#[test]
+fn region_density_scales_with_the_documents_atlas_allocation() {
+    // density_doc, regions A+B = 0, C = 1 (as in the
+    // derivation test). Stamp B into a second atlas:
+    // region 0 then spans two atlases and its charts
+    // read sqrt(2) x their one-atlas densities, while
+    // region 1 (one atlas) is untouched.
+    let mut d = density_doc();
+    d.uv_atlas = vec![0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0];
+    let chart_list = charts(&d);
+    let regions: Vec<usize> = chart_list.iter()
+        .map(|comp| if comp.contains(&2) { 0 } else if comp.contains(&3) { 1 } else { 0 })
+        .collect();
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&regions));
+    let (ia, ib, ic) = (chart_by_area(&m, 0.01), chart_by_area(&m, 5e-7), chart_by_area(&m, 0.04));
+    for i in [ia, ib] {
+        let got = m.charts[i].density_region_px_per_mm;
+        assert!((got - 28.383).abs() / 28.383 < 0.01, "multi-atlas density {got}, want ~28.383 (20.07 * sqrt(2))");
+    }
+    let got_c = m.charts[ic].density_region_px_per_mm;
+    assert!((got_c - 10.035).abs() / 10.035 < 0.01, "single-atlas region moved: {got_c}");
+    assert_eq!(m.atlases_by_region, vec![(0, 2), (1, 1)]);
+    // Occupancy restates per atlas: region 0's packed
+    // area (0.040002) over its two atlases.
+    let occ0 = m.occupancy_by_region.iter().find(|(r, _)| *r == 0).map(|(_, a)| *a).unwrap();
+    assert!((occ0 - 0.020001).abs() < 1e-5, "region 0 occupancy {occ0}");
+}
+
+#[test]
+fn atlas_counts_follow_the_allocation_rule() {
+    // density_doc by face: faces 0-1 chart A, face 2
+    // chart B (region 0); faces 3-4 chart C (region 1).
+    // One-atlas minima (the derivation test): region 0
+    // reads 20.07 px/mm, region 1 reads 10.035 px/mm.
+    let d = density_doc();
+    let face_regions = vec![0, 0, 0, 1, 1];
+    let at15 = region_atlas_counts(&d, &face_regions, 0.01, 1000.0, 15.0);
+    assert_eq!(at15.get(&0), Some(&1)); // ceil((15/20.07)^2) = 1
+    assert_eq!(at15.get(&1), Some(&3)); // ceil((15/10.035)^2) = 3
+    let at30 = region_atlas_counts(&d, &face_regions, 0.01, 1000.0, 30.0);
+    assert_eq!(at30.get(&0), Some(&3)); // ceil((30/20.07)^2) = 3
+    assert_eq!(at30.get(&1), Some(&9)); // ceil((30/10.035)^2) = 9
+}
+
+/// Four identical unit quads (world area 1 each, UV
+/// identical to position, stretch 1) in one region:
+/// A_R = 4, so the one-atlas density is
+/// 2007.04 / sqrt(4) / 1000 = 1.00352 px/mm and the
+/// 2 px/mm target allocates ceil((2/1.00352)^2) = 4
+/// atlases — one per chart.
+fn four_quad_doc() -> MeshDoc {
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut faces: Vec<Vec<u32>> = Vec::new();
+    for k in 0..4u32 {
+        let x = 2.0 * k as f32;
+        let base = positions.len() as u32;
+        positions.extend([[x, 0.0, 0.0], [x + 1.0, 0.0, 0.0], [x + 1.0, 1.0, 0.0], [x, 1.0, 0.0]]);
+        faces.push(vec![base, base + 1, base + 2]);
+        faces.push(vec![base, base + 2, base + 3]);
+    }
+    let mut d = doc(positions, faces);
+    d.uv = d.positions.iter().map(|p| [p[0], p[1]]).collect();
+    d
+}
+
+#[test]
+fn multi_atlas_pack_reaches_the_target_the_one_atlas_pack_cannot() {
+    let face_regions = vec![0; 8];
+    let counts = region_atlas_counts(&four_quad_doc(), &face_regions, 0.01, 1000.0, 2.0);
+    assert_eq!(counts.get(&0), Some(&4));
+    // Multi-atlas: each chart its own atlas, one
+    // common scale, density at the target.
+    let mut d = four_quad_doc();
+    pack_regions_multi_impl(&mut d, 0.01, &face_regions, &counts);
+    let mut stamps: Vec<u32> = d.uv_atlas.clone();
+    stamps.sort_unstable();
+    stamps.dedup();
+    assert_eq!(stamps, vec![0, 1, 2, 3]);
+    for u in &d.uv {
+        assert!(u[0] >= 0.01 - 1e-6 && u[0] <= 0.99 + 1e-6 && u[1] >= 0.01 - 1e-6 && u[1] <= 0.99 + 1e-6,
+            "uv {u:?} outside its atlas");
+    }
+    let m = uv_metrics(&d, 1000.0, 0.01, &[], Some(&[0, 0, 0, 0]));
+    assert_eq!(m.atlases, 4);
+    assert_eq!(m.overlaps_outside_groups, 0);
+    for c in &m.charts {
+        assert!((c.density_region_px_per_mm - 2.00704).abs() / 2.00704 < 0.01,
+            "density {}, want ~2.00704 (1.00352 * sqrt(4))", c.density_region_px_per_mm);
+        // One common scale: every chart's packed
+        // area ratio is the same. Its value here is
+        // (0.98/sqrt(2))^2 = 0.4802: the pack's PCA
+        // frame turns each square chart's bbox into
+        // its diagonal diamond (side sqrt(2)), the
+        // common scale normalises that side to 1, and
+        // the fit is 0.98 — the absolute scale is the
+        // pack's normalisation, the uniformity is the
+        // invariant.
+        assert!((c.area_uv / c.area_world - 0.4802).abs() < 1e-3,
+            "area ratio {}", c.area_uv / c.area_world);
+    }
+    // Planted control: the same document denied its
+    // atlases (the one-atlas pack, and the multi pack
+    // handed a count of 1) reads the one-atlas density
+    // and fails the 2 px/mm target — the extension
+    // has teeth only through the document's own
+    // allocation.
+    let mut denied = four_quad_doc();
+    pack_regions_impl(&mut denied, 0.01, &face_regions);
+    let md = uv_metrics(&denied, 1000.0, 0.01, &[], Some(&[0, 0, 0, 0]));
+    assert_eq!(md.atlases, 1);
+    for c in &md.charts {
+        assert!((c.density_region_px_per_mm - 1.00352).abs() / 1.00352 < 0.01,
+            "denied density {}, want ~1.00352", c.density_region_px_per_mm);
+        assert!(c.density_region_px_per_mm < 2.0, "denied reading must fail the target");
+    }
+    let mut one = BTreeMap::new();
+    one.insert(0usize, 1u32);
+    let mut d1 = four_quad_doc();
+    pack_regions_multi_impl(&mut d1, 0.01, &face_regions, &one);
+    assert_eq!(d1.uv, denied.uv);
+    assert_eq!(d1.uv_atlas, denied.uv_atlas);
 }

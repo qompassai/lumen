@@ -788,7 +788,15 @@ pub enum UvCommand {
     SeamClear { edges: Vec<[u32; 2]>, all: bool },
     Unwrap { iterations: u32 },
     Pack { margin: f32, target_resolution: u32 },
-    PackRegions { margin: f32, target_resolution: u32, face_regions: Vec<usize> },
+    PackRegions { margin: f32, target_resolution: u32, face_regions: Vec<usize>,
+        /// Multi-atlas allocation (Owner ruling
+        /// 2026-12-27): when both are handed, each
+        /// region is allocated as many atlases as its
+        /// surface requires at this density target
+        /// (px/mm at the handed millimetre scale);
+        /// when neither is, one atlas per region.
+        #[serde(default)] atlas_target_px_per_mm: Option<f32>,
+        #[serde(default)] atlas_mm_per_unit: Option<f32> },
     Repair { defects: Vec<String>, overlap_groups: Vec<Vec<u32>> },
 }
 impl UvCommand {

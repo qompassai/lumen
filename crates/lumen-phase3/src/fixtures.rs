@@ -583,9 +583,21 @@ pub fn uv_script_head(ed: &mut MeshEditor) -> Result<(), String> {
     let edges = head_seam_edges(&ed.doc);
     ed.execute(&MeshCommand::Uv(UvCommand::SeamMark { edges }))?;
     ed.execute(&MeshCommand::Uv(UvCommand::Unwrap { iterations: 8 }))?;
-    ed.execute(&MeshCommand::Uv(UvCommand::Pack {
+    // The head is a single region; since the
+    // multi-atlas ruling (Owner, 2026-12-27) its pack
+    // takes the per-region form with the gate's
+    // allocation target (8 px/mm at the fixture's
+    // recorded 1000 mm/unit — the scale the measure
+    // binary reads this fixture at), so the region
+    // spans as many atlases as its surface requires.
+    // At one atlas the per-region form is byte-exact
+    // the Pack form (pinned in tests/step3.rs).
+    ed.execute(&MeshCommand::Uv(UvCommand::PackRegions {
         margin: 0.01,
         target_resolution: 2048,
+        face_regions: vec![0; ed.doc.faces.len()],
+        atlas_target_px_per_mm: Some(8.0),
+        atlas_mm_per_unit: Some(1000.0),
     }))?;
     ed.execute(&MeshCommand::Uv(UvCommand::Repair {
         defects: vec!["flipped".into(), "overlap".into(), "out_of_range".into()],
