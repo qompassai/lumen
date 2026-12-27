@@ -97,6 +97,18 @@ pub fn base_head_welded() -> MeshDoc {
 /// (step3::project_point); attributes copy from the nearest
 /// cage vertex (index order, ties by lowest index).
 pub fn head_resample(cage: &MeshDoc, rows: usize, cols: usize) -> MeshDoc {
+    head_resample_with_donors(cage, rows, cols).0
+}
+
+/// `head_resample`, also returning the provenance the
+/// resample computes and used to discard: for every
+/// resampled vertex, the cage vertex its attributes
+/// were copied from (the donor). The resample IS a
+/// weight-moving rule (nearest-vertex inheritance);
+/// the donor list is what lets a downstream leak
+/// reading attribute moved paint to its origin
+/// (provenance machinery, Owner ruling 2026-12-26).
+pub fn head_resample_with_donors(cage: &MeshDoc, rows: usize, cols: usize) -> (MeshDoc, Vec<u32>) {
     let (cen, _rad) = head_frame(cage);
     let mean_r = cage
         .positions
@@ -107,18 +119,7 @@ pub fn head_resample(cage: &MeshDoc, rows: usize, cols: usize) -> MeshDoc {
         })
         .sum::<f32>()
         / cage.positions.len() as f32;
-    let nearest = |p: [f32; 3]| -> usize {
-        let mut best = f32::MAX;
-        let mut bi = 0;
-        for (i, q) in cage.positions.iter().enumerate() {
-            let d = (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2);
-            if d < best {
-                best = d;
-                bi = i;
-            }
-        }
-        bi
-    };
+    let nearest = |p: [f32; 3]| -> usize { nearest_vertex_index(cage, p) };
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut src_idx: Vec<usize> = Vec::new();
     for j in 0..rows {
@@ -163,7 +164,50 @@ pub fn head_resample(cage: &MeshDoc, rows: usize, cols: usize) -> MeshDoc {
         faces.push(vec![top, at(0, i), at(0, i + 1)]);
         faces.push(vec![bot, at(rows - 1, i + 1), at(rows - 1, i)]);
     }
-    MeshDoc::new(positions, faces, uv, vec![0.0; n], bones, weights).expect("resample converts")
+    let doc = MeshDoc::new(positions, faces, uv, vec![0.0; n], bones, weights)
+        .expect("resample converts");
+    (doc, src_idx.iter().map(|&i| i as u32).collect())
+}
+
+/// The nearest-vertex rule shared by every
+/// inheritance in this tree (the head resample, and
+/// the full-body battery's rigging path): squared
+/// distance, index order, ties by lowest index.
+pub fn nearest_vertex_index(doc: &MeshDoc, p: [f32; 3]) -> usize {
+    let mut best = f32::MAX;
+    let mut bi = 0;
+    for (i, q) in doc.positions.iter().enumerate() {
+        let d = (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2);
+        if d < best {
+            best = d;
+            bi = i;
+        }
+    }
+    bi
+}
+
+/// Nearest-source-vertex skin inheritance WITH
+/// provenance: for each point, the source vertex it
+/// inherits from (its donor) and the verbatim copied
+/// skin. This is the rule the full-body A10 battery
+/// applied inline as its rigging path; in-tree it
+/// returns the donors the battery discarded, so the
+/// battery's subject can be measured by
+/// `leak_decomposition_zone`.
+pub fn inherit_skin_nearest(
+    source: &MeshDoc,
+    points: &[[f32; 3]],
+) -> (Vec<[u32; 4]>, Vec<[f32; 4]>, Vec<u32>) {
+    let mut bones = Vec::with_capacity(points.len());
+    let mut weights = Vec::with_capacity(points.len());
+    let mut donors = Vec::with_capacity(points.len());
+    for &p in points {
+        let d = nearest_vertex_index(source, p);
+        bones.push(source.skin_bones[d]);
+        weights.push(source.skin_weights[d]);
+        donors.push(d as u32);
+    }
+    (bones, weights, donors)
 }
 
 /// The gate SS8(a) fixture: factory base head cage, welded,
@@ -648,6 +692,113 @@ pub fn a10_head_gate(doc: &MeshDoc) -> A10Report {
         leak_pct,
         census_diff: diff,
         joint_count: names_a.len(),
+    }
+}
+
+/// A10.1 leak, provenance form (Owner ruling
+/// 2026-12-26, closing-grill item 2, option 3): the
+/// positional reading decomposed by donor. For each
+/// in-zone output vertex, its bone-set mass is split
+/// at its own donor's mass for the set: the part the
+/// donor itself supplies is SOURCE-CARRIED (paint the
+/// source legitimately holds, moved faithfully); any
+/// excess over the donor's mass is
+/// TRANSFER-INTRODUCED (paint no donor supplied).
+/// Carried + introduced == positional, exactly. The
+/// bar the transfer answers for is introduced == 0.0;
+/// the positional reading stays reported alongside.
+/// The carried mass is also split by whether the
+/// donor itself sits inside the zone — a diagnostic
+/// beside the leg, not a term of it (the torogao
+/// head form's class A/B split, same convention).
+/// A vertex with no donor (u32::MAX, or a donor
+/// outside the source) has donor mass 0: unattributed
+/// paint is never silently carried.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProvLeak {
+    /// In-zone bone-set mass over total bone-set
+    /// mass — the positional reading, unchanged.
+    pub positional: f32,
+    /// The part of `positional` the donors supply.
+    pub source_carried: f32,
+    /// The part no donor supplies — the transfer's
+    /// own contribution. Bar: exactly 0.0.
+    pub transfer_introduced: f32,
+    /// Carried mass whose donor sits inside the zone.
+    pub carried_donor_in_zone: f32,
+    /// Carried mass whose donor sits outside the zone.
+    pub carried_donor_outside_zone: f32,
+    /// The source's own positional reading under the
+    /// same zone and bone set.
+    pub source_reading: f32,
+}
+
+fn bone_set_mass(bones: &[u32; 4], weights: &[f32; 4], in_set: &dyn Fn(u32) -> bool) -> f32 {
+    (0..4)
+        .filter(|&i| in_set(bones[i]))
+        .map(|i| weights[i])
+        .sum()
+}
+
+pub fn leak_decomposition_zone(
+    output: &MeshDoc,
+    donors: &[u32],
+    source: &MeshDoc,
+    in_zone: &dyn Fn([f32; 3]) -> bool,
+    in_set: &dyn Fn(u32) -> bool,
+) -> ProvLeak {
+    assert_eq!(donors.len(), output.positions.len(), "one donor per output vertex");
+    let mut total = 0.0f32;
+    let mut leak = 0.0f32;
+    let mut carried = 0.0f32;
+    let mut introduced = 0.0f32;
+    let mut carried_in = 0.0f32;
+    let mut carried_out = 0.0f32;
+    for (v, p) in output.positions.iter().enumerate() {
+        let m = bone_set_mass(&output.skin_bones[v], &output.skin_weights[v], in_set);
+        total += m;
+        if !in_zone(*p) || m == 0.0 {
+            continue;
+        }
+        leak += m;
+        let d = donors[v];
+        let dm = if d != u32::MAX && (d as usize) < source.positions.len() {
+            bone_set_mass(
+                &source.skin_bones[d as usize],
+                &source.skin_weights[d as usize],
+                in_set,
+            )
+        } else {
+            0.0
+        };
+        let c = m.min(dm);
+        carried += c;
+        introduced += m - c;
+        if d != u32::MAX
+            && (d as usize) < source.positions.len()
+            && in_zone(source.positions[d as usize])
+        {
+            carried_in += c;
+        } else {
+            carried_out += c;
+        }
+    }
+    let (mut s_total, mut s_leak) = (0.0f32, 0.0f32);
+    for (v, p) in source.positions.iter().enumerate() {
+        let m = bone_set_mass(&source.skin_bones[v], &source.skin_weights[v], in_set);
+        s_total += m;
+        if in_zone(*p) {
+            s_leak += m;
+        }
+    }
+    let frac = |x: f32| if total > 0.0 { x / total } else { 0.0 };
+    ProvLeak {
+        positional: frac(leak),
+        source_carried: frac(carried),
+        transfer_introduced: frac(introduced),
+        carried_donor_in_zone: frac(carried_in),
+        carried_donor_outside_zone: frac(carried_out),
+        source_reading: if s_total > 0.0 { s_leak / s_total } else { 0.0 },
     }
 }
 
