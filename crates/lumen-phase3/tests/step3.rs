@@ -795,3 +795,102 @@ fn overlap_counting_is_atlas_aware_planted_control() {
     let m = uv_metrics(&d, 1000.0, 0.01, &[], None);
     assert_eq!(m.overlaps_outside_groups, 1);
 }
+
+// ---------- collapsed-chart cure (gap item 9 follow-on) ----------
+//
+// The candidate acceptance terms (flips, overlaps, the
+// distortion score normalised by the chart's own area
+// totals) are all invariant under a uniform rescale of
+// the chart, and two candidates are not scale-true:
+// LSCM's scale is set by its pin pair (BFS-diameter
+// endpoints), and the Tutte frame is unit-area. The
+// unwrap now restores world scale per chart before the
+// embedding ships. The plants below build the two
+// geometries that produced the collapsed population on
+// the Class A reference.
+
+/// A short open tube cut along one generator: radius
+/// 0.04 (circumference 0.251), length 0.01, 48 segments
+/// around, one quad row along. After the seam split the
+/// chart is intrinsically a 0.251 x 0.01 rectangle, but
+/// its BFS-diameter endpoints are the two seam copies of
+/// the same generator line — 0.01 apart in 3D, a whole
+/// circumference apart intrinsically. An LSCM win on
+/// this chart rescales it by ~pin/intrinsic (~1/25
+/// linear) unless the unwrap restores world scale.
+fn tube_chart() -> (MeshDoc, Vec<[u32; 2]>) {
+    let seg = 48u32;
+    let (r, len) = (0.04f32, 0.01f32);
+    let mut pos = Vec::new();
+    for ring in 0..2u32 {
+        let z = len * ring as f32;
+        for i in 0..seg {
+            let th = (i as f32 / seg as f32) * std::f32::consts::TAU;
+            pos.push([r * th.cos(), r * th.sin(), z]);
+        }
+    }
+    let v = |ring: u32, i: u32| ring * seg + (i % seg);
+    let mut faces = Vec::new();
+    for i in 0..seg {
+        let (a, b) = (v(0, i), v(0, i + 1));
+        let (c, d) = (v(1, i), v(1, i + 1));
+        faces.push(vec![a, b, d]);
+        faces.push(vec![a, d, c]);
+    }
+    (doc(pos, faces), vec![[v(0, 0), v(1, 0)]])
+}
+
+fn chart_q(d: &MeshDoc, comp: &[usize]) -> f32 {
+    let (mut su, mut sw) = (0.0f32, 0.0f32);
+    for &fi in comp {
+        su += lumen_phase3::step3::uv_area(&d.uv, &d.faces[fi]);
+        sw += lumen_phase3::step3::face_area(&d.positions, &d.faces[fi]);
+    }
+    (su / sw).sqrt()
+}
+
+#[test]
+fn unwrap_restores_world_scale_on_a_seam_duplicated_tube() {
+    let (tube, seams) = tube_chart();
+    let mut ed = MeshEditor::new(tube);
+    exec(&mut ed, MeshCommand::Uv(UvCommand::SeamMark { edges: seams })).unwrap();
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let cs = charts(&ed.doc);
+    assert_eq!(cs.len(), 1);
+    let q = chart_q(&ed.doc, &cs[0]);
+    assert!(q > 0.7 && q < 1.4, "tube chart left the unwrap at q = {q}");
+    let defects = chart_defects(&ed.doc, &cs[0]);
+    assert!(defects.flipped.is_empty(), "tube chart flipped faces: {:?}", defects.flipped);
+}
+
+#[test]
+fn unwrap_restores_world_scale_on_every_chart_of_a_mixed_doc() {
+    // The tube beside a plain grid: the rescale is per
+    // chart, so the grid (already world-scale) must stay
+    // at q = 1 while the tube is restored.
+    let (tube, seams) = tube_chart();
+    let mut pos = tube.positions.clone();
+    let off = pos.len() as u32;
+    let mut faces = tube.faces.clone();
+    for r in 0..3u32 {
+        for c in 0..3u32 {
+            pos.push([2.0 + c as f32 * 0.1, r as f32 * 0.1, 0.0]);
+        }
+    }
+    for r in 0..2u32 {
+        for c in 0..2u32 {
+            let a = off + r * 3 + c;
+            faces.push(vec![a, a + 1, a + 4]);
+            faces.push(vec![a, a + 4, a + 3]);
+        }
+    }
+    let mut ed = MeshEditor::new(doc(pos, faces));
+    exec(&mut ed, MeshCommand::Uv(UvCommand::SeamMark { edges: seams })).unwrap();
+    exec(&mut ed, MeshCommand::Uv(UvCommand::Unwrap { iterations: 0 })).unwrap();
+    let cs = charts(&ed.doc);
+    assert_eq!(cs.len(), 2);
+    for comp in &cs {
+        let q = chart_q(&ed.doc, comp);
+        assert!(q > 0.7 && q < 1.4, "chart left the unwrap at q = {q}");
+    }
+}

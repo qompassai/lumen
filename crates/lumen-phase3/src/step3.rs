@@ -1272,6 +1272,11 @@ fn unwrap_impl(doc: &mut MeshDoc, iterations: usize) {
                 if co != uo { return co < uo; }
                 score(cand) < score(cur)
             };
+            // The chart's greedy embedding, kept for the
+            // world-scale restoration at the end of the
+            // candidate sequence (a collapsed winner
+            // falls back to it).
+            let greedy = uv.clone();
             let mut cand = uv.clone();
             for _ in 0..400 {
                 for &v in &chart_verts {
@@ -1505,6 +1510,67 @@ fn unwrap_impl(doc: &mut MeshDoc, iterations: usize) {
                     }
                     if flips(&cand) > 0 { relax_chart_flips(&doc.faces, comp, &nb, &mut cand, 100); }
                     if better(&cand, &uv) { uv = cand; }
+                }
+            }
+            // World-scale restoration (gap item 9
+            // follow-on — the collapsed-chart cure).
+            // Every acceptance term above is invariant
+            // under a uniform rescale of the chart:
+            // flips and overlaps are scale-free, and the
+            // distortion score normalises by the chart's
+            // own area totals. Two candidates are not
+            // scale-true, so the winner can leave at an
+            // arbitrary scale that acceptance cannot
+            // see: LSCM's scale is set by its pin pair —
+            // BFS-diameter endpoints, which on folded
+            // charts and seam-duplicated charts (a cut
+            // tube's two seam copies of one generator
+            // line) sit arbitrarily close in 3D while
+            // lying a whole chart apart intrinsically,
+            // rescaling the solve by pin/intrinsic
+            // distance — and the Tutte candidate's
+            // rectangle frame is unit-area whatever the
+            // chart's 3D size. Measured on the Class A
+            // reference: LSCM winners at 1/185-1/284 of
+            // world area on the body charts, a Tutte
+            // winner inflating a 2-face chart ~500x;
+            // the pack's one common scale then prices
+            // the error into the density legs. The pack
+            // and the density derivation both assume the
+            // unwrap preserves world scale (the greedy,
+            // harmonic, and circle candidates do), so
+            // restore it here, per chart, whatever
+            // solver produced the shape: rescale the
+            // winner about its UV centroid by
+            // sqrt(world / uv), leaving the chart at
+            // q = 1. A winner at zero UV area over real
+            // world area is a collapse no rescale can
+            // cure: fall back to the chart's greedy
+            // embedding — rigid, world-scale by
+            // construction — rather than ship it.
+            {
+                let (mut su, mut sw) = (0.0f32, 0.0f32);
+                for &fi in comp {
+                    su += uv_area(&uv, &doc.faces[fi]);
+                    sw += face_area(&doc.positions, &doc.faces[fi]);
+                }
+                if sw > 0.0 && su <= 0.0 {
+                    for &v in &chart_verts { uv[v as usize] = greedy[v as usize]; }
+                    su = comp.iter().map(|&fi| uv_area(&uv, &doc.faces[fi])).sum();
+                }
+                if sw > 0.0 && su > 0.0 {
+                    let sc = (sw / su).sqrt();
+                    if (sc - 1.0).abs() > 1e-6 {
+                        let mut cen = [0.0f32; 2];
+                        for &v in &chart_verts {
+                            cen[0] += uv[v as usize][0] / chart_verts.len() as f32;
+                            cen[1] += uv[v as usize][1] / chart_verts.len() as f32;
+                        }
+                        for &v in &chart_verts {
+                            let p = uv[v as usize];
+                            uv[v as usize] = [cen[0] + (p[0] - cen[0]) * sc, cen[1] + (p[1] - cen[1]) * sc];
+                        }
+                    }
                 }
             }
         }
