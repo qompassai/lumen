@@ -308,6 +308,20 @@ def main() -> int:
     pipe.image_cond_model = image_feature_extractor.DinoV3FeatureExtractor(
         model_name=str(dinov3_dir)
     )
+    # The upstream extractor iterates ``model.layer``; the
+    # transformers 5.x layout keeps the layer stack one level
+    # down, at ``model.model.layer``. Alias it when the native
+    # attribute is absent; refuse when neither exists (an era
+    # mismatch the runner cannot paper over).
+    cond_vit = pipe.image_cond_model.model
+    if not hasattr(cond_vit, "layer"):
+        inner = getattr(cond_vit, "model", None)
+        if inner is None or not hasattr(inner, "layer"):
+            raise refuse(
+                "DINOv3 model exposes no layer stack at model.layer "
+                "or model.model.layer"
+            )
+        cond_vit.layer = inner.layer
     pipe.low_vram = pargs.get("low_vram", True)
     pipe.default_pipeline_type = pargs.get("default_pipeline_type", "1024_cascade")
     pipe._device = "cpu"
