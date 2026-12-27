@@ -1,0 +1,17 @@
+# The Lantern Ferry - ending A (the bow), via the lantern branch.
+advance
+advance
+advance
+advance
+choose 1
+advance
+advance
+advance
+advance
+advance
+choose 1
+advance
+advance
+advance
+advance
+advance

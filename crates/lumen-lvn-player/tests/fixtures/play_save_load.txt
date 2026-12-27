@@ -1,0 +1,29 @@
+# The Lantern Ferry - save at the harbour anchor, take the
+# lantern branch as far as the crossing anchor, then load and
+# take the fog branch to ending B instead.
+save SAVEFILE
+advance
+advance
+advance
+advance
+choose 1
+advance
+advance
+load SAVEFILE
+advance
+advance
+advance
+advance
+advance
+choose 2
+advance
+advance
+advance
+advance
+advance
+advance
+choose 2
+advance
+advance
+advance
+advance

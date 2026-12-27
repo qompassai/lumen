@@ -1,0 +1,13 @@
+[package]
+name = "lumen-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "lumen-runtime: lumen's hosted game runtime - a deterministic Game stepper contract, session op-log with a SHA-256 frame hash chain, replay, and the lumen-save/1 envelope service"
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"

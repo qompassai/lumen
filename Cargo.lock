@@ -3326,6 +3326,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-lvn-player"
+version = "0.1.0"
+dependencies = [
+ "lumen-lvn",
+ "lumen-runtime",
+]
+
+[[package]]
 name = "lumen-matslots"
 version = "0.1.0"
 dependencies = [
@@ -3462,6 +3470,14 @@ dependencies = [
  "lumen-vector",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "lumen-runtime"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

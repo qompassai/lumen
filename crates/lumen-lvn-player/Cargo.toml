@@ -1,0 +1,13 @@
+[package]
+name = "lumen-lvn-player"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "lumen-lvn-player: the LVN player - hosts lvn-script/1 builds on lumen-runtime and presents them (text, staging, choices, backlog, anchors) in interactive and scripted play"
+
+[dependencies]
+lumen-lvn = { version = "0.1.0", path = "../lumen-lvn" }
+lumen-runtime = { version = "0.1.0", path = "../lumen-runtime" }
+
+[lints.rust]
+unsafe_code = "forbid"

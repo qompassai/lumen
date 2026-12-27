@@ -1,0 +1,100 @@
+@format lvn-script/1
+@title "The Lantern Ferry"
+@seed 11
+
+@state
+    f.coins: int = 3 shared
+    f.lantern: bool = false shared
+    f.crossings: int = 0 shared
+    sf.endings_seen: int = 0
+    tf.note: string = ""
+
+@actor mira
+    expressions: neutral, smile, worried
+    color: "#3f6f8f"
+
+@actor tam
+    expressions: neutral, grin
+    color: "#7a5a2e"
+
+@transitions
+    drift = dissolve(900)
+
+* harbour | "The harbour, dawn"
+    scene harbour_dawn with dissolve(600)
+    play music ferry_theme fade 800
+    "The harbour was the colour of wet slate.{w} Gulls, mostly."
+    "The notice board read: {cycle: \"one crossing today\" | \"no crossing today\" | \"mind the fog\"}."
+    show mira neutral at center with movein(400)
+    mira "You came down early.{w=500} The ferry keeps its own hours."
+    play sound gull_cry on 1
+    menu:
+        "Buy a lantern for the crossing." if f.coins >= 2:
+            set f.coins = f.coins - 2
+            set f.lantern = true
+            mira smile "A lantern, then. {f.coins} coins left, and worth it."
+        "Ask Mira about the fog.":
+            call fog_talk
+    "The ferryman was already untying the bow line."
+    jump crossing
+
+* fog_talk
+    mira worried "Fog comes in like {shuffle: \"a held breath\" | \"wet wool\" | \"a second tide\"}."
+    mira "Stay where the lantern light reaches, if you have one.{nw}"
+    return
+
+* crossing | "The crossing"
+    scene ferry_deck with drift
+    set f.crossings = f.crossings + 1
+    if f.lantern:
+        mira smile "Your lantern made a small, brave sun of the deck."
+    else:
+        mira worried "No lantern. Keep close to the rail, then."
+    show tam grin at right with movein(300)
+    tam "All aboard who are aboard.{p}"
+    menu:
+        "Stand at the bow.":
+            jump bow
+        "Help Tam below deck.":
+            jump below
+        "Ride to the far shore." if f.crossings >= 1:
+            jump far_shore
+
+* bow
+    nosave
+    jump bell
+
+* bell | "The bell"
+    "The bow bell was green with salt."
+    tam "Ring it and the fog answers. Best not."
+    saveok
+    jump ending_bow
+
+* ending_bow | "Ending: the bow"
+    set sf.endings_seen = sf.endings_seen + 1
+    "ENDING A - You rode the bow and counted gulls."
+    end
+
+* below
+    scene below_deck with fade(400)
+    hide mira with fade(300)
+    tam neutral "Kettles, rope, and one passenger who helps. Rare cargo."
+    set f.coins = f.coins + 1
+    tam grin "A coin for the help. The ferry provides."
+    jump ending_below
+
+* ending_below | "Ending: below deck"
+    set sf.endings_seen = sf.endings_seen + 1
+    "ENDING B - You earned a coin and a kettle's respect."
+    end
+
+* far_shore
+    scene far_shore with drift
+    stop music fade 600
+    mira smile "The far shore, then. It was always this close."
+    jump ending_shore
+
+* ending_shore | "Ending: the far shore"
+    set sf.endings_seen = sf.endings_seen + 1
+    "ENDING C - The far shore, and the fog letting go."
+    end

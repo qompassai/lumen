@@ -1,0 +1,15 @@
+# The Lantern Ferry - ending C (the far shore), via the lantern branch.
+advance
+advance
+advance
+advance
+choose 1
+advance
+advance
+advance
+advance
+advance
+choose 3
+advance
+advance
+advance
