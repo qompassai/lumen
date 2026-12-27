@@ -272,6 +272,13 @@ def main() -> int:
     pargs = config["args"]
     loaded = {}
     for name, rel in pargs["models"].items():
+        # Shape-only scope: the tex_slat models are never loaded.
+        # The pipeline's texture stage is the factory's own
+        # projection bake, and carrying the tex models resident
+        # on the GPU is what pushed the shape decode over the
+        # card's memory in the first proof runs.
+        if name.startswith("tex_"):
+            continue
         # Mirror the base loader: a snapshot-relative path first.
         # One decoder names a hub repo (org/name/subpath); the
         # estate weights root holds that repo's mirror under its
