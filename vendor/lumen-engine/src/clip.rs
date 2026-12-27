@@ -1475,11 +1475,22 @@ fn naga_validate(source: &str) -> ClipResult<(naga::Module, naga::valid::ModuleI
 /// recorded its golden from a debug-assertions build, and
 /// every release-profile gate here emitted the other
 /// stream. The freeze contract is cross-profile, so the
-/// flags are pinned with DEBUG always set — the golden
-/// stream — in both profiles.
+/// flags are pinned in both profiles.
+///
+/// Pin direction: this core first pinned DEBUG set,
+/// matching the golden torogao-format had originally
+/// recorded from a debug-assertions build (the 301-word
+/// stream, `0ce49337…`); torogao's own golden of record
+/// is the plain stream (`d030b3ae…`), and the Owner's
+/// 2026-12-27 unification ruling made DEBUG-off the
+/// estate form in both trees. The pin therefore removes
+/// DEBUG in every profile, and the golden stream here is
+/// the plain 262-word stream — verified word-for-word
+/// identical to the stream torogao-format emits
+/// (spirv-unify lane, 2026-12-27).
 fn spirv_options() -> naga::back::spv::Options<'static> {
     let mut options = naga::back::spv::Options::default();
-    options.flags |= naga::back::spv::WriterFlags::DEBUG;
+    options.flags.remove(naga::back::spv::WriterFlags::DEBUG);
     options
 }
 
@@ -1712,30 +1723,32 @@ mod tests {
     /// gate): naga's default SPIR-V writer flags add
     /// `WriterFlags::DEBUG` only under debug assertions, so
     /// an unpinned emission hashes differently in release.
-    /// The pinned options must carry DEBUG in every profile,
-    /// and the golden module must emit the golden stream —
-    /// 301 words, torogao-format's recorded hash — in every
-    /// profile. This test runs in the release gate, which is
-    /// where the failure lived.
+    /// The pinned options must carry no DEBUG in any
+    /// profile — the estate form since the Owner's
+    /// 2026-12-27 unification ruling — and the golden
+    /// module must emit the golden stream — 262 words,
+    /// torogao-format's recorded hash — in every profile.
+    /// This test runs in the release gate, which is where
+    /// the failure lived.
     #[test]
     fn spirv_emission_is_pinned_to_the_golden_stream_in_every_profile() {
         assert!(
-            spirv_options()
+            !spirv_options()
                 .flags
                 .contains(naga::back::spv::WriterFlags::DEBUG),
-            "the freeze hash is defined over the DEBUG stream; the pin must hold it"
+            "the freeze hash is defined over the plain stream; the pin must never carry DEBUG"
         );
         let (module, info) = naga_validate(GOLDEN_WGSL).expect("the golden module validates");
         let words = naga::back::spv::write_vec(&module, &info, &spirv_options(), None)
             .expect("the golden module emits SPIR-V");
         assert_eq!(
             words.len(),
-            301,
-            "the golden stream is 301 words (the release-default stream is 262)"
+            262,
+            "the golden stream is 262 words (the DEBUG stream is 301)"
         );
         assert_eq!(
             shader_spirv_sha256(GOLDEN_WGSL).expect("the golden module hashes"),
-            "0ce49337190556e02d54b187937bef82420e3ec29dfbfb9261557809c58e4c2c",
+            "d030b3aebc8f8f8d42b19cef61d0a13d998c8837951a9cae2dc2cb4e5225797f",
             "the SPIR-V hash reproduces torogao-format's recorded golden in this profile"
         );
     }
