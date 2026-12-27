@@ -236,6 +236,25 @@ def main() -> int:
         )
     device = "cuda"
 
+    # nvdiffrast is deliberately absent from the environment,
+    # but o_voxel (imported by the shape decoder) imports
+    # nvdiffrast.torch unguarded at module import time. Refuse a
+    # real nvdiffrast, then put the runner's own fail-closed stub
+    # on sys.path and verify the stub marker after import.
+    import importlib.util
+
+    if importlib.util.find_spec("nvdiffrast") is not None:
+        raise refuse(
+            "a real nvdiffrast is importable; the trellis2-native "
+            "environment must not have it"
+        )
+    stub_dir = Path(__file__).resolve().parent / "stubs"
+    sys.path.insert(0, str(stub_dir))
+    import nvdiffrast
+
+    if getattr(nvdiffrast, "__lumen_stub__", False) is not True:
+        raise refuse("imported nvdiffrast is not the lumen stub")
+
     sys.path.insert(0, str(trellis2_src))
     from PIL import Image
     from trellis2 import models as trellis_models
