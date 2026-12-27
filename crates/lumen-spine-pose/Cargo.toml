@@ -1,0 +1,13 @@
+[package]
+name = "lumen-spine-pose"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Spine estate-model pose consumer for lumen: bundled shared-core Spine runtime mechanism (model + pose evaluation + JSON reader), extracted from the spine-transcode crate of record by the consumer-coverage programme (2026-12-08); lumen twin landed by the G-L4 gap fill (2026-12-27)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
