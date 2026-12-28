@@ -3383,6 +3383,7 @@ dependencies = [
  "lumen-phase1",
  "lumen-phase2",
  "lumen-phase3",
+ "lumen-rig",
  "lumen-sprite-motion",
  "mlua",
  "naga",
@@ -3508,6 +3509,16 @@ dependencies = [
  "lumen-vector",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "lumen-rig"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

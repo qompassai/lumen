@@ -446,6 +446,33 @@ sink = "trusted"
 reads = ["low"]
 sink = "trusted"
 
+# Estate-rig/1 rig surface (src/estate_rig.rs, crates/lumen-rig):
+# local deterministic computation over caller-supplied models and
+# project PNG layers; renders and models stay on the host.
+[tools.lumen_rig_validate]
+reads = ["low"]
+sink = "trusted"
+
+[tools.lumen_rig_describe]
+reads = ["low"]
+sink = "trusted"
+
+[tools.lumen_rig_measure_layers]
+reads = ["low"]
+sink = "trusted"
+
+[tools.lumen_rig_auto_from_layers]
+reads = ["low"]
+sink = "trusted"
+
+[tools.lumen_rig_render_poses]
+reads = ["low"]
+sink = "trusted"
+
+[tools.lumen_rig_probe]
+reads = ["low"]
+sink = "trusted"
+
 # Run/wave economy (src/run_wave.rs). Caller-supplied documents in,
 # canonical declarations out; no project files are read.
 [tools.run_wave_declare_config]

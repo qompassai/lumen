@@ -173,6 +173,9 @@ fn reason(
         if matches!(verb, "phase1_call" | "editor_call" | "mesh_call") {
             return PHASE_STACK.to_string();
         }
+        if verb.starts_with("lumen_rig_") {
+            return "ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28)".to_string();
+        }
         panic!("unclassified MCP-only verb: {verb}");
     }
     if cli_path.is_some() {

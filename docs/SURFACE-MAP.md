@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 32; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 115.
+Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 121.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -185,6 +185,12 @@ Counts: MCP tools 41; CLI leaf faces of the `lumen` binary 32; standalone CLI ve
 | `lumen_img2img` | yes | `gen img2-img` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `lumen_ingest_clip` | yes | `ingest clip` | -- | ruled dual-face (rewrite #5, shared face function); deliberate representation divergence: MCP takes the four documents as raw JSON text, CLI takes file paths |
 | `lumen_models` | yes | `gen models` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `lumen_rig_auto_from_layers` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
+| `lumen_rig_describe` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
+| `lumen_rig_measure_layers` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
+| `lumen_rig_probe` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
+| `lumen_rig_render_poses` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
+| `lumen_rig_validate` | yes | -- | -- | ruled single-face (MCP): the estate-rig/1 surface is a stateless document surface whose by-hand face is the lumen-rig crate API; no CLI face at this ref (VTuber grill item 7, 2026-12-28) |
 | `lumen_status` | yes | `gen status` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `lumen_txt2img` | yes | `gen txt2-img` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `mesh_call` | yes | -- | -- | ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD) |

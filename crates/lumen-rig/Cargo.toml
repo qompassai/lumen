@@ -1,0 +1,30 @@
+# lumen-rig — the estate-rig/1 format, the deterministic
+# pixel-measurement auto-rigger over role-named PNG layers, and a
+# deterministic CPU driven render (VTuber grill item 7, iki fold-in,
+# Owner ruling 2026-12-28). Native Rust rebuild of the iki mechanism
+# in lumen's idiom; no dependency on the TypeScript code. PNG and
+# JSON/base64 deps are ones the lumen workspace already carries
+# (root package: png 0.17, base64 0.22, serde/serde_json).
+[package]
+name = "lumen-rig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-rig: estate-rig/1 rig format (types, fail-fast path-qualified validator, writer), a deterministic pixel-measurement auto-rigger over role-named PNG layers, and a deterministic CPU driven render for pose gates. The iki fold-in for lumen (VTuber grill item 7)."
+
+[lib]
+name = "lumen_rig"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing, the workspace's
+# canonical discipline (see the root manifest): without it the
+# author -> write -> read -> write round-trip is parser-luck.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+base64 = "0.22"
+png = "0.17"
+
+[lints.rust]
+unsafe_code = "forbid"

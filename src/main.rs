@@ -77,6 +77,11 @@ use lumen::cel::{CelCensusReq, CelRenderReq, cel_census, cel_render};
 use lumen::cli::{self, CLI_DEFAULT_HEIGHT, CLI_DEFAULT_WIDTH};
 use lumen::engine::eval::EngineSession;
 use lumen::engine::rig::Rig;
+use lumen::estate_rig::{
+    RigAutoFromLayersReq, RigDescribeReq, RigMeasureLayersReq, RigProbeReq, RigRenderPosesReq,
+    RigValidateReq, rig_auto_from_layers_face, rig_describe_face, rig_measure_layers_face,
+    rig_probe_face, rig_render_poses_face, rig_validate_face,
+};
 use lumen::generation::{
     self, GenerationLane, GenerationSetup,
     service::{Img2ImgRequest, ModelsRequest, Txt2ImgRequest},
@@ -2927,6 +2932,103 @@ impl Lumen {
         match result {
             Ok(report) => ok_json(&report),
             Err(e) => e,
+        }
+    }
+
+    // The estate-rig/1 rig surface (VTuber grill item 7, iki
+    // fold-in): six stateless tools over the lumen-rig crate, in
+    // lumen's lumen_* naming, full profile only (the core profile
+    // is pinned byte-for-byte by the D-143 fold baselines).
+    #[tool(
+        description = "Validate an estate-rig/1 model (model_json as raw JSON text, or model_path): returns valid + counts, or the one path-qualified refusal (fail-fast validator).",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn lumen_rig_validate(&self, Parameters(req): Parameters<RigValidateReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_validate_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Describe an estate-rig/1 model (model_json or model_path): parts with rest boxes and warp stops, parameters, expressions/motions/loops summary — the patch-writer's view.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn lumen_rig_describe(&self, Parameters(req): Parameters<RigDescribeReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_describe_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Measure a role-named PNG layer set (layers: [{role, path}], full-canvas, same size) without building a rig: alpha boxes, centroids, head half-width at the eye row, mouth dark runs, iris/eye fit and cropped-edge flags, fitted turn shifts with the clamp reported. Refusals are by name (missing required role, partial/mixed lip set, zero-alpha layer, size mismatch).",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn lumen_rig_measure_layers(&self, Parameters(req): Parameters<RigMeasureLayersReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_measure_layers_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Auto-rig an estate-rig/1 model from a role-named PNG layer set (layers: [{role, path}], plus name and optional output_path): deterministic pixel-measurement rigger — same layer set yields byte-identical model JSON. Writes the model to output_path when given, else returns it inline with its SHA-256.",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn lumen_rig_auto_from_layers(
+        &self,
+        Parameters(req): Parameters<RigAutoFromLayersReq>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_auto_from_layers_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Render named poses of an estate-rig/1 model (model_json or model_path; poses: [{name, parameters}] — a pose with an empty parameter set named after an expression renders that expression) through the deterministic CPU driven render: per-pose SHA-256 + PNG (written to output_dir when given, else base64 inline).",
+        annotations(read_only_hint = false, open_world_hint = false)
+    )]
+    fn lumen_rig_render_poses(&self, Parameters(req): Parameters<RigRenderPosesReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_render_poses_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
+        }
+    }
+
+    #[tool(
+        description = "Probe an estate-rig/1 model (model_json or model_path): driven self-check — rest pose plus every parameter at min/max rendered, fold/degenerate-triangle and out-of-canvas parts reported by name.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    fn lumen_rig_probe(&self, Parameters(req): Parameters<RigProbeReq>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        match rig_probe_face(&root, &req) {
+            Ok(v) => ok_json(&v),
+            Err(e) => err_json(e),
         }
     }
 }

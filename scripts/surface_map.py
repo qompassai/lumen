@@ -192,6 +192,13 @@ def reason(verb, mcp_set, cli_path, a2a_cap):
             return STATEFUL
         if verb in ("phase1_call", "editor_call", "mesh_call"):
             return PHASE_STACK
+        if verb.startswith("lumen_rig_"):
+            return (
+                "ruled single-face (MCP): the estate-rig/1 surface is a "
+                "stateless document surface whose by-hand face is the "
+                "lumen-rig crate API; no CLI face at this ref (VTuber "
+                "grill item 7, 2026-12-28)"
+            )
         raise AssertionError(f"unclassified MCP-only verb: {verb}")
     if cli_path:
         if verb == "web build":
