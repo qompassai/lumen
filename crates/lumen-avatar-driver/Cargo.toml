@@ -1,0 +1,22 @@
+# lumen-avatar-driver — one character core, swappable avatar
+# driver backends (VTuber grill item 9, AIRI mechanism (a),
+# Owner ruling 2026-12-28). No MCP surface: a library seam
+# inside lumen's own tree, in lumen's own idiom; no code or
+# dependency is shared with any other engine tree.
+[package]
+name = "lumen-avatar-driver"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-avatar-driver: one character core driving swappable avatar backends behind a single AvatarDriver interface — a Live2D moc3 backend (lumen-live2d) and a facestate panel backend (lumen-facestate, the lumen-factory character face panel) — so no consumer hard-wires to one model format."
+
+[dependencies]
+lumen-live2d = { version = "0.1.0", path = "../lumen-live2d" }
+lumen-facestate = { version = "0.1.0", path = "../lumen-facestate" }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"

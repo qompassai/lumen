@@ -3078,6 +3078,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-avatar-driver"
+version = "0.1.0"
+dependencies = [
+ "lumen-facestate",
+ "lumen-live2d",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-batch-sampler"
 version = "0.1.0"
 dependencies = [
