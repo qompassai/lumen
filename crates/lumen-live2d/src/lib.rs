@@ -48,6 +48,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+pub mod drive;
 pub mod eval;
 pub mod moc3;
 pub mod render;

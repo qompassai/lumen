@@ -29,6 +29,10 @@ usage:
   lumen-live2d sweep <model-dir> <parameter> <from> <to> <steps>
   lumen-live2d write <spec.json> <out-dir>
   lumen-live2d spec <model-dir> [--out <spec.json>]
+  lumen-live2d drive [--port <port>] [--host <host>] [--allow <plugin-name>]...
+      (param-inject/1 WebSocket endpoint; --allow is the host
+      consent act: each named plugin is minted a token it
+      claims once via AuthenticationTokenRequest)
 ";
 
 enum RunError {
@@ -75,6 +79,7 @@ fn run(args: &[String]) -> Result<(), RunError> {
         "sweep" => sweep_command(rest),
         "write" => write_command(rest),
         "spec" => spec_command(rest),
+        "drive" => drive_command(rest),
         other => Err(usage(format!("unknown command '{other}'"))),
     }
 }
@@ -385,5 +390,45 @@ fn spec_command(rest: &[String]) -> Result<(), RunError> {
         }
         None => println!("{text}"),
     }
+    Ok(())
+}
+
+fn drive_command(rest: &[String]) -> Result<(), RunError> {
+    let mut port = lumen_live2d::drive::DEFAULT_PORT;
+    let mut host = "127.0.0.1".to_string();
+    let mut allow: Vec<String> = Vec::new();
+    let mut flags = rest.iter();
+    while let Some(flag) = flags.next() {
+        let value = |flags: &mut std::slice::Iter<'_, String>| {
+            flags
+                .next()
+                .cloned()
+                .ok_or_else(|| usage(format!("{flag} needs a value")))
+        };
+        match flag.as_str() {
+            "--port" => {
+                port = value(&mut flags)?
+                    .parse::<u16>()
+                    .map_err(|_| usage("--port is not a port number"))?;
+            }
+            "--host" => host = value(&mut flags)?,
+            "--allow" => allow.push(value(&mut flags)?),
+            other => return Err(usage(format!("unknown drive flag '{other}'"))),
+        }
+    }
+    let mut drive = lumen_live2d::drive::Drive::new();
+    for plugin in &allow {
+        drive.allow_plugin(
+            plugin,
+            &["create_parameters", "inject_parameters", "subscribe_events"],
+        )?;
+        println!("allowed {plugin}");
+    }
+    println!("listening ws://{host}:{port}");
+    lumen_live2d::drive::serve(
+        &host,
+        port,
+        std::sync::Arc::new(std::sync::Mutex::new(drive)),
+    )?;
     Ok(())
 }

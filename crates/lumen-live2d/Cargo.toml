@@ -12,6 +12,9 @@ serde = { version = "1", features = ["derive"] }
 # reads identically everywhere (workspace convention).
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
+# WebSocket transport for the param-inject/1 drive endpoint
+# (drive.rs); the tree carried no WS stack before this.
+tungstenite = "0.28"
 lumen-render = { version = "0.1.0", path = "../lumen-render" }
 
 [lints.rust]
