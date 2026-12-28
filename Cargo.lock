@@ -3391,6 +3391,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-openseeface"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-parallax"
 version = "0.1.0"
 dependencies = [

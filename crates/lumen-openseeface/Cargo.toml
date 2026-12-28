@@ -1,0 +1,19 @@
+# lumen-openseeface — an OpenSeeFace protocol source for the
+# estate face-parameter driver (VTuber grill item 2, Owner
+# ruling 2026-12-28): decodes OpenSeeFace frames and maps them
+# onto the estate-faceparams/1 parameter set. Pure std: the
+# decoder is bytes-only and the one UDP receive is std::net.
+[package]
+name = "lumen-openseeface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-openseeface: OpenSeeFace protocol source — 1785-byte frame decoder and mapper onto the estate-faceparams/1 face parameter set (C4 parameter set), emitting the C4 JSONL stream shape with hold-on-failure semantics."
+
+[lib]
+name = "lumen_openseeface"
+path = "src/lib.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
