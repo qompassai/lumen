@@ -51,6 +51,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod modes;
+
 use std::collections::BTreeMap;
 use std::fmt;
 
