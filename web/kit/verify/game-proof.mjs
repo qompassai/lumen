@@ -26,19 +26,31 @@
 // loads the game with presentation on, lets the live loop run
 // for the given seconds, then records whether the device
 // survived and captures a compositor screenshot. Sustained
-// presentation is a separate surface from the scripted legs:
-// on primo's Wayland route it exhausts Dawn's surface memory
-// (vkAllocateMemory OOM, G-T10 hardware run), so it is measured
-// and reported, never folded into the scripted verdict.
+// presentation is a separate surface from the scripted legs,
+// so it is measured and reported, never folded into the
+// scripted verdict.
+//
+// --route wayland-hw: the primo Wayland hardware route
+// (desktop-session Chromium; see HARDWARE-PROOF.md). The flag
+// set below carries the presentation cure of record
+// (GT10-PRESENT-ACCOUNT.md): the compositor must run on
+// ANGLE-Vulkan. Under Chromium's default GL compositor, the
+// canvas image Dawn allocates in its Vulkan device is
+// rejected by primo's NVIDIA driver at presentation —
+// vkAllocateMemory VK_ERROR_OUT_OF_DEVICE_MEMORY, device lost
+// in <0.5 s, with VRAM ~97% free. With
+// DefaultANGLEVulkan the image stays in one Vulkan domain
+// end to end and presentation sustains (proof: 180 s,
+// 25,663 presented frames, no device loss). Explicit
+// --flags-json / --env-json override the route's sets.
 //
 // Usage:
 //   node verify/game-proof.mjs --bundle <dir>
 //     [--png <path>] [--chrome <path>] [--timeout <ms>]
-//     [--present on|off]
+//     [--present on|off] [--route wayland-hw]
 //     [--flags-json '[...]'] [--env-json '{...}']
-// The flags/env options exist for the primo hardware route
-// (desktop-session Chromium; see HARDWARE-PROOF.md) — with none
-// given, the hatch headless SwiftShader flags are used.
+// With no route or flags given, the hatch headless
+// SwiftShader flags are used.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -92,8 +104,25 @@ const pagePort = server.address().port;
 
 const defaultFlags = ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage',
   '--enable-unsafe-webgpu', '--enable-unsafe-swiftshader'];
-const flags = opt('flags-json', '') ? JSON.parse(opt('flags-json')) : defaultFlags;
-const extraEnv = opt('env-json', '') ? JSON.parse(opt('env-json')) : {};
+// The wayland-hw route sets (see the header): ozone Wayland in
+// the desktop session, compositor on ANGLE-Vulkan.
+const waylandHwFlags = ['--ozone-platform=wayland', '--no-sandbox',
+  '--disable-dev-shm-usage', '--enable-unsafe-webgpu', '--no-first-run',
+  '--window-size=1200,900',
+  '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan'];
+const waylandHwEnv = {
+  XDG_RUNTIME_DIR: '/run/user/1000',
+  WAYLAND_DISPLAY: 'wayland-1',
+  DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+};
+const route = opt('route', '');
+const flags = opt('flags-json', '')
+  ? JSON.parse(opt('flags-json'))
+  : route === 'wayland-hw' ? waylandHwFlags : defaultFlags;
+const extraEnv = {
+  ...(route === 'wayland-hw' ? waylandHwEnv : {}),
+  ...(opt('env-json', '') ? JSON.parse(opt('env-json')) : {}),
+};
 const debugPort = 9600 + Math.floor(Math.random() * 300);
 const userDataDir = join(tmpdir(), `webgpu-game-${process.pid}`);
 const proc = spawn(findChrome(), [

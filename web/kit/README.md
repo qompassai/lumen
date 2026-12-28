@@ -14,3 +14,14 @@ it at fold time and are now lumen's own to evolve.
 default (`--kit` overrides). This tree's proof:
 
     node web/kit/verify/game-proof.mjs --bundle <bundle-dir>
+
+Hardware presentation on primo (Wayland, NVIDIA): pass
+`--route wayland-hw` to the harness. The compositor must run
+on ANGLE-Vulkan
+(`--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan`,
+carried in the harness's route set); under the default GL
+compositor the NVIDIA driver rejects Dawn's Vulkan canvas
+image at presentation and the device is lost in under a
+second. Diagnosis and proof of record:
+`GT10-PRESENT-ACCOUNT.md` in the corpus-build-gaps programme
+home on hatch.
