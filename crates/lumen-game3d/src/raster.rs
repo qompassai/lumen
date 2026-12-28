@@ -55,8 +55,8 @@ impl Frame {
     }
 }
 
-const CLEAR: [u8; 3] = [14, 16, 22];
-const LIGHT_DIR: Vec3 = Vec3 {
+pub(crate) const CLEAR: [u8; 3] = [14, 16, 22];
+pub(crate) const LIGHT_DIR: Vec3 = Vec3 {
     x: -0.4,
     y: 0.85,
     z: 0.45,

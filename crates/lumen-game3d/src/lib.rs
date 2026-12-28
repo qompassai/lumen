@@ -64,6 +64,8 @@ pub mod camera;
 pub mod clip;
 pub mod collision;
 pub mod glb;
+#[cfg(feature = "gpu")]
+pub mod gpu;
 pub mod math;
 pub mod raster;
 pub mod save;
