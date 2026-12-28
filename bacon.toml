@@ -1,0 +1,28 @@
+# Bacon configuration for the lumen workspace.
+#
+# Why this file exists: lumen is a multi-member workspace whose root
+# package is one crate among many. Bacon's built-in default job
+# checks the root package only, so member-crate diagnostics never
+# reach the .bacon-locations stream that the theodolite bridge
+# (bacon-ls) serves — planted E0308 controls in member crates
+# (lumen-live2d, lumen-meshrig) registered 0 through the bridge
+# while a root-package plant registered fine (M-10 class;
+# theodolite-bridge-expansion-20261228/ACCOUNT.md). The job below
+# is this repo's producer of record: it checks every workspace
+# member, and it is the default job, so any bacon run in this tree
+# produces the covering stream. The .bacon-locations export itself
+# (cargo-json-spans) stays in the estate's global bacon prefs,
+# where it is defined once for every repo.
+default_job = "bacon-ls"
+
+[jobs.bacon-ls]
+command = [
+  "cargo",
+  "check",
+  "--workspace",
+  "--all-targets",
+  "--message-format",
+  "json-diagnostic-rendered-ansi",
+]
+analyzer = "cargo_json"
+need_stdout = true
