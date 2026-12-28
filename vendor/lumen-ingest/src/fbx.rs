@@ -1988,3 +1988,278 @@ pub fn read_fbx(bytes: &[u8]) -> IngestResult<FbxRead> {
         census,
     })
 }
+
+// ---------------------------------------------------------------------
+// Animation conversion: FbxScene curves -> SourceMotion -> clip
+// ---------------------------------------------------------------------
+
+use lumen_engine::rig::Rig;
+
+use crate::mapping::Mapping;
+use crate::motion::{JointChannel, JointKey, RotationKey, SourceMotion};
+use crate::profile::Profile;
+use crate::retarget::{IngestOutput, IngestRequest, ingest};
+
+/// Largest frame rate the motion conversion accepts, frames
+/// per second (a bound, not a target: FBX key times are
+/// exact ticks, and the rate only sets the integer grid the
+/// keys land on).
+pub const FBX_FRAME_RATE_MAX: f64 = 1_000.0;
+/// Largest key count in one converted channel.
+pub const FBX_MOTION_KEYS_MAX: usize = 1_000_000;
+
+/// A converted animation stack: the source motion plus the
+/// named losses the conversion imposed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FbxMotionRead {
+    /// The motion in profile space, ready for the retarget
+    /// core.
+    pub motion: SourceMotion,
+    /// The converted stack's name.
+    pub stack_name: String,
+    /// Named losses (conversion-imposed).
+    pub losses: Vec<String>,
+}
+
+/// One component curve of one node, keyed by integer frame
+/// after tick conversion: `(frame, value)` in frame order.
+type ComponentSeries = Vec<(i64, f64)>;
+
+/// Step-hold sample: the last key at or before `frame`, or
+/// the rest component when no key precedes it. FBX key
+/// tangent/interpolation data is not carried by the reader
+/// (see the module convention sheet), so conversion never
+/// invents an interpolation curve — the retarget core's
+/// deviation-bounded resampler measures what the hold costs.
+fn step_hold(series: &ComponentSeries, frame: i64, rest: f64) -> f64 {
+    let mut value = rest;
+    for &(key_frame, key_value) in series {
+        if key_frame > frame {
+            break;
+        }
+        value = key_value;
+    }
+    value
+}
+
+/// Converts one animation stack of a read FBX scene into the
+/// retarget core's [`SourceMotion`], against `profile`.
+///
+/// Contract (the BVH adapter's discipline, applied to FBX):
+/// - Every animated node must be declared by `profile`; an
+///   animated joint the profile does not declare refuses by
+///   name (`LMN-ING-UNKNOWN-JOINT`) rather than dropping.
+/// - Key times convert from FBX ticks to integer frames at
+///   the caller-declared `frame_rate` (FBX stacks declare no
+///   single rate in the carried scene; like SMD's declared
+///   frame time, the rate is the caller's declaration and is
+///   validated, never assumed).
+/// - Only `Lcl Translation` and `Lcl Rotation` curves carry.
+///   `Lcl Scaling` and every other animated property are
+///   counted as named losses; curves with no resolved model
+///   target are counted as named losses.
+/// - Per-frame keys assemble from the union of a node's key
+///   frames; components sample step-hold (see [`step_hold`])
+///   and fill from the node's rest transform where a
+///   component has no earlier key — both named losses.
+/// - Rotation keys are Euler triples under the node's own
+///   declared rotation order, in degrees, exactly as the
+///   reader carried them.
+pub fn to_source_motion(
+    scene: &FbxScene,
+    profile: &Profile,
+    stack_index: usize,
+    frame_rate: f64,
+) -> IngestResult<FbxMotionRead> {
+    if !(frame_rate.is_finite() && frame_rate > 0.0 && frame_rate <= FBX_FRAME_RATE_MAX) {
+        return Err(IngestError::new(
+            "LMN-ING-FBX-FRAME",
+            format!(
+                "declared frame_rate {frame_rate} is not in (0, {FBX_FRAME_RATE_MAX}]; \
+                 FBX stacks carry no single rate, so the caller must declare a sane one"
+            ),
+        ));
+    }
+    let stack = scene.animations.get(stack_index).ok_or_else(|| {
+        unsupported(format!(
+            "animation stack index {stack_index}: the scene carries {} stack(s)",
+            scene.animations.len()
+        ))
+    })?;
+    let ticks_per_frame = FBX_TICKS_PER_SECOND / frame_rate;
+    let frame_of = |ticks: i64| -> IngestResult<i64> {
+        if ticks < 0 {
+            return Err(format_error(format!(
+                "animation key time {ticks} ticks is negative"
+            )));
+        }
+        Ok((ticks as f64 / ticks_per_frame).round() as i64)
+    };
+    let component_of = |component: &str| -> Option<usize> {
+        match component {
+            "d|X" => Some(0),
+            "d|Y" => Some(1),
+            "d|Z" => Some(2),
+            _ => None,
+        }
+    };
+
+    // Per-node component series, in scene node order.
+    let mut translation: Vec<[ComponentSeries; 3]> =
+        (0..scene.nodes.len()).map(|_| Default::default()).collect();
+    let mut rotation: Vec<[ComponentSeries; 3]> =
+        (0..scene.nodes.len()).map(|_| Default::default()).collect();
+    let mut losses: Vec<String> = Vec::new();
+    let mut scaling_curves = 0usize;
+    let mut other_property_curves = 0usize;
+    let mut untargeted_curves = 0usize;
+    for layer in &stack.layers {
+        for curve in &layer.curves {
+            let Some(target) = curve.target else {
+                untargeted_curves += 1;
+                continue;
+            };
+            let series_set = match curve.property.as_str() {
+                "Lcl Translation" => &mut translation,
+                "Lcl Rotation" => &mut rotation,
+                "Lcl Scaling" => {
+                    scaling_curves += 1;
+                    continue;
+                }
+                _ => {
+                    other_property_curves += 1;
+                    continue;
+                }
+            };
+            let Some(component) = component_of(&curve.component) else {
+                other_property_curves += 1;
+                continue;
+            };
+            if curve.times.len() > FBX_MOTION_KEYS_MAX {
+                return Err(format_error(format!(
+                    "animation curve on {:?} carries {} keys (bound {FBX_MOTION_KEYS_MAX})",
+                    scene.nodes[target].name,
+                    curve.times.len()
+                )));
+            }
+            let series = &mut series_set[target][component];
+            for (&ticks, &value) in curve.times.iter().zip(curve.values.iter()) {
+                series.push((frame_of(ticks)?, f64::from(value)));
+            }
+        }
+    }
+    if scaling_curves > 0 {
+        losses.push(format!(
+            "Lcl Scaling curves counted, never carried (SourceMotion has no scale channel): {scaling_curves}"
+        ));
+    }
+    if other_property_curves > 0 {
+        losses.push(format!(
+            "animation curves on properties other than Lcl Translation/Rotation/Scaling counted, never carried: {other_property_curves}"
+        ));
+    }
+    if untargeted_curves > 0 {
+        losses.push(format!(
+            "animation curves with no resolved model target counted, never carried: {untargeted_curves}"
+        ));
+    }
+
+    let mut joints: Vec<JointChannel> = Vec::new();
+    let mut carried_curves = false;
+    for (index, node) in scene.nodes.iter().enumerate() {
+        let has_translation = translation[index].iter().any(|s| !s.is_empty());
+        let has_rotation = rotation[index].iter().any(|s| !s.is_empty());
+        if !has_translation && !has_rotation {
+            continue;
+        }
+        carried_curves = true;
+        if profile.joint_index(&node.name).is_none() {
+            return Err(IngestError::new(
+                "LMN-ING-UNKNOWN-JOINT",
+                format!(
+                    "FBX node {:?} is animated but is not declared by profile {:?}; \
+                     refusing rather than dropping it silently",
+                    node.name, profile.name
+                ),
+            ));
+        }
+        for series in translation[index]
+            .iter_mut()
+            .chain(rotation[index].iter_mut())
+        {
+            series.sort_by_key(|&(frame, _)| frame);
+        }
+        let mut frames: Vec<i64> = Vec::new();
+        for series in translation[index].iter().chain(rotation[index].iter()) {
+            frames.extend(series.iter().map(|&(frame, _)| frame));
+        }
+        frames.sort_unstable();
+        frames.dedup();
+        let mut keys = Vec::with_capacity(frames.len());
+        for frame in frames {
+            keys.push(JointKey {
+                frame,
+                translation: has_translation.then(|| {
+                    [
+                        step_hold(&translation[index][0], frame, node.translation[0]),
+                        step_hold(&translation[index][1], frame, node.translation[1]),
+                        step_hold(&translation[index][2], frame, node.translation[2]),
+                    ]
+                }),
+                rotation: has_rotation.then(|| RotationKey::Euler {
+                    angles: [
+                        step_hold(&rotation[index][0], frame, node.rotation_euler_deg[0]),
+                        step_hold(&rotation[index][1], frame, node.rotation_euler_deg[1]),
+                        step_hold(&rotation[index][2], frame, node.rotation_euler_deg[2]),
+                    ],
+                    order: node.rotation_order,
+                    degrees: true,
+                }),
+            });
+        }
+        joints.push(JointChannel {
+            joint: node.name.clone(),
+            keys,
+        });
+    }
+    if carried_curves {
+        losses.push(
+            "fbx motion conversion samples component curves step-hold between keys and fills \
+             from the rest transform before a component's first key: the reader carries no \
+             tangent/interpolation data, and no interpolation is invented"
+                .to_string(),
+        );
+    }
+    Ok(FbxMotionRead {
+        motion: SourceMotion {
+            profile: profile.name.clone(),
+            frame_time: 1.0 / frame_rate,
+            joints,
+            morphs: Vec::new(),
+        },
+        stack_name: stack.name.clone(),
+        losses,
+    })
+}
+
+/// One FBX animation ingest end to end: read, convert one
+/// stack, retarget through the Phase 0 core. Returns the
+/// core's ingest output (frozen motion-clip/2 document plus
+/// its record), the full FBX read (scene + census), and the
+/// conversion losses.
+#[allow(clippy::too_many_arguments)]
+pub fn ingest_fbx(
+    bytes: &[u8],
+    profile: &Profile,
+    mapping: &Mapping,
+    rig: &Rig,
+    rig_document: &Value,
+    stack_index: usize,
+    frame_rate: f64,
+    request: &IngestRequest,
+) -> IngestResult<(IngestOutput, FbxRead, Vec<String>)> {
+    let read = read_fbx(bytes)?;
+    let motion = to_source_motion(&read.scene, profile, stack_index, frame_rate)?;
+    let output = ingest(profile, mapping, rig, rig_document, &motion.motion, request)?;
+    Ok((output, read, motion.losses))
+}
