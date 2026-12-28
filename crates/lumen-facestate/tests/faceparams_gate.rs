@@ -187,7 +187,7 @@ fn unknown_group_channel_refused_by_name() {
 fn group_channel_out_of_range_refused_by_name() {
     let err = refusal(&mutated(
         "\"LeftShoulder_X\": 0.25",
-        "\"LeftShoulder_X\": 1.5",
+        "\"LeftShoulder_X\": 3.5",
     ));
     assert!(
         err.message()
