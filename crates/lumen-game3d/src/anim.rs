@@ -59,6 +59,9 @@ pub struct DrawItem {
     pub positions: Vec<Vec3>,
     pub indices: Vec<u32>,
     pub color: [f64; 4],
+    /// Toon finish binding from the item's material (E4);
+    /// `None` renders on the legacy continuous path.
+    pub toon: Option<crate::spec::ToonFinish>,
 }
 
 /// A model's skin, addressed by bone name.
@@ -443,5 +446,6 @@ fn pose_primitive(prim: &Primitive, world: Mat4, skin_mats: Option<&Vec<Mat4>>) 
         positions,
         indices: prim.indices.clone(),
         color: prim.color,
+        toon: None,
     }
 }

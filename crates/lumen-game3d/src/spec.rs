@@ -155,6 +155,46 @@ pub struct Material {
     pub roughness: f64,
     pub emission: [f64; 3],
     pub emission_strength: f64,
+    /// Toon/illustrated finish binding (E4); absent keeps the
+    /// material on the legacy continuous shading path.
+    #[serde(default)]
+    pub toon: Option<ToonFinish>,
+}
+
+/// The toon finish configuration as data: the same band
+/// fields `lumen-factory`'s `ToonConfig` authors (3-band
+/// ramp thresholds, shadow/highlight tints, rim strength),
+/// carried here in the game3d spec's own shape so the
+/// game3d raster consumes it. Tints are linear `[r, g, b]`
+/// multipliers in `[0, 1]`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToonFinish {
+    pub ramp_low: f64,
+    pub ramp_high: f64,
+    pub shadow_tint: [f64; 3],
+    pub highlight_tint: [f64; 3],
+    pub rim_strength: f64,
+}
+
+impl ToonFinish {
+    fn check(&self, what: &str) -> Game3dResult<()> {
+        let unit = |v: f64| v.is_finite() && (0.0..=1.0).contains(&v);
+        let ok = unit(self.ramp_low)
+            && unit(self.ramp_high)
+            && self.ramp_low < self.ramp_high
+            && unit(self.rim_strength)
+            && self.shadow_tint.iter().all(|&v| unit(v))
+            && self.highlight_tint.iter().all(|&v| unit(v));
+        if ok {
+            Ok(())
+        } else {
+            err(
+                "LG3-307",
+                format!("{what}: toon finish values outside their bands"),
+            )
+        }
+    }
 }
 
 impl Material {
@@ -166,10 +206,12 @@ impl Material {
             .all(|v| v.is_finite())
             && self.roughness.is_finite()
             && self.emission_strength.is_finite();
-        if ok {
-            Ok(())
-        } else {
-            err("LG3-307", format!("{what}: non-finite material value"))
+        if !ok {
+            return err("LG3-307", format!("{what}: non-finite material value"));
+        }
+        match &self.toon {
+            Some(toon) => toon.check(what),
+            None => Ok(()),
         }
     }
 }

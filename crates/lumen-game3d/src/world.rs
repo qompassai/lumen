@@ -116,6 +116,7 @@ pub(crate) struct EntityRt {
     /// Box-geometry mesh component size.
     pub mesh_box: Option<[f64; 3]>,
     pub mesh_albedo: [f64; 3],
+    pub mesh_toon: Option<crate::spec::ToonFinish>,
     pub pending_triggers: Vec<String>,
 }
 
@@ -238,6 +239,7 @@ fn box_geometry(size: [f64; 3]) -> (Vec<Vec3>, Vec<u32>) {
 fn geometry_items(
     geometry: &Geometry,
     albedo: &[f64; 3],
+    toon: Option<crate::spec::ToonFinish>,
     world: Mat4,
     assets: &dyn Assets,
     models: &mut ModelCache,
@@ -252,6 +254,7 @@ fn geometry_items(
                     .collect(),
                 indices,
                 color: [albedo[0], albedo[1], albedo[2], 1.0],
+                toon,
             }])
         }
         Geometry::Mesh(src) => {
@@ -321,6 +324,7 @@ impl Sim {
             let items = geometry_items(
                 &piece.geometry,
                 &piece.material.albedo,
+                piece.material.toon,
                 world,
                 assets,
                 &mut models,
@@ -368,6 +372,7 @@ impl Sim {
                 mesh: None,
                 mesh_box: None,
                 mesh_albedo: [1.0, 1.0, 1.0],
+                mesh_toon: None,
                 pending_triggers: Vec::new(),
             };
             for component in &entity.components {
@@ -411,6 +416,7 @@ impl Sim {
                     }
                     Component::Mesh { geometry, material } => {
                         rt.mesh_albedo = material.albedo;
+                        rt.mesh_toon = material.toon;
                         match geometry {
                             Geometry::Box(size) => rt.mesh_box = Some(*size),
                             Geometry::Mesh(src) => {
@@ -1424,6 +1430,7 @@ impl Sim {
                         .collect(),
                     indices,
                     color: [e.mesh_albedo[0], e.mesh_albedo[1], e.mesh_albedo[2], 1.0],
+                    toon: e.mesh_toon,
                 });
             }
             if let Some((model, mesh_idx)) = &e.mesh
