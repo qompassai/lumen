@@ -3578,6 +3578,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-vbridger"
+version = "0.1.0"
+
+[[package]]
 name = "lumen-vector"
 version = "0.1.0"
 dependencies = [

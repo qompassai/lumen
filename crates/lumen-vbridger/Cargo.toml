@@ -1,0 +1,23 @@
+# lumen-vbridger — the Persona Engine lip-sync parameter-side
+# conversion for the estate face-parameter driver (VTuber grill
+# item 5, Owner ruling 2026-12-28): ARKit-52 blendshape weights
+# mapped onto the VBridger frame of estate-faceparams/1
+# parameters, and the Misaki IPA phoneme set mapped onto timed
+# mouth poses over the same parameters. Pure std: both maps are
+# pure functions of their inputs. The phoneme table in
+# src/phonemes.rs is generated from ITEM5-SPEC.json, the data of
+# record — it is not hand-typed.
+[package]
+name = "lumen-vbridger"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-vbridger: ARKit-52 to VBridger frame mapper and Misaki phoneme mouth-pose set, emitting estate-faceparams/1 parameter vectors (VTuber grill item 5)."
+
+[lib]
+name = "lumen_vbridger"
+path = "src/lib.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
