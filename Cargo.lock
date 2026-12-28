@@ -3407,6 +3407,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-meshrig"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-openseeface"
 version = "0.1.0"
 

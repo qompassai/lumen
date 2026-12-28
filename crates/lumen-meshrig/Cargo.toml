@@ -1,0 +1,26 @@
+# lumen-meshrig — the analytic single-image mesh rig:
+# mesh-avatar-studio's rig.json format (MIT) re-derived natively
+# for lumen (VTuber grill item 8, Owner ruling 2026-12-28).
+# Layered mesh decomposition over one uncut image, closed-form
+# deformation under estate-faceparams/1, lossless parameter
+# interop with estate-rig/1. No learned inference anywhere.
+[package]
+name = "lumen-meshrig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-meshrig: analytic single-image mesh rig — rig.json layered mesh decomposition and closed-form deformation under the estate-faceparams/1 parameter set, with estate-rig/1 parameter interop."
+
+[lib]
+name = "lumen_meshrig"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing so a spec
+# reads identically everywhere (workspace convention).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
