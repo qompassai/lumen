@@ -1,0 +1,757 @@
+{
+  "format": "estate-rigmap/1",
+  "landmark_space": "estate-faceparams/1 group space: MediaPipe normalised image coordinates, x right, y down, z depth (more negative is closer to the camera)",
+  "rig_space": "right-handed: x right, y up, z toward the viewer",
+  "to_rig_matrix": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      -1,
+      0
+    ],
+    [
+      0,
+      0,
+      -1
+    ]
+  ],
+  "root": {
+    "id": "pose.Root",
+    "group": "pose",
+    "point": {
+      "midpoint": [
+        "LeftHip",
+        "RightHip"
+      ]
+    },
+    "scale": 1.0
+  },
+  "bones": [
+    {
+      "id": "pose.Spine",
+      "group": "pose",
+      "from": {
+        "midpoint": [
+          "LeftHip",
+          "RightHip"
+        ]
+      },
+      "to": {
+        "midpoint": [
+          "LeftShoulder",
+          "RightShoulder"
+        ]
+      }
+    },
+    {
+      "id": "pose.Head",
+      "group": "pose",
+      "from": {
+        "midpoint": [
+          "LeftShoulder",
+          "RightShoulder"
+        ]
+      },
+      "to": "Nose"
+    },
+    {
+      "id": "pose.LeftElbow",
+      "group": "pose",
+      "from": "LeftShoulder",
+      "to": "LeftElbow"
+    },
+    {
+      "id": "pose.LeftWrist",
+      "group": "pose",
+      "from": "LeftElbow",
+      "to": "LeftWrist"
+    },
+    {
+      "id": "pose.LeftHand",
+      "group": "pose",
+      "from": "LeftWrist",
+      "to": "LeftIndex"
+    },
+    {
+      "id": "pose.RightElbow",
+      "group": "pose",
+      "from": "RightShoulder",
+      "to": "RightElbow"
+    },
+    {
+      "id": "pose.RightWrist",
+      "group": "pose",
+      "from": "RightElbow",
+      "to": "RightWrist"
+    },
+    {
+      "id": "pose.RightHand",
+      "group": "pose",
+      "from": "RightWrist",
+      "to": "RightIndex"
+    },
+    {
+      "id": "pose.LeftKnee",
+      "group": "pose",
+      "from": "LeftHip",
+      "to": "LeftKnee"
+    },
+    {
+      "id": "pose.LeftAnkle",
+      "group": "pose",
+      "from": "LeftKnee",
+      "to": "LeftAnkle"
+    },
+    {
+      "id": "pose.LeftFoot",
+      "group": "pose",
+      "from": "LeftAnkle",
+      "to": "LeftFootIndex"
+    },
+    {
+      "id": "pose.RightKnee",
+      "group": "pose",
+      "from": "RightHip",
+      "to": "RightKnee"
+    },
+    {
+      "id": "pose.RightAnkle",
+      "group": "pose",
+      "from": "RightKnee",
+      "to": "RightAnkle"
+    },
+    {
+      "id": "pose.RightFoot",
+      "group": "pose",
+      "from": "RightAnkle",
+      "to": "RightFootIndex"
+    },
+    {
+      "id": "hand_left.ThumbCmc",
+      "group": "hand_left",
+      "from": "Wrist",
+      "to": "ThumbCmc"
+    },
+    {
+      "id": "hand_left.ThumbMcp",
+      "group": "hand_left",
+      "from": "ThumbCmc",
+      "to": "ThumbMcp"
+    },
+    {
+      "id": "hand_left.ThumbIp",
+      "group": "hand_left",
+      "from": "ThumbMcp",
+      "to": "ThumbIp"
+    },
+    {
+      "id": "hand_left.ThumbTip",
+      "group": "hand_left",
+      "from": "ThumbIp",
+      "to": "ThumbTip"
+    },
+    {
+      "id": "hand_left.IndexFingerMcp",
+      "group": "hand_left",
+      "from": "Wrist",
+      "to": "IndexFingerMcp"
+    },
+    {
+      "id": "hand_left.IndexFingerPip",
+      "group": "hand_left",
+      "from": "IndexFingerMcp",
+      "to": "IndexFingerPip"
+    },
+    {
+      "id": "hand_left.IndexFingerDip",
+      "group": "hand_left",
+      "from": "IndexFingerPip",
+      "to": "IndexFingerDip"
+    },
+    {
+      "id": "hand_left.IndexFingerTip",
+      "group": "hand_left",
+      "from": "IndexFingerDip",
+      "to": "IndexFingerTip"
+    },
+    {
+      "id": "hand_left.MiddleFingerMcp",
+      "group": "hand_left",
+      "from": "Wrist",
+      "to": "MiddleFingerMcp"
+    },
+    {
+      "id": "hand_left.MiddleFingerPip",
+      "group": "hand_left",
+      "from": "MiddleFingerMcp",
+      "to": "MiddleFingerPip"
+    },
+    {
+      "id": "hand_left.MiddleFingerDip",
+      "group": "hand_left",
+      "from": "MiddleFingerPip",
+      "to": "MiddleFingerDip"
+    },
+    {
+      "id": "hand_left.MiddleFingerTip",
+      "group": "hand_left",
+      "from": "MiddleFingerDip",
+      "to": "MiddleFingerTip"
+    },
+    {
+      "id": "hand_left.RingFingerMcp",
+      "group": "hand_left",
+      "from": "Wrist",
+      "to": "RingFingerMcp"
+    },
+    {
+      "id": "hand_left.RingFingerPip",
+      "group": "hand_left",
+      "from": "RingFingerMcp",
+      "to": "RingFingerPip"
+    },
+    {
+      "id": "hand_left.RingFingerDip",
+      "group": "hand_left",
+      "from": "RingFingerPip",
+      "to": "RingFingerDip"
+    },
+    {
+      "id": "hand_left.RingFingerTip",
+      "group": "hand_left",
+      "from": "RingFingerDip",
+      "to": "RingFingerTip"
+    },
+    {
+      "id": "hand_left.PinkyMcp",
+      "group": "hand_left",
+      "from": "Wrist",
+      "to": "PinkyMcp"
+    },
+    {
+      "id": "hand_left.PinkyPip",
+      "group": "hand_left",
+      "from": "PinkyMcp",
+      "to": "PinkyPip"
+    },
+    {
+      "id": "hand_left.PinkyDip",
+      "group": "hand_left",
+      "from": "PinkyPip",
+      "to": "PinkyDip"
+    },
+    {
+      "id": "hand_left.PinkyTip",
+      "group": "hand_left",
+      "from": "PinkyDip",
+      "to": "PinkyTip"
+    },
+    {
+      "id": "hand_right.ThumbCmc",
+      "group": "hand_right",
+      "from": "Wrist",
+      "to": "ThumbCmc"
+    },
+    {
+      "id": "hand_right.ThumbMcp",
+      "group": "hand_right",
+      "from": "ThumbCmc",
+      "to": "ThumbMcp"
+    },
+    {
+      "id": "hand_right.ThumbIp",
+      "group": "hand_right",
+      "from": "ThumbMcp",
+      "to": "ThumbIp"
+    },
+    {
+      "id": "hand_right.ThumbTip",
+      "group": "hand_right",
+      "from": "ThumbIp",
+      "to": "ThumbTip"
+    },
+    {
+      "id": "hand_right.IndexFingerMcp",
+      "group": "hand_right",
+      "from": "Wrist",
+      "to": "IndexFingerMcp"
+    },
+    {
+      "id": "hand_right.IndexFingerPip",
+      "group": "hand_right",
+      "from": "IndexFingerMcp",
+      "to": "IndexFingerPip"
+    },
+    {
+      "id": "hand_right.IndexFingerDip",
+      "group": "hand_right",
+      "from": "IndexFingerPip",
+      "to": "IndexFingerDip"
+    },
+    {
+      "id": "hand_right.IndexFingerTip",
+      "group": "hand_right",
+      "from": "IndexFingerDip",
+      "to": "IndexFingerTip"
+    },
+    {
+      "id": "hand_right.MiddleFingerMcp",
+      "group": "hand_right",
+      "from": "Wrist",
+      "to": "MiddleFingerMcp"
+    },
+    {
+      "id": "hand_right.MiddleFingerPip",
+      "group": "hand_right",
+      "from": "MiddleFingerMcp",
+      "to": "MiddleFingerPip"
+    },
+    {
+      "id": "hand_right.MiddleFingerDip",
+      "group": "hand_right",
+      "from": "MiddleFingerPip",
+      "to": "MiddleFingerDip"
+    },
+    {
+      "id": "hand_right.MiddleFingerTip",
+      "group": "hand_right",
+      "from": "MiddleFingerDip",
+      "to": "MiddleFingerTip"
+    },
+    {
+      "id": "hand_right.RingFingerMcp",
+      "group": "hand_right",
+      "from": "Wrist",
+      "to": "RingFingerMcp"
+    },
+    {
+      "id": "hand_right.RingFingerPip",
+      "group": "hand_right",
+      "from": "RingFingerMcp",
+      "to": "RingFingerPip"
+    },
+    {
+      "id": "hand_right.RingFingerDip",
+      "group": "hand_right",
+      "from": "RingFingerPip",
+      "to": "RingFingerDip"
+    },
+    {
+      "id": "hand_right.RingFingerTip",
+      "group": "hand_right",
+      "from": "RingFingerDip",
+      "to": "RingFingerTip"
+    },
+    {
+      "id": "hand_right.PinkyMcp",
+      "group": "hand_right",
+      "from": "Wrist",
+      "to": "PinkyMcp"
+    },
+    {
+      "id": "hand_right.PinkyPip",
+      "group": "hand_right",
+      "from": "PinkyMcp",
+      "to": "PinkyPip"
+    },
+    {
+      "id": "hand_right.PinkyDip",
+      "group": "hand_right",
+      "from": "PinkyPip",
+      "to": "PinkyDip"
+    },
+    {
+      "id": "hand_right.PinkyTip",
+      "group": "hand_right",
+      "from": "PinkyDip",
+      "to": "PinkyTip"
+    }
+  ],
+  "rest_landmarks": {
+    "pose": {
+      "Nose": [
+        0.5,
+        0.2,
+        0.0
+      ],
+      "LeftEyeInner": [
+        0.515,
+        0.195,
+        0.0
+      ],
+      "LeftEye": [
+        0.53,
+        0.195,
+        0.0
+      ],
+      "LeftEyeOuter": [
+        0.545,
+        0.195,
+        0.0
+      ],
+      "RightEyeInner": [
+        0.485,
+        0.195,
+        0.0
+      ],
+      "RightEye": [
+        0.47,
+        0.195,
+        0.0
+      ],
+      "RightEyeOuter": [
+        0.455,
+        0.195,
+        0.0
+      ],
+      "LeftEar": [
+        0.56,
+        0.2,
+        0.0
+      ],
+      "RightEar": [
+        0.44,
+        0.2,
+        0.0
+      ],
+      "MouthLeft": [
+        0.515,
+        0.225,
+        0.0
+      ],
+      "MouthRight": [
+        0.485,
+        0.225,
+        0.0
+      ],
+      "LeftShoulder": [
+        0.6,
+        0.28,
+        0.0
+      ],
+      "RightShoulder": [
+        0.4,
+        0.28,
+        0.0
+      ],
+      "LeftElbow": [
+        0.78,
+        0.28,
+        0.0
+      ],
+      "RightElbow": [
+        0.22,
+        0.28,
+        0.0
+      ],
+      "LeftWrist": [
+        0.94,
+        0.28,
+        0.0
+      ],
+      "RightWrist": [
+        0.06,
+        0.28,
+        0.0
+      ],
+      "LeftPinky": [
+        0.97,
+        0.3,
+        0.0
+      ],
+      "RightPinky": [
+        0.03,
+        0.3,
+        0.0
+      ],
+      "LeftIndex": [
+        0.97,
+        0.27,
+        0.0
+      ],
+      "RightIndex": [
+        0.03,
+        0.27,
+        0.0
+      ],
+      "LeftThumb": [
+        0.92,
+        0.25,
+        0.0
+      ],
+      "RightThumb": [
+        0.08,
+        0.25,
+        0.0
+      ],
+      "LeftHip": [
+        0.55,
+        0.52,
+        0.0
+      ],
+      "RightHip": [
+        0.45,
+        0.52,
+        0.0
+      ],
+      "LeftKnee": [
+        0.56,
+        0.74,
+        0.0
+      ],
+      "RightKnee": [
+        0.44,
+        0.74,
+        0.0
+      ],
+      "LeftAnkle": [
+        0.56,
+        0.95,
+        0.0
+      ],
+      "RightAnkle": [
+        0.44,
+        0.95,
+        0.0
+      ],
+      "LeftHeel": [
+        0.56,
+        0.97,
+        0.02
+      ],
+      "RightHeel": [
+        0.44,
+        0.97,
+        0.02
+      ],
+      "LeftFootIndex": [
+        0.56,
+        0.98,
+        -0.04
+      ],
+      "RightFootIndex": [
+        0.44,
+        0.98,
+        -0.04
+      ]
+    },
+    "hand_left": {
+      "Wrist": [
+        0.5,
+        0.8,
+        0.0
+      ],
+      "ThumbCmc": [
+        0.5449999999999999,
+        0.72,
+        0.0
+      ],
+      "ThumbMcp": [
+        0.585,
+        0.64,
+        0.0
+      ],
+      "ThumbIp": [
+        0.615,
+        0.57,
+        0.0
+      ],
+      "ThumbTip": [
+        0.64,
+        0.5,
+        0.0
+      ],
+      "IndexFingerMcp": [
+        0.56,
+        0.59,
+        0.0
+      ],
+      "IndexFingerPip": [
+        0.565,
+        0.46,
+        0.0
+      ],
+      "IndexFingerDip": [
+        0.5700000000000001,
+        0.37,
+        0.0
+      ],
+      "IndexFingerTip": [
+        0.5700000000000001,
+        0.29,
+        0.0
+      ],
+      "MiddleFingerMcp": [
+        0.5,
+        0.58,
+        0.0
+      ],
+      "MiddleFingerPip": [
+        0.5,
+        0.44,
+        0.0
+      ],
+      "MiddleFingerDip": [
+        0.5,
+        0.34,
+        0.0
+      ],
+      "MiddleFingerTip": [
+        0.5,
+        0.25,
+        0.0
+      ],
+      "RingFingerMcp": [
+        0.43999999999999995,
+        0.59,
+        0.0
+      ],
+      "RingFingerPip": [
+        0.43500000000000005,
+        0.47,
+        0.0
+      ],
+      "RingFingerDip": [
+        0.43000000000000005,
+        0.38,
+        0.0
+      ],
+      "RingFingerTip": [
+        0.43000000000000005,
+        0.31,
+        0.0
+      ],
+      "PinkyMcp": [
+        0.385,
+        0.61,
+        0.0
+      ],
+      "PinkyPip": [
+        0.375,
+        0.51,
+        0.0
+      ],
+      "PinkyDip": [
+        0.37,
+        0.44,
+        0.0
+      ],
+      "PinkyTip": [
+        0.365,
+        0.37,
+        0.0
+      ]
+    },
+    "hand_right": {
+      "Wrist": [
+        0.5,
+        0.8,
+        0.0
+      ],
+      "ThumbCmc": [
+        0.455,
+        0.72,
+        0.0
+      ],
+      "ThumbMcp": [
+        0.415,
+        0.64,
+        0.0
+      ],
+      "ThumbIp": [
+        0.385,
+        0.57,
+        0.0
+      ],
+      "ThumbTip": [
+        0.36,
+        0.5,
+        0.0
+      ],
+      "IndexFingerMcp": [
+        0.44,
+        0.59,
+        0.0
+      ],
+      "IndexFingerPip": [
+        0.435,
+        0.46,
+        0.0
+      ],
+      "IndexFingerDip": [
+        0.43,
+        0.37,
+        0.0
+      ],
+      "IndexFingerTip": [
+        0.43,
+        0.29,
+        0.0
+      ],
+      "MiddleFingerMcp": [
+        0.5,
+        0.58,
+        0.0
+      ],
+      "MiddleFingerPip": [
+        0.5,
+        0.44,
+        0.0
+      ],
+      "MiddleFingerDip": [
+        0.5,
+        0.34,
+        0.0
+      ],
+      "MiddleFingerTip": [
+        0.5,
+        0.25,
+        0.0
+      ],
+      "RingFingerMcp": [
+        0.56,
+        0.59,
+        0.0
+      ],
+      "RingFingerPip": [
+        0.565,
+        0.47,
+        0.0
+      ],
+      "RingFingerDip": [
+        0.57,
+        0.38,
+        0.0
+      ],
+      "RingFingerTip": [
+        0.57,
+        0.31,
+        0.0
+      ],
+      "PinkyMcp": [
+        0.615,
+        0.61,
+        0.0
+      ],
+      "PinkyPip": [
+        0.625,
+        0.51,
+        0.0
+      ],
+      "PinkyDip": [
+        0.63,
+        0.44,
+        0.0
+      ],
+      "PinkyTip": [
+        0.635,
+        0.37,
+        0.0
+      ]
+    }
+  }
+}

@@ -23,11 +23,18 @@
 //! fixture bytes torogao-format gates on, so drift between
 //! the two engines' bundles fails a gate instead of
 //! shipping.
+//!
+//! The `rigdrive` module is not part of the lifted core: it
+//! is lumen's own authoring of the `estate-rigmap/1`
+//! pose/hand rig contract (the item 3 follow-on), written
+//! against the format document in this tree, with its map
+//! data carried under `data/` beside the module's home.
 
 pub mod error;
 pub mod faceparams;
 pub mod facestate;
 pub mod limits;
+pub mod rigdrive;
 
 pub use error::{FacestateError, FacestateResult};
 pub use faceparams::{
@@ -42,4 +49,10 @@ pub use facestate::{
     blink_suppressed, canonical_json, census_from_glb, parse_baked_line, parse_line_sequence,
     parse_panel_census, parse_recipe_table, player_load, player_sample, q6, require_valid,
     value_sha256, verify_table,
+};
+pub use rigdrive::{
+    Endpoint, LM_RD_FORMAT, LM_RD_HEADER, LM_RD_MAP, LM_RD_NO_GROUPS, LM_RD_RANGE, LM_RD_TYPE,
+    LM_RD_UNKNOWN_CHANNEL, LM_RD_UNKNOWN_GROUP, RIG_GROUPS, RIGDRIVE_FORMAT,
+    RIGDRIVE_REPORT_FORMAT, RIGMAP_FORMAT, RigBone, RigDrive, RigFinding, RigMap, default_rigmap,
+    drive_take, group_channels, group_landmarks, load_rigmap,
 };
