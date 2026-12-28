@@ -20,10 +20,19 @@
 //! then evaluate an animation at a time with
 //! [`pose::Evaluator::evaluate`], producing per-bone world
 //! transforms. Known limits, inherited from the mechanism's own
-//! loss ledger: physics is carried in the model but NOT applied
-//! by the evaluator (stateful; bake-time sim only, in the
-//! transcoder). Path constraints ARE applied (consumer-coverage
-//! flagship slice 2, 2026-12-08).
+//! loss ledger: physics is carried in the model; since the KC2
+//! twin landing (2026-12-27) the evaluator applies it
+//! deterministically via [`pose::Evaluator::evaluate_physics`]
+//! (fixed-step replay from t=0), while
+//! [`pose::Evaluator::evaluate`] remains the carried-only
+//! baseline -- the lumen twin of torogao's B2 physics landing,
+//! mechanism-identical under this crate's byte-identity
+//! contract. (The twin sync also restored byte identity with
+//! torogao's current mechanism files, which torogao's
+//! 2026-12-24 fmt/clippy cure had drifted from the copies this
+//! crate landed with.) The bake still refuses physics by name
+//! (bake-time sim lives in the transcoder). Path constraints
+//! ARE applied (consumer-coverage flagship slice 2, 2026-12-08).
 //!
 //! Commissioned by the G-L4 gap fill (2026-12-27): before this
 //! crate, the Spine estate model had a consumer in torogao
