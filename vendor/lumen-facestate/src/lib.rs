@@ -25,10 +25,16 @@
 //! shipping.
 
 pub mod error;
+pub mod faceparams;
 pub mod facestate;
 pub mod limits;
 
 pub use error::{FacestateError, FacestateResult};
+pub use faceparams::{
+    AppliedFaceFrame, ChannelSpec, FACE_PARAM_MAP, FACE_PARAM_SPEC, FACEPARAMS_FORMAT,
+    FACEPARAMS_FRAMES_MAX, FaceFrame, FaceHeader, FaceMapping, FaceTake, GESTURE_EVENT_TYPES,
+    GROUP_SPEC, GestureEvent, GroupSpec, apply_face_frame, parse_faceparams_stream,
+};
 pub use facestate::{
     BakedLine, BlinkDeclaration, BlinkRule, LIPSYNC_FORMAT, LineSequence, LipsyncAsset, LipsyncKey,
     LipsyncManifest, PANEL_CENSUS_FORMAT, PanelCensus, PanelChannel, RECIPES_FORMAT, Recipe,
