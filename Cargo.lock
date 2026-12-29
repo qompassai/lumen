@@ -3302,6 +3302,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-layerdecomp"
+version = "0.1.0"
+dependencies = [
+ "image 0.25.10",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lumen-layersplit"
 version = "0.1.0"
 dependencies = [

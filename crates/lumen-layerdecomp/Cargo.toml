@@ -1,0 +1,27 @@
+[package]
+name = "lumen-layerdecomp"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The authored finished-art -> articulated-layer decomposition compiler: one finished still plus an authored decomposition spec (decomp-spec/1) compiles to a layerset/1 package — per-layer cropped RGBA with per-pixel provenance (source / extension / route completion), grid meshes with atlas UVs, a packed texture atlas, a rest recomposite, and a measured verification report. Completion is a separate fail-closed stage confined by construction to rest-hidden, non-identity regions. A self-contained crate in lumen's own tree (layersplit precedent); it links nothing from lumen-live2d — the consumer export is the flat-rig spec JSON emitted as data plus atlas PNGs."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: correctly rounded float parsing so a spec reads
+# identically everywhere (workspace convention).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# The layersplit form: PNG only, the codec configuration the tree's
+# texture consumers decode with.
+image = { version = "0.25", default-features = false, features = ["png"] }
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
