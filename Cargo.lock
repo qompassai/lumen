@@ -3419,6 +3419,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-nav"
+version = "0.1.0"
+dependencies = [
+ "clap",
+]
+
+[[package]]
 name = "lumen-openseeface"
 version = "0.1.0"
 

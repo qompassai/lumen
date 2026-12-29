@@ -1,0 +1,21 @@
+[package]
+name = "lumen-nav"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen-nav: clean-room navmesh generation and runtime query for lumen — triangle-mesh voxelisation into a solid heightfield, span filters, compact heightfield with erosion and distance field, watershed/monotone region segmentation, bounded-error contours, polygon + detail meshes, and a tiled runtime navmesh with A*, funnel straight paths, raycast, move-along-surface, nearest-poly and sliced search. Clean-room from mechanism descriptions (Recast Navigation grill, SFW leg, 2026-12-29); no upstream code."
+
+[lib]
+name = "lumen_nav"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-nav"
+path = "src/bin/lumen-nav.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
