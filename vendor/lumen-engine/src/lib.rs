@@ -79,3 +79,4 @@ pub mod faceseat;
 pub mod multiplane;
 pub mod param_binding;
 pub mod rig;
+pub mod rigdrive;
