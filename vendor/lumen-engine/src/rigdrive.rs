@@ -246,16 +246,16 @@ pub fn consume_stream(
                 format!("frame index {index} is negative"),
             );
         }
-        if let Some(prev) = frames.last() {
-            if index <= prev.index {
-                return refusal(
-                    LMN_RD_FRAME_ORDER,
-                    format!(
-                        "frame index {index} does not strictly follow {}",
-                        prev.index
-                    ),
-                );
-            }
+        if let Some(prev) = frames.last()
+            && index <= prev.index
+        {
+            return refusal(
+                LMN_RD_FRAME_ORDER,
+                format!(
+                    "frame index {index} does not strictly follow {}",
+                    prev.index
+                ),
+            );
         }
         let context = format!("frame {index} root");
         let root = vec_of::<3>(frame.get("root"), &context)?;
