@@ -323,7 +323,11 @@ pub fn consume_stream(
                 f.bones.get(target).map(|q| {
                     json!({
                         "frame": f.index,
-                        "value": [q[0], q[1], q[2], q[3]],
+                        // The stream carries [w, x, y, z]; the
+                        // engine's rig/clip convention is
+                        // [x, y, z, w] (rig.rs) — permute,
+                        // component-exact.
+                        "value": [q[1], q[2], q[3], q[0]],
                         "interp": "step",
                     })
                 })
@@ -367,7 +371,7 @@ pub fn consume_stream(
         .nodes
         .iter()
         .map(|n| &n.id)
-        .filter(|id| *id != &root_id && !driven_targets.contains(id))
+        .filter(|id| *id != &root_id && !declared.contains(id))
         .collect();
     let report = json!({
         "format": CONSUMER_REPORT_FORMAT,

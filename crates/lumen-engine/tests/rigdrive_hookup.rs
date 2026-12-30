@@ -174,7 +174,8 @@ fn planted_rotation_lands_through_the_evaluator() {
     let m = map();
     // The facestate gate's plant: LeftElbow moves so the
     // upper-arm direction rotates -90 degrees about rig z:
-    // q = [cos45, 0, 0, -sin45] on pose.LeftElbow.
+    // stream q = [w=cos45, 0, 0, z=-sin45] on pose.LeftElbow,
+    // i.e. engine order [x, y, z, w] = [0, 0, -sin45, cos45].
     let mut frame: Value =
         serde_json::from_str(&rest_frame(&m, 0, &["pose", "hand_left", "hand_right"])).unwrap();
     frame["g"]["pose"]["LeftElbow_X"] = json!(0.60);
@@ -185,7 +186,11 @@ fn planted_rotation_lands_through_the_evaluator() {
         consume_stream(&drive.output, &rig, &doc, "planted", 30, 1).expect("planted consumes");
     // The clip key is the stream's value, exactly.
     let stream_frame: Value = serde_json::from_str(drive.output.lines().nth(1).unwrap()).unwrap();
-    let want_q = &stream_frame["bones"]["pose.LeftElbow"];
+    let want_q = stream_frame["bones"]["pose.LeftElbow"].as_array().unwrap();
+    // The stream carries [w, x, y, z]; the engine's clip
+    // carries [x, y, z, w] — the key is the stream value
+    // permuted, component-exact (delta 0.0).
+    let want_key = json!([want_q[1], want_q[2], want_q[3], want_q[0]]);
     let channel = consumed.document["channels"]
         .as_array()
         .unwrap()
@@ -193,8 +198,8 @@ fn planted_rotation_lands_through_the_evaluator() {
         .find(|c| c["target"]["name"] == json!("pose.LeftElbow"))
         .expect("elbow channel exists");
     assert_eq!(
-        &channel["keys"][0]["value"], want_q,
-        "clip key != stream value"
+        &channel["keys"][0]["value"], &want_key,
+        "clip key != stream value permuted to engine order"
     );
     // And the evaluated pose lands on the hand-computed
     // quaternion.
@@ -208,7 +213,7 @@ fn planted_rotation_lands_through_the_evaluator() {
         .expect("elbow node posed");
     let s = std::f64::consts::FRAC_1_SQRT_2;
     assert!(
-        quat_close(elbow.rotation, [s, 0.0, 0.0, -s], 1e-5),
+        quat_close(elbow.rotation, [0.0, 0.0, -s, s], 1e-5),
         "elbow world rotation {:?} is not the planted quaternion",
         elbow.rotation
     );
@@ -372,6 +377,7 @@ fn real_takes_drive_the_engine() {
                     .iter()
                     .map(|v| v.as_f64().unwrap())
                     .collect();
+                let want = vec![want[1], want[2], want[3], want[0]];
                 assert_eq!(key, &want, "{slug} frame {i} bone {bone} key");
                 rotations += 1;
                 let node = pose
@@ -424,6 +430,7 @@ fn real_takes_drive_the_engine() {
                     .iter()
                     .map(|v| v.as_f64().unwrap())
                     .collect();
+                let want = vec![want[1], want[2], want[3], want[0]];
                 assert_eq!(key, &want, "{slug} frame {i} bone {bone} torogao key");
                 proof_rotations += 1;
             }
