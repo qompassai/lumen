@@ -462,3 +462,43 @@ sink = "trusted"
 [tools.run_lua_script]
 reads = ["low"]
 sink = "trusted"
+
+[tools.sprite_matte]
+reads = ["low"]
+sink = "trusted"
+
+[tools.sprite_grid_recover]
+reads = ["low"]
+sink = "trusted"
+
+[tools.sprite_hibit_finish]
+reads = ["low"]
+sink = "trusted"
+
+[tools.palette_convert]
+reads = ["low"]
+sink = "trusted"
+
+[tools.palette_lock_to_master]
+reads = ["low"]
+sink = "trusted"
+
+[tools.sprite_register_clip]
+reads = ["low"]
+sink = "trusted"
+
+[tools.sprite_loop_select]
+reads = ["low"]
+sink = "trusted"
+
+[tools.qa_sheet_generation]
+reads = ["low"]
+sink = "trusted"
+
+[tools.qa_edit_locality]
+reads = ["low"]
+sink = "trusted"
+
+[tools.export_godot_spriteframes]
+reads = ["low"]
+sink = "trusted"

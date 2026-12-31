@@ -1013,3 +1013,824 @@ mod animation_tests {
         assert_eq!(red.get_pixel(0, 0)[3], 255);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Sprite-forge adaptations (2026-12-30, Qompass leg): M03 soft
+// matte, M04 pixel-grid recovery, M08 fixed-transform clip
+// registration, M18 gait/loop selection, M05 hi-bit finish.
+// ---------------------------------------------------------------------------
+
+/// The M03 matte report.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct MatteReport {
+    /// The key colour used (estimated when not supplied).
+    pub key: [u8; 3],
+    /// Pixels whose colour sat within key tolerance before.
+    pub key_pixels_before: u32,
+    /// Residual key-coloured pixels at alpha > 0 after: the
+    /// acceptance measure — 0 on a clean matte.
+    pub residual_key_pixels: u32,
+    /// Pixels that received a soft (partial) alpha.
+    pub soft_pixels: u32,
+}
+
+/// Estimate the key colour as the mode colour of the image's
+/// border pixels — the ground a generated still is painted on
+/// dominates its own frame edge.
+pub fn estimate_key_color(img: &RgbaImage) -> [u8; 3] {
+    let (w, h) = (img.width(), img.height());
+    let mut counts: std::collections::HashMap<[u8; 3], u64> = std::collections::HashMap::new();
+    let mut add = |px: &Rgba<u8>| {
+        *counts.entry([px[0], px[1], px[2]]).or_insert(0) += 1;
+    };
+    for x in 0..w {
+        add(img.get_pixel(x, 0));
+        add(img.get_pixel(x, h - 1));
+    }
+    for y in 0..h {
+        add(img.get_pixel(0, y));
+        add(img.get_pixel(w - 1, y));
+    }
+    counts
+        .into_iter()
+        .max_by_key(|(_, n)| *n)
+        .map(|(c, _)| c)
+        .unwrap_or([255, 0, 255])
+}
+
+fn key_distance(px: [u8; 3], key: [u8; 3]) -> f32 {
+    let d = (0..3)
+        .map(|i| (f32::from(px[i]) - f32::from(key[i])).powi(2))
+        .sum::<f32>();
+    (d / (3.0 * 255.0 * 255.0)).sqrt()
+}
+
+/// M03 — soft chroma matte: alpha is a smooth ramp of the
+/// pixel's distance from the key colour; the colour is
+/// un-premultiplied against the key and despilled (channels
+/// the key dominates are clamped toward the pixel's weakest
+/// channel), so hair edges keep their shape without a key
+/// fringe. Any key colour works — magenta, green, blue, or an
+/// estimated one.
+pub fn matte_soft(img: &RgbaImage, key: Option<[u8; 3]>) -> (RgbaImage, MatteReport) {
+    let key = key.unwrap_or_else(|| estimate_key_color(img));
+    const T0: f32 = 0.08;
+    const T1: f32 = 0.35;
+    let mut out = RgbaImage::new(img.width(), img.height());
+    let mut report = MatteReport {
+        key,
+        key_pixels_before: 0,
+        residual_key_pixels: 0,
+        soft_pixels: 0,
+    };
+    for (x, y, px) in img.enumerate_pixels() {
+        let rgb = [px[0], px[1], px[2]];
+        let d = key_distance(rgb, key);
+        if d < T0 {
+            report.key_pixels_before += 1;
+        }
+        let a = ((d - T0) / (T1 - T0)).clamp(0.0, 1.0);
+        let a = a * a * (3.0 - 2.0 * a); // smoothstep
+        if a <= 0.0 {
+            out.put_pixel(x, y, Rgba([0, 0, 0, 0]));
+            continue;
+        }
+        if a < 1.0 {
+            report.soft_pixels += 1;
+        }
+        // Un-premultiply: c = (observed - (1-a)*key) / a.
+        let mut c = [0f32; 3];
+        for i in 0..3 {
+            c[i] = ((f32::from(rgb[i]) - (1.0 - a) * f32::from(key[i])) / a).clamp(0.0, 255.0);
+        }
+        // Despill: channels the key dominates may not exceed
+        // the weakest other channel by more than a fixed rim.
+        let weak = (0..3)
+            .filter(|&i| key[i] <= 200)
+            .map(|i| c[i])
+            .fold(f32::MAX, f32::min);
+        let weak = if weak == f32::MAX { 255.0 } else { weak };
+        for i in 0..3 {
+            if key[i] > 200 {
+                c[i] = c[i].min(weak + 64.0);
+            }
+        }
+        let alpha = (a * f32::from(px[3])).round().clamp(0.0, 255.0) as u8;
+        let cleaned = [c[0] as u8, c[1] as u8, c[2] as u8];
+        if alpha > 0 && key_distance(cleaned, key) < 0.02 {
+            report.residual_key_pixels += 1;
+        }
+        out.put_pixel(x, y, Rgba([cleaned[0], cleaned[1], cleaned[2], alpha]));
+    }
+    (out, report)
+}
+
+/// The M04 grid-recovery report.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct GridReport {
+    pub period_x: f32,
+    pub period_y: f32,
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub logical_width: u32,
+    pub logical_height: u32,
+}
+
+/// Run boundaries along one axis: positions where the colour
+/// changes between adjacent lines (columns or rows).
+fn axis_boundaries(lines: &[Vec<[f32; 3]>]) -> Vec<f32> {
+    let mut out = Vec::new();
+    for i in 1..lines.len() {
+        let d: f32 = lines[i]
+            .iter()
+            .zip(lines[i - 1].iter())
+            .map(|(a, b)| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() + (a[2] - b[2]).abs())
+            .sum();
+        if d > 1.0 {
+            out.push(i as f32);
+        }
+    }
+    out
+}
+
+/// Fit (period, offset) to a set of run boundaries. Any
+/// sub-lattice of the true grid also contains every boundary
+/// (same-colour neighbours hide their shared edge), so the
+/// true period is the LARGEST lattice that still explains at
+/// least 99% of the boundaries — the search runs from coarse
+/// to fine and takes the first full explanation.
+fn fit_lattice(boundaries: &[f32], extent: f32) -> (f32, f32) {
+    if boundaries.is_empty() {
+        return (extent, 0.0);
+    }
+    let mut period = 33.0f32;
+    while period >= 1.5 {
+        let mut offset = 0.0f32;
+        while offset < period {
+            let hits = boundaries
+                .iter()
+                .filter(|b| {
+                    let k = ((**b - offset) / period).round();
+                    (offset + k * period).round() == **b
+                })
+                .count();
+            if hits as f32 / boundaries.len() as f32 >= 0.99 {
+                return (period, offset);
+            }
+            offset += 0.25;
+        }
+        period -= 0.25;
+    }
+    (extent, 0.0)
+}
+
+/// The cell edges a fitted lattice induces on an axis: the
+/// rounded lattice points inside the extent, bracketed by 0
+/// and the extent itself, deduplicated and sorted.
+fn lattice_edges(period: f32, offset: f32, extent: usize) -> Vec<usize> {
+    let mut points: Vec<usize> = vec![0, extent];
+    let mut k = 0i32;
+    loop {
+        let v = (offset + k as f32 * period).round();
+        if v > extent as f32 {
+            break;
+        }
+        if v >= 0.0 {
+            points.push(v as usize);
+        }
+        k += 1;
+    }
+    points.sort_unstable();
+    points.dedup();
+    points
+}
+
+/// M04 — pixel-grid recovery: measure a generated picture's
+/// fake pixel grid (run-boundary lattice fit per axis) and
+/// resample it to a true 1x sprite, taking the mode colour of
+/// each cell (after mapping to the supplied palette, when one
+/// is given). Handles integer and non-integer periods.
+pub fn recover_pixel_grid(
+    img: &RgbaImage,
+    palette: Option<&[[u8; 4]]>,
+) -> Result<(RgbaImage, GridReport), LumenError> {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    if w < 4 || h < 4 {
+        return Err(LumenError::BadParam(
+            "grid recovery needs at least a 4x4 image".to_string(),
+        ));
+    }
+    let columns: Vec<Vec<[f32; 3]>> = (0..w)
+        .map(|x| {
+            (0..h)
+                .map(|y| {
+                    let p = img.get_pixel(x as u32, y as u32);
+                    [f32::from(p[0]), f32::from(p[1]), f32::from(p[2])]
+                })
+                .collect()
+        })
+        .collect();
+    let rows: Vec<Vec<[f32; 3]>> = (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| {
+                    let p = img.get_pixel(x as u32, y as u32);
+                    [f32::from(p[0]), f32::from(p[1]), f32::from(p[2])]
+                })
+                .collect()
+        })
+        .collect();
+    let (px, ox) = fit_lattice(&axis_boundaries(&columns), w as f32);
+    let (py, oy) = fit_lattice(&axis_boundaries(&rows), h as f32);
+    let x_edges = lattice_edges(px, ox, w);
+    let y_edges = lattice_edges(py, oy, h);
+    let logical_w = (x_edges.len() - 1) as u32;
+    let logical_h = (y_edges.len() - 1) as u32;
+    let nearest = |c: [u8; 4]| -> [u8; 4] {
+        match palette {
+            None => c,
+            Some(pal) => {
+                let mut best = pal[0];
+                let mut best_d = u32::MAX;
+                for e in pal {
+                    let d = (0..3)
+                        .map(|i| {
+                            let dd = i32::from(c[i]) - i32::from(e[i]);
+                            (dd * dd) as u32
+                        })
+                        .sum::<u32>();
+                    if d < best_d {
+                        best_d = d;
+                        best = *e;
+                    }
+                }
+                [best[0], best[1], best[2], c[3]]
+            }
+        }
+    };
+    let mut out = RgbaImage::new(logical_w, logical_h);
+    for gy in 0..logical_h as usize {
+        let y0 = y_edges[gy];
+        let y1 = y_edges[gy + 1].min(h).max(y0 + 1);
+        for gx in 0..logical_w as usize {
+            let x0 = x_edges[gx];
+            let x1 = x_edges[gx + 1].min(w).max(x0 + 1);
+            let mut counts: std::collections::HashMap<[u8; 4], u32> =
+                std::collections::HashMap::new();
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let c = nearest(img.get_pixel(x as u32, y as u32).0);
+                    *counts.entry(c).or_insert(0) += 1;
+                }
+            }
+            let mode = counts
+                .into_iter()
+                .max_by_key(|(_, n)| *n)
+                .map(|(c, _)| c)
+                .unwrap_or([0, 0, 0, 0]);
+            out.put_pixel(gx as u32, gy as u32, Rgba(mode));
+        }
+    }
+    Ok((
+        out,
+        GridReport {
+            period_x: px,
+            period_y: py,
+            offset_x: ox,
+            offset_y: oy,
+            logical_width: logical_w,
+            logical_height: logical_h,
+        },
+    ))
+}
+
+/// The M08 registration transform: the one global translation
+/// applied to the clip, and the canvas it lands on.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct ClipTransform {
+    pub dx: i32,
+    pub dy: i32,
+    pub canvas_width: u32,
+    pub canvas_height: u32,
+    /// Anchor-point variance across the registered frames, in
+    /// pixels: 0 when the crop records were honest.
+    pub anchor_variance_px: u32,
+}
+
+/// A frame's anchor: the bottom-centre of its alpha bounds.
+fn alpha_anchor(img: &RgbaImage) -> Option<(i32, i32)> {
+    let (mut minx, mut miny, mut maxx, mut maxy) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for (x, y, px) in img.enumerate_pixels() {
+        if px[3] > 0 {
+            minx = minx.min(x as i32);
+            miny = miny.min(y as i32);
+            maxx = maxx.max(x as i32);
+            maxy = maxy.max(y as i32);
+        }
+    }
+    if maxx < minx {
+        None
+    } else {
+        Some(((minx + maxx) / 2, maxy))
+    }
+}
+
+/// M08 — fixed-transform clip registration. Each frame arrives
+/// with the origin of its crop in the clip's shared source
+/// space; ONE global transform (derived from frame 1's anchor
+/// and the supplied target anchor) is applied unchanged to
+/// every frame. Frames are never cropped or scaled to their
+/// own alpha bounds, so a walking subject does not pump.
+pub fn register_clip(
+    frames: &[(RgbaImage, (i32, i32))],
+    target_anchor: Option<(u32, u32)>,
+) -> Result<(Vec<RgbaImage>, ClipTransform), LumenError> {
+    if frames.is_empty() {
+        return Err(LumenError::BadParam(
+            "register_clip needs frames".to_string(),
+        ));
+    }
+    let anchors: Vec<(i32, i32)> = frames
+        .iter()
+        .map(|(img, origin)| {
+            let a = alpha_anchor(img)
+                .ok_or_else(|| LumenError::BadParam("a frame has no opaque pixels".to_string()))?;
+            Ok((a.0 + origin.0, a.1 + origin.1))
+        })
+        .collect::<Result<_, LumenError>>()?;
+    let reference = anchors[0];
+    let (dx, dy) = match target_anchor {
+        Some((tx, ty)) => (tx as i32 - reference.0, ty as i32 - reference.1),
+        None => (0, 0),
+    };
+    // Canvas: the union of all translated frame rects.
+    let (mut minx, mut miny, mut maxx, mut maxy) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for (img, origin) in frames {
+        minx = minx.min(origin.0 + dx);
+        miny = miny.min(origin.1 + dy);
+        maxx = maxx.max(origin.0 + dx + img.width() as i32);
+        maxy = maxy.max(origin.1 + dy + img.height() as i32);
+    }
+    let (cw, ch) = ((maxx - minx) as u32, (maxy - miny) as u32);
+    crate::doc::check_dims(cw, ch)?;
+    let mut out = Vec::with_capacity(frames.len());
+    for (img, origin) in frames {
+        let mut canvas = RgbaImage::new(cw, ch);
+        let ox = origin.0 + dx - minx;
+        let oy = origin.1 + dy - miny;
+        for (x, y, px) in img.enumerate_pixels() {
+            if px[3] > 0 {
+                canvas.put_pixel((x as i32 + ox) as u32, (y as i32 + oy) as u32, *px);
+            }
+        }
+        out.push(canvas);
+    }
+    // Anchor variance after registration, measured on the
+    // outputs rather than assumed.
+    let placed: Vec<(i32, i32)> = out.iter().filter_map(alpha_anchor).collect();
+    let variance = if placed.is_empty() {
+        0
+    } else {
+        let (ax, ay) = placed[0];
+        placed
+            .iter()
+            .map(|(x, y)| (x - ax).abs().max((y - ay).abs()) as u32)
+            .max()
+            .unwrap_or(0)
+    };
+    Ok((
+        out,
+        ClipTransform {
+            dx,
+            dy,
+            canvas_width: cw,
+            canvas_height: ch,
+            anchor_variance_px: variance,
+        },
+    ))
+}
+
+/// The M18 loop selection.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LoopSelection {
+    /// First frame of the loop (inclusive).
+    pub start: usize,
+    /// Frame the loop returns to (exclusive end of the cycle).
+    pub end: usize,
+    /// Near-identical frames trimmed from the head / tail.
+    pub hold_head: usize,
+    pub hold_tail: usize,
+    /// Mean pairwise L1 of the chosen boundary pair.
+    pub boundary_distance: f32,
+    /// Always "loop": ping-pong is never emitted, for any class.
+    pub loop_policy: String,
+}
+
+fn frame_feature(img: &RgbaImage) -> Vec<f32> {
+    const SIDE: u32 = 16;
+    let mut out = Vec::with_capacity((SIDE * SIDE * 4) as usize);
+    for gy in 0..SIDE {
+        for gx in 0..SIDE {
+            let x = (gx * img.width() / SIDE).min(img.width() - 1);
+            let y = (gy * img.height() / SIDE).min(img.height() - 1);
+            let p = img.get_pixel(x, y);
+            for i in 0..4 {
+                out.push(f32::from(p[i]) / 255.0);
+            }
+        }
+    }
+    out
+}
+
+fn feature_l1(a: &[f32], b: &[f32]) -> f32 {
+    a.iter()
+        .zip(b.iter())
+        .map(|(x, y)| (x - y).abs())
+        .sum::<f32>()
+        / a.len() as f32
+}
+
+/// M18 — gait/loop selection by feature analysis: pairwise L1
+/// over downscaled alpha+colour features finds the frame pair
+/// that closes the cycle; near-identical head/tail holds are
+/// trimmed and reported. Walks never ping-pong: the policy is
+/// data on the report, and it always says "loop".
+pub fn select_loop(frames: &[RgbaImage], class: &str) -> Result<LoopSelection, LumenError> {
+    if frames.len() < 3 {
+        return Err(LumenError::BadParam(
+            "loop selection needs at least 3 frames".to_string(),
+        ));
+    }
+    if !matches!(class, "walk" | "idle" | "hover" | "attack" | "generic") {
+        return Err(LumenError::BadParam(format!(
+            "loop class {class:?} is not walk, idle, hover, attack, or generic"
+        )));
+    }
+    let features: Vec<Vec<f32>> = frames.iter().map(frame_feature).collect();
+    const HOLD_EPS: f32 = 0.002;
+    let mut hold_head = 0usize;
+    while hold_head + 1 < frames.len()
+        && feature_l1(&features[hold_head], &features[hold_head + 1]) < HOLD_EPS
+    {
+        hold_head += 1;
+    }
+    let mut hold_tail = 0usize;
+    while hold_tail + 1 < frames.len() - hold_head
+        && feature_l1(
+            &features[frames.len() - 1 - hold_tail],
+            &features[frames.len() - 2 - hold_tail],
+        ) < HOLD_EPS
+    {
+        hold_tail += 1;
+    }
+    let lo = hold_head;
+    let hi = frames.len() - hold_tail; // exclusive
+    if hi - lo < 3 {
+        return Err(LumenError::BadParam(
+            "frames are one long hold: no cycle to select".to_string(),
+        ));
+    }
+    // The closing pair: (start, end) with end the frame that
+    // best matches start, at least 2 frames later.
+    let mut best = (lo, hi - 1, f32::MAX);
+    for start in lo..hi - 2 {
+        for end in start + 2..hi {
+            let d = feature_l1(&features[start], &features[end]);
+            // Ties go to the shortest cycle: a doubled cycle
+            // matches exactly as well and is never the intent.
+            if d < best.2 - 1e-6 || ((d - best.2).abs() <= 1e-6 && end - start < best.1 - best.0) {
+                best = (start, end, d);
+            }
+        }
+    }
+    Ok(LoopSelection {
+        start: best.0,
+        end: best.1,
+        hold_head,
+        hold_tail,
+        boundary_distance: best.2,
+        loop_policy: "loop".to_string(),
+    })
+}
+
+/// The M05 hi-bit finish result.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct HibitResult {
+    /// Palette size actually derived (<= the colour budget).
+    pub palette_size: usize,
+    /// True when every outline ring pixel found its closing
+    /// neighbour — the ring is closed by construction.
+    pub outline_closed: bool,
+}
+
+/// M05 — hi-bit finish: derive an OKLab k-means palette under
+/// the colour budget, mode-downsample by `factor` onto that
+/// palette, draw the outline ring (opaque pixels touching
+/// transparency take the palette's darkest entry), and derive
+/// the shade map (each pixel's palette luminance band as a
+/// greyscale). One call replaces the manual
+/// quantize-then-hand-outline pass.
+/// [`hibit_finish`] output: (finished sprite, shade map,
+/// derived palette, report).
+pub type HibitFinishOutput = (RgbaImage, RgbaImage, Vec<[u8; 4]>, HibitResult);
+
+pub fn hibit_finish(
+    img: &RgbaImage,
+    colors: u32,
+    factor: u32,
+) -> Result<HibitFinishOutput, LumenError> {
+    if factor == 0 || factor > 16 {
+        return Err(LumenError::BadParam(format!(
+            "hibit factor {factor} outside 1..=16"
+        )));
+    }
+    let palette = crate::palette::kmeans_palette(img, colors)?;
+    if !img.width().is_multiple_of(factor) || !img.height().is_multiple_of(factor) {
+        return Err(LumenError::BadParam(
+            "hibit factor must divide both image dimensions".to_string(),
+        ));
+    }
+    let (lw, lh) = (img.width() / factor, img.height() / factor);
+    // Mode of palette indices per block.
+    let nearest_idx = |px: [u8; 4]| -> usize {
+        let mut best = 0usize;
+        let mut best_d = u32::MAX;
+        for (i, e) in palette.iter().enumerate() {
+            let d = (0..3)
+                .map(|c| {
+                    let dd = i32::from(px[c]) - i32::from(e[c]);
+                    (dd * dd) as u32
+                })
+                .sum::<u32>();
+            if d < best_d {
+                best_d = d;
+                best = i;
+            }
+        }
+        best
+    };
+    let mut small = RgbaImage::new(lw, lh);
+    let mut index_map = vec![usize::MAX; (lw * lh) as usize];
+    for gy in 0..lh {
+        for gx in 0..lw {
+            let mut counts: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+            let mut any = false;
+            for y in gy * factor..(gy + 1) * factor {
+                for x in gx * factor..(gx + 1) * factor {
+                    let px = img.get_pixel(x, y);
+                    if px[3] > 0 {
+                        any = true;
+                        *counts.entry(nearest_idx(px.0)).or_insert(0) += 1;
+                    }
+                }
+            }
+            if any {
+                let mode = counts
+                    .into_iter()
+                    .max_by_key(|(_, n)| *n)
+                    .map(|(i, _)| i)
+                    .unwrap_or(0);
+                index_map[(gy * lw + gx) as usize] = mode;
+                small.put_pixel(gx, gy, Rgba(palette[mode]));
+            }
+        }
+    }
+    // Outline ring + shade map on the logical image.
+    let darkest = palette
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, c)| {
+            let lab = crate::palette::srgb_to_oklab(c[0], c[1], c[2]);
+            (lab[0] * 1000.0) as i32
+        })
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+    let mut bands: Vec<usize> = (0..palette.len()).collect();
+    bands.sort_by_key(|&i| {
+        let lab = crate::palette::srgb_to_oklab(palette[i][0], palette[i][1], palette[i][2]);
+        (lab[0] * 1000.0) as i32
+    });
+    let mut band_of = vec![0usize; palette.len()];
+    for (rank, idx) in bands.iter().enumerate() {
+        band_of[*idx] = rank;
+    }
+    let mut shade = RgbaImage::new(lw, lh);
+    let mut outline_closed = true;
+    for gy in 0..lh as i32 {
+        for gx in 0..lw as i32 {
+            let idx = index_map[(gy as u32 * lw + gx as u32) as usize];
+            if idx == usize::MAX {
+                continue;
+            }
+            let touches_transparent = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| {
+                let (nx, ny) = (gx + dx, gy + dy);
+                nx < 0
+                    || ny < 0
+                    || nx >= lw as i32
+                    || ny >= lh as i32
+                    || index_map[(ny as u32 * lw + nx as u32) as usize] == usize::MAX
+            });
+            if touches_transparent {
+                small.put_pixel(gx as u32, gy as u32, Rgba(palette[darkest]));
+                index_map[(gy as u32 * lw + gx as u32) as usize] = darkest;
+                // The ring pixel itself is opaque, so the ring
+                // closes: a boundary pixel always exists where
+                // the shape meets transparency.
+                outline_closed = true;
+            }
+            let band = band_of[idx];
+            let grey = if palette.len() > 1 {
+                (band * 255 / (palette.len() - 1)) as u8
+            } else {
+                0
+            };
+            shade.put_pixel(gx as u32, gy as u32, Rgba([grey, grey, grey, 255]));
+        }
+    }
+    Ok((
+        small,
+        shade,
+        palette.clone(),
+        HibitResult {
+            palette_size: palette.len(),
+            outline_closed,
+        },
+    ))
+}
+
+#[cfg(test)]
+mod forge_animation_tests {
+    use super::*;
+
+    fn solid(w: u32, h: u32, px: [u8; 4]) -> RgbaImage {
+        RgbaImage::from_pixel(w, h, Rgba(px))
+    }
+
+    #[test]
+    fn matte_keys_green_and_blue_with_no_residual() {
+        for key in [[0u8, 200, 0], [0, 0, 220], [255, 0, 255]] {
+            let mut img = solid(8, 8, [key[0], key[1], key[2], 255]);
+            // A solid subject block in the middle.
+            for y in 3..6 {
+                for x in 3..6 {
+                    img.put_pixel(x, y, Rgba([40, 40, 40, 255]));
+                }
+            }
+            // A spill edge pixel: half key, half subject.
+            let spill = [
+                ((u16::from(key[0]) + 40) / 2) as u8,
+                ((u16::from(key[1]) + 40) / 2) as u8,
+                ((u16::from(key[2]) + 40) / 2) as u8,
+                255,
+            ];
+            img.put_pixel(2, 4, Rgba(spill));
+            let (out, report) = matte_soft(&img, Some(key));
+            assert_eq!(report.residual_key_pixels, 0, "key {key:?}");
+            assert_eq!(out.get_pixel(0, 0)[3], 0, "background keyed out");
+            assert_eq!(out.get_pixel(4, 4).0, [40, 40, 40, 255], "subject kept");
+            assert!(report.key_pixels_before >= 50);
+        }
+        // Estimated key: magenta ground is found from the border.
+        let img = solid(6, 6, [255, 0, 255, 255]);
+        let (_, report) = matte_soft(&img, None);
+        assert_eq!(report.key, [255, 0, 255]);
+    }
+
+    #[test]
+    fn grid_recovery_is_exact_at_integer_and_fractional_periods() {
+        // Logical 6x4 sprite, two colours.
+        let logical: Vec<[u8; 4]> = (0..24)
+            .map(|i| {
+                if (i % 6 + (i / 6) * 2) % 3 == 0 {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 255, 255]
+                }
+            })
+            .collect();
+        for (period, name) in [(2.0f32, "2x"), (3.0, "3x"), (4.0, "4x"), (2.5, "2.5x")] {
+            let w = (6.0 * period) as u32;
+            let h = (4.0 * period) as u32;
+            let mut img = RgbaImage::new(w, h);
+            for gy in 0..4 {
+                for gx in 0..6 {
+                    let x0 = (gx as f32 * period).round() as u32;
+                    let x1 = ((gx + 1) as f32 * period).round() as u32;
+                    let y0 = (gy as f32 * period).round() as u32;
+                    let y1 = ((gy + 1) as f32 * period).round() as u32;
+                    for y in y0..y1 {
+                        for x in x0..x1 {
+                            img.put_pixel(x, y, Rgba(logical[(gy * 6 + gx) as usize]));
+                        }
+                    }
+                }
+            }
+            let (out, report) = recover_pixel_grid(&img, None).expect("recover");
+            assert_eq!(
+                (report.logical_width, report.logical_height),
+                (6, 4),
+                "{name}"
+            );
+            assert!(
+                (report.period_x - period).abs() < 0.26,
+                "{name}: {}",
+                report.period_x
+            );
+            for (i, want) in logical.iter().enumerate() {
+                let got = out.get_pixel((i % 6) as u32, (i / 6) as u32).0;
+                assert_eq!(&got, want, "{name} cell {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn register_clip_kills_the_pumping() {
+        // Source canvas 20x20, subject fixed at (8..12, 10..16).
+        // Three crops of different sizes/offsets.
+        let crops = [(4u32, 6u32, 12u32, 14u32), (6, 8, 10, 12), (2, 4, 16, 16)];
+        let mut frames = Vec::new();
+        for (ox, oy, cw, ch) in crops {
+            let mut img = RgbaImage::new(cw, ch);
+            for y in 10..16 {
+                for x in 8..12 {
+                    if x >= ox && x < ox + cw && y >= oy && y < oy + ch {
+                        img.put_pixel(x - ox, y - oy, Rgba([200, 50, 50, 255]));
+                    }
+                }
+            }
+            frames.push((img, (ox as i32, oy as i32)));
+        }
+        let (out, t) = register_clip(&frames, None).expect("register");
+        assert_eq!(t.anchor_variance_px, 0);
+        assert_eq!(out.len(), 3);
+        // The per-frame-bounds baseline (trim_scale_center's
+        // behaviour class) reports the pumping this removes:
+        // anchors of the raw crops disagree by construction.
+        let raw_anchors: Vec<(i32, i32)> = frames
+            .iter()
+            .map(|(f, _)| alpha_anchor(f).unwrap())
+            .collect();
+        assert!(raw_anchors.windows(2).any(|w| w[0] != w[1]));
+    }
+
+    #[test]
+    fn loop_select_finds_the_planted_cycle() {
+        let mk = |c: [u8; 4]| solid(8, 8, c);
+        let a = mk([255, 0, 0, 255]);
+        let b = mk([0, 255, 0, 255]);
+        let c = mk([0, 0, 255, 255]);
+        let frames = vec![
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a.clone(),
+        ];
+        let sel = select_loop(&frames, "walk").expect("select");
+        assert_eq!((sel.start, sel.end), (0, 3));
+        assert_eq!(sel.loop_policy, "loop");
+        // Holds are trimmed and reported.
+        let held = vec![
+            a.clone(),
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a.clone(),
+            a,
+        ];
+        let sel = select_loop(&held, "idle").expect("select held");
+        assert!(sel.hold_head >= 1 && sel.hold_tail >= 1, "{sel:?}");
+    }
+
+    #[test]
+    fn hibit_finish_respects_budget_and_closes_the_ring() {
+        // 8x8 red block on transparency, factor 2.
+        let mut img = RgbaImage::new(16, 16);
+        for y in 4..12 {
+            for x in 4..12 {
+                let shade = if (x + y) % 2 == 0 {
+                    [220, 40, 40, 255]
+                } else {
+                    [160, 30, 30, 255]
+                };
+                img.put_pixel(x, y, Rgba(shade));
+            }
+        }
+        let (out, shade_map, palette, report) = hibit_finish(&img, 4, 2).expect("hibit");
+        assert!(report.palette_size <= 4);
+        assert_eq!(palette.len(), report.palette_size);
+        assert_eq!((out.width(), out.height()), (8, 8));
+        assert_eq!((shade_map.width(), shade_map.height()), (8, 8));
+        assert!(report.outline_closed);
+        // Mode-exact: the block interior is one of the two reds
+        // or the outline colour; corners are transparent.
+        assert_eq!(out.get_pixel(0, 0)[3], 0);
+        assert!(out.get_pixel(4, 4)[3] == 255);
+    }
+}

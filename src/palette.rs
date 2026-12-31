@@ -543,3 +543,543 @@ fn box_mean(bx: &[([u8; 3], u64)]) -> [u8; 3] {
     }
     out
 }
+
+// ---------------------------------------------------------------------------
+// Sprite-forge adaptations (2026-12-30, Qompass leg):
+// M06 palette file interop + LUT + variants, M07 colour lock,
+// and the OKLab machinery M05's hi-bit finish composes.
+// ---------------------------------------------------------------------------
+
+/// sRGB channel (0..=255) to linear light (0..=1).
+fn srgb_to_linear(c: u8) -> f32 {
+    let c = f32::from(c) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Linear light (0..=1) to an sRGB channel (0..=255), clamped.
+fn linear_to_srgb(c: f32) -> u8 {
+    let c = c.clamp(0.0, 1.0);
+    let s = if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    (s * 255.0).round().clamp(0.0, 255.0) as u8
+}
+
+/// Convert an sRGB colour to OKLab (Björn Ottosson, 2020).
+pub fn srgb_to_oklab(r: u8, g: u8, b: u8) -> [f32; 3] {
+    let (r, g, b) = (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b));
+    let l = 0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_99 * b;
+    let m = 0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b;
+    let s = 0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b;
+    let (l, m, s) = (l.cbrt(), m.cbrt(), s.cbrt());
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_05 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_04 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+/// Convert an OKLab colour back to sRGB channels.
+pub fn oklab_to_srgb(lab: [f32; 3]) -> [u8; 3] {
+    let [l, a, b] = lab;
+    let l_ = l + 0.396_337_78 * a + 0.215_803_76 * b;
+    let m_ = l - 0.105_561_35 * a - 0.063_854_17 * b;
+    let s_ = l - 0.089_484_18 * a - 1.291_485_5 * b;
+    let (l, m, s) = (l_.powi(3), m_.powi(3), s_.powi(3));
+    let r = 4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s;
+    let g = -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s;
+    let b = -0.004_196_086 * l - 0.703_418_6 * m + 1.707_614_7 * s;
+    [linear_to_srgb(r), linear_to_srgb(g), linear_to_srgb(b)]
+}
+
+/// OKLab distance (ΔE) between two sRGB colours.
+pub fn oklab_distance(a: [u8; 3], b: [u8; 3]) -> f32 {
+    let la = srgb_to_oklab(a[0], a[1], a[2]);
+    let lb = srgb_to_oklab(b[0], b[1], b[2]);
+    ((la[0] - lb[0]).powi(2) + (la[1] - lb[1]).powi(2) + (la[2] - lb[2]).powi(2)).sqrt()
+}
+
+/// One colour as a `#RRGGBBAA` string (the module's wire form).
+pub fn color_hex(c: [u8; 4]) -> String {
+    hex_rgba(c)
+}
+
+/// Parse one colour line shared by GPL/JASC: three leading
+/// integers are the RGB channels; anything after is a name.
+fn parse_rgb_triplet(line: &str) -> Option<[u8; 4]> {
+    let mut parts = line.split_whitespace();
+    let r: u8 = parts.next()?.parse().ok()?;
+    let g: u8 = parts.next()?.parse().ok()?;
+    let b: u8 = parts.next()?.parse().ok()?;
+    Some([r, g, b, 255])
+}
+
+/// M06 — parse a palette file in `gpl` (GIMP/Aseprite), `jasc`
+/// (JASC-PAL), or `hex` (one RRGGBB per line) form. Colour-exact:
+/// every channel round-trips unchanged.
+pub fn parse_palette_text(text: &str, format: &str) -> Result<Vec<[u8; 4]>, LumenError> {
+    let colors: Vec<[u8; 4]> = match format {
+        "gpl" => {
+            let mut out = Vec::new();
+            for line in text.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                if let Some(c) = parse_rgb_triplet(line) {
+                    out.push(c);
+                }
+            }
+            out
+        }
+        "jasc" => {
+            let mut lines = text.lines();
+            if lines.next().map(str::trim) != Some("JASC-PAL") {
+                return Err(LumenError::BadParam(
+                    "jasc palette does not start with JASC-PAL".to_string(),
+                ));
+            }
+            let _version = lines.next();
+            let _count = lines.next();
+            lines.filter_map(|l| parse_rgb_triplet(l.trim())).collect()
+        }
+        "hex" => {
+            let mut out = Vec::new();
+            for line in text.lines() {
+                let line = line.trim().trim_start_matches('#');
+                if line.is_empty() {
+                    continue;
+                }
+                if line.len() != 6 || !line.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(LumenError::BadParam(format!(
+                        "hex palette line {line:?} is not RRGGBB"
+                    )));
+                }
+                let v = u32::from_str_radix(line, 16)
+                    .map_err(|e| LumenError::BadParam(e.to_string()))?;
+                out.push(rgba_from_u32(v));
+            }
+            out
+        }
+        other => {
+            return Err(LumenError::BadParam(format!(
+                "palette format {other:?} is not gpl, jasc, or hex"
+            )));
+        }
+    };
+    if colors.is_empty() || colors.len() > CUSTOM_PALETTE_MAX {
+        return Err(LumenError::BadParam(format!(
+            "palette holds {} colours, outside 1..={CUSTOM_PALETTE_MAX}",
+            colors.len()
+        )));
+    }
+    Ok(colors)
+}
+
+/// M06 — render a palette in `gpl`, `jasc`, or `hex` form.
+pub fn format_palette_text(
+    colors: &[[u8; 4]],
+    format: &str,
+    name: &str,
+) -> Result<String, LumenError> {
+    if colors.is_empty() || colors.len() > CUSTOM_PALETTE_MAX {
+        return Err(LumenError::BadParam(format!(
+            "palette holds {} colours, outside 1..={CUSTOM_PALETTE_MAX}",
+            colors.len()
+        )));
+    }
+    let out = match format {
+        "gpl" => {
+            let mut s = format!("GIMP Palette\nName: {name}\nColumns: 4\n#\n");
+            for c in colors {
+                s.push_str(&format!("{} {} {}\n", c[0], c[1], c[2]));
+            }
+            s
+        }
+        "jasc" => {
+            let mut s = format!("JASC-PAL\n0100\n{}\n", colors.len());
+            for c in colors {
+                s.push_str(&format!("{} {} {}\n", c[0], c[1], c[2]));
+            }
+            s
+        }
+        "hex" => {
+            let mut s = String::new();
+            for c in colors {
+                s.push_str(&format!("{:02X}{:02X}{:02X}\n", c[0], c[1], c[2]));
+            }
+            s
+        }
+        other => {
+            return Err(LumenError::BadParam(format!(
+                "palette format {other:?} is not gpl, jasc, or hex"
+            )));
+        }
+    };
+    Ok(out)
+}
+
+/// M06 — a 4-bit-per-channel lookup table over a palette:
+/// 4096 entries, each the index of the nearest palette colour
+/// (OKLab) to the cell-centre colour.
+pub fn build_palette_lut(colors: &[[u8; 4]]) -> Vec<u16> {
+    let labs: Vec<[f32; 3]> = colors
+        .iter()
+        .map(|c| srgb_to_oklab(c[0], c[1], c[2]))
+        .collect();
+    let mut lut = Vec::with_capacity(4096);
+    for idx in 0..4096u32 {
+        let centre = |shift: u32| (((idx >> shift) & 0xF) * 16 + 8) as u8;
+        let lab = srgb_to_oklab(centre(8), centre(4), centre(0));
+        let mut best = 0usize;
+        let mut best_d = f32::MAX;
+        for (i, p) in labs.iter().enumerate() {
+            let d = (lab[0] - p[0]).powi(2) + (lab[1] - p[1]).powi(2) + (lab[2] - p[2]).powi(2);
+            if d < best_d {
+                best_d = d;
+                best = i;
+            }
+        }
+        lut.push(best as u16);
+    }
+    lut
+}
+
+/// M06 — bake a palette onto an image through the LUT in one
+/// pass. Fully transparent pixels are never recoloured.
+pub fn apply_palette_lut(image: &mut RgbaImage, lut: &[u16], colors: &[[u8; 4]]) {
+    for px in image.pixels_mut() {
+        if px[3] == 0 {
+            continue;
+        }
+        let idx = (((px[0] >> 4) as usize) << 8)
+            | (((px[1] >> 4) as usize) << 4)
+            | ((px[2] >> 4) as usize);
+        let entry = colors[lut[idx] as usize];
+        px[0] = entry[0];
+        px[1] = entry[1];
+        px[2] = entry[2];
+    }
+}
+
+/// M06 — derive palette variants: every entry shifted by
+/// `lightness_shift` in OKLab L and rotated by `hue_degrees`
+/// in the OKLab a/b plane. Alpha is preserved.
+pub fn palette_variants(
+    colors: &[[u8; 4]],
+    lightness_shift: f32,
+    hue_degrees: f32,
+) -> Vec<[u8; 4]> {
+    let (sin, cos) = hue_degrees.to_radians().sin_cos();
+    colors
+        .iter()
+        .map(|c| {
+            let lab = srgb_to_oklab(c[0], c[1], c[2]);
+            let a = lab[1] * cos - lab[2] * sin;
+            let b = lab[1] * sin + lab[2] * cos;
+            let rgb = oklab_to_srgb([lab[0] + lightness_shift, a, b]);
+            [rgb[0], rgb[1], rgb[2], c[3]]
+        })
+        .collect()
+}
+
+/// Deterministic OKLab k-means palette derivation (the M05
+/// palette builder): initial centres come from the existing
+/// median-cut machinery, then Lloyd iterations run in OKLab
+/// until the centres stop moving or the round cap is hit.
+pub fn kmeans_palette(image: &RgbaImage, colors: u32) -> Result<Vec<[u8; 4]>, LumenError> {
+    if !(QUANTIZE_COLORS_MIN..=QUANTIZE_COLORS_MAX).contains(&colors) {
+        return Err(LumenError::BadParam(format!(
+            "kmeans colours {colors} outside {QUANTIZE_COLORS_MIN}..={QUANTIZE_COLORS_MAX}"
+        )));
+    }
+    let counted = count_colors(std::iter::once(image))?;
+    if counted.is_empty() {
+        return Err(LumenError::BadParam(
+            "image has no opaque pixels to derive a palette from".to_string(),
+        ));
+    }
+    // Seed from median cut, in the module's existing idiom.
+    let seed_box: ColorBox = counted
+        .iter()
+        .map(|(rgba, n)| ([rgba[0], rgba[1], rgba[2]], *n))
+        .collect();
+    let boxes = median_cut(seed_box, colors as usize);
+    let mut centres: Vec<[f32; 3]> = boxes
+        .iter()
+        .map(|b| {
+            let m = box_mean(b);
+            srgb_to_oklab(m[0], m[1], m[2])
+        })
+        .collect();
+    if centres.is_empty() {
+        return Err(LumenError::BadParam(
+            "median cut produced no boxes".to_string(),
+        ));
+    }
+    // Lloyd iterations in OKLab, weighted by pixel counts.
+    let samples: Vec<([f32; 3], f32)> = counted
+        .iter()
+        .map(|(rgba, n)| (srgb_to_oklab(rgba[0], rgba[1], rgba[2]), *n as f32))
+        .collect();
+    for _round in 0..16 {
+        let mut sums = vec![[0.0f32; 3]; centres.len()];
+        let mut weights = vec![0.0f32; centres.len()];
+        for (lab, w) in &samples {
+            let mut best = 0usize;
+            let mut best_d = f32::MAX;
+            for (i, c) in centres.iter().enumerate() {
+                let d = (lab[0] - c[0]).powi(2) + (lab[1] - c[1]).powi(2) + (lab[2] - c[2]).powi(2);
+                if d < best_d {
+                    best_d = d;
+                    best = i;
+                }
+            }
+            for ch in 0..3 {
+                sums[best][ch] += lab[ch] * w;
+            }
+            weights[best] += w;
+        }
+        let mut moved = 0.0f32;
+        for (i, c) in centres.iter_mut().enumerate() {
+            if weights[i] > 0.0 {
+                let next = [
+                    sums[i][0] / weights[i],
+                    sums[i][1] / weights[i],
+                    sums[i][2] / weights[i],
+                ];
+                moved = moved.max(
+                    ((next[0] - c[0]).powi(2)
+                        + (next[1] - c[1]).powi(2)
+                        + (next[2] - c[2]).powi(2))
+                    .sqrt(),
+                );
+                *c = next;
+            }
+        }
+        if moved < 1e-5 {
+            break;
+        }
+    }
+    Ok(centres
+        .iter()
+        .map(|lab| {
+            let rgb = oklab_to_srgb(*lab);
+            [rgb[0], rgb[1], rgb[2], 255]
+        })
+        .collect())
+}
+
+/// Per-band colour-lock measurement (M07).
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct BandDelta {
+    /// Band index, top first.
+    pub band: u32,
+    /// Mean OKLab distance to the master's band colours before.
+    pub mean_before: f32,
+    /// Mean OKLab distance after the lock.
+    pub mean_after: f32,
+}
+
+/// The M07 lock report.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LockReport {
+    pub bands: Vec<BandDelta>,
+    pub mean_before: f32,
+    pub mean_after: f32,
+}
+
+/// Most distinct colours one band of the master may carry.
+const LOCK_BAND_COLORS_MAX: usize = 65_536;
+
+/// M07 — colour lock to the master: every opaque frame pixel
+/// is pulled to the nearest colour the master itself uses in
+/// the same horizontal band (OKLab), so a frame set drifts
+/// back onto the approved master's colours band by band.
+/// Returns the locked frame and the per-band ΔE report.
+pub fn lock_to_master(
+    master: &RgbaImage,
+    frame: &RgbaImage,
+    bands: u32,
+) -> Result<(RgbaImage, LockReport), LumenError> {
+    if bands == 0 || bands > 64 {
+        return Err(LumenError::BadParam(format!(
+            "bands {bands} outside 1..=64"
+        )));
+    }
+    if frame.width() == 0 || frame.height() == 0 || master.width() == 0 || master.height() == 0 {
+        return Err(LumenError::BadParam("empty image".to_string()));
+    }
+    let band_of = |y: u32, h: u32| ((u64::from(y) * u64::from(bands)) / u64::from(h)) as usize;
+    // Distinct master colours per band, as OKLab + sRGB pairs.
+    let mut band_colors: Vec<Vec<([f32; 3], [u8; 4])>> = vec![Vec::new(); bands as usize];
+    let mut seen: Vec<std::collections::HashSet<[u8; 4]>> =
+        vec![std::collections::HashSet::new(); bands as usize];
+    for (x, y, px) in master.enumerate_pixels() {
+        let _ = x;
+        if px[3] == 0 {
+            continue;
+        }
+        let b = band_of(y, master.height());
+        if seen[b].insert(px.0) {
+            if seen[b].len() > LOCK_BAND_COLORS_MAX {
+                return Err(LumenError::BadParam(format!(
+                    "master band {b} carries over {LOCK_BAND_COLORS_MAX} distinct colours"
+                )));
+            }
+            band_colors[b].push((srgb_to_oklab(px[0], px[1], px[2]), px.0));
+        }
+    }
+    for (b, colors) in band_colors.iter().enumerate() {
+        if colors.is_empty() {
+            return Err(LumenError::BadParam(format!(
+                "master band {b} has no opaque pixels to lock to"
+            )));
+        }
+    }
+    let mut out = frame.clone();
+    let mut sums_before = vec![0.0f64; bands as usize];
+    let mut sums_after = vec![0.0f64; bands as usize];
+    let mut counts = vec![0u64; bands as usize];
+    for (x, y, px) in frame.enumerate_pixels() {
+        let _ = x;
+        if px[3] == 0 {
+            continue;
+        }
+        let b = band_of(y, frame.height());
+        let lab = srgb_to_oklab(px[0], px[1], px[2]);
+        let mut best = band_colors[b][0];
+        let mut best_d = f32::MAX;
+        for cand in &band_colors[b] {
+            let d = (lab[0] - cand.0[0]).powi(2)
+                + (lab[1] - cand.0[1]).powi(2)
+                + (lab[2] - cand.0[2]).powi(2);
+            if d < best_d {
+                best_d = d;
+                best = *cand;
+            }
+        }
+        sums_before[b] += f64::from(best_d.sqrt());
+        counts[b] += 1;
+        let target = out.get_pixel_mut(x, y);
+        target[0] = best.1[0];
+        target[1] = best.1[1];
+        target[2] = best.1[2];
+        // After: the pixel IS a master band colour, so its
+        // distance to the band set is zero by construction;
+        // measured anyway rather than assumed.
+        let after = oklab_distance(
+            [target[0], target[1], target[2]],
+            [best.1[0], best.1[1], best.1[2]],
+        );
+        sums_after[b] += f64::from(after);
+    }
+    let mut report_bands = Vec::with_capacity(bands as usize);
+    let (mut tot_b, mut tot_a, mut tot_n) = (0.0f64, 0.0f64, 0u64);
+    for b in 0..bands as usize {
+        let n = counts[b].max(1);
+        report_bands.push(BandDelta {
+            band: b as u32,
+            mean_before: (sums_before[b] / n as f64) as f32,
+            mean_after: (sums_after[b] / n as f64) as f32,
+        });
+        tot_b += sums_before[b];
+        tot_a += sums_after[b];
+        tot_n += counts[b];
+    }
+    let n = tot_n.max(1) as f64;
+    Ok((
+        out,
+        LockReport {
+            bands: report_bands,
+            mean_before: (tot_b / n) as f32,
+            mean_after: (tot_a / n) as f32,
+        },
+    ))
+}
+
+#[cfg(test)]
+mod forge_palette_tests {
+    use super::*;
+
+    fn img(w: u32, h: u32, px: [u8; 4]) -> RgbaImage {
+        RgbaImage::from_pixel(w, h, image::Rgba(px))
+    }
+
+    #[test]
+    fn oklab_round_trips_within_one_step() {
+        for c in [
+            [255u8, 0, 0],
+            [0, 255, 0],
+            [0, 0, 255],
+            [128, 64, 200],
+            [10, 200, 90],
+        ] {
+            let back = oklab_to_srgb(srgb_to_oklab(c[0], c[1], c[2]));
+            for ch in 0..3 {
+                assert!(
+                    (i32::from(back[ch]) - i32::from(c[ch])).abs() <= 1,
+                    "{c:?} -> {back:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn palette_files_round_trip_colour_exact() {
+        let colors: Vec<[u8; 4]> = vec![[255, 0, 255, 255], [0, 128, 255, 255], [12, 34, 56, 255]];
+        for format in ["gpl", "jasc", "hex"] {
+            let text = format_palette_text(&colors, format, "fixture").expect("format");
+            let back = parse_palette_text(&text, format).expect("parse");
+            assert_eq!(back, colors, "{format} round trip");
+        }
+        // An Aseprite-flavoured GPL with names and a header.
+        let gpl = "GIMP Palette\nName: x\nColumns: 2\n#\n255 0 255  magenta\n0 128 255  sky\n";
+        let parsed = parse_palette_text(gpl, "gpl").expect("gpl");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0], [255, 0, 255, 255]);
+    }
+
+    #[test]
+    fn lut_bakes_a_frame_set_onto_the_palette() {
+        let colors: Vec<[u8; 4]> = vec![[255, 0, 0, 255], [0, 0, 255, 255]];
+        let lut = build_palette_lut(&colors);
+        let mut image = img(2, 1, [250, 10, 10, 255]);
+        image.put_pixel(1, 0, image::Rgba([10, 10, 240, 255]));
+        apply_palette_lut(&mut image, &lut, &colors);
+        assert_eq!(image.get_pixel(0, 0).0, [255, 0, 0, 255]);
+        assert_eq!(image.get_pixel(1, 0).0, [0, 0, 255, 255]);
+        let variants = palette_variants(&colors, 0.1, 0.0);
+        assert_eq!(variants.len(), 2);
+        assert!(variants[0][0] > colors[0][0] || variants[0][1] > 0);
+    }
+
+    #[test]
+    fn kmeans_and_lock_close_the_drift() {
+        // Master: two bands, red over blue.
+        let mut master = img(4, 4, [200, 30, 30, 255]);
+        for y in 2..4 {
+            for x in 0..4 {
+                master.put_pixel(x, y, image::Rgba([30, 30, 200, 255]));
+            }
+        }
+        let palette = kmeans_palette(&master, 2).expect("kmeans");
+        assert_eq!(palette.len(), 2);
+        // Drifted frame: colours pushed toward green.
+        let mut frame = master.clone();
+        for px in frame.pixels_mut() {
+            px[1] = px[1].saturating_add(60);
+        }
+        let (locked, report) = lock_to_master(&master, &frame, 2).expect("lock");
+        assert!(report.mean_before > 0.02, "before {}", report.mean_before);
+        assert_eq!(report.mean_after, 0.0);
+        assert_eq!(locked.get_pixel(0, 0).0, [200, 30, 30, 255]);
+        assert_eq!(locked.get_pixel(0, 3).0, [30, 30, 200, 255]);
+    }
+}

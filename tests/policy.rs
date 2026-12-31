@@ -50,6 +50,16 @@ const REGISTERED: &[&str] = &[
     "engine_session_replay",
     "engine_session_status",
     "engine_step",
+    "sprite_matte",
+    "sprite_grid_recover",
+    "sprite_hibit_finish",
+    "palette_convert",
+    "palette_lock_to_master",
+    "sprite_register_clip",
+    "sprite_loop_select",
+    "qa_sheet_generation",
+    "qa_edit_locality",
+    "export_godot_spriteframes",
 ];
 const STDIO_REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -373,7 +383,7 @@ fn ok_binary_policy_check_passes() {
     let (code, out) = run_cli("check", None);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("PASS every required tool is labeled"));
-    assert!(out.contains("registered tools: 32"));
+    assert!(out.contains("registered tools: 42"));
 }
 
 #[test]

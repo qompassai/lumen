@@ -737,3 +737,299 @@ fn install_sprite_api(lua: &Lua, state: &Layers, width: u32, height: u32) -> mlu
     sprite.set("fill", fill)?;
     lua.globals().set("sprite", sprite)
 }
+
+// ---------------------------------------------------------------------------
+// Sprite-forge adaptations (2026-12-30, Qompass leg): M11
+// generation-side sheet QC and M35 edit locality.
+// ---------------------------------------------------------------------------
+
+/// The M11 sheet-QC report: numeric generation-defect screen.
+/// Numeric QA is not visual approval — it catches the three
+/// named defect classes deterministically before a sheet
+/// reaches a human eye.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct SheetQcReport {
+    /// Key-coloured fringe pixels (semi-transparent or exact
+    /// key colour at alpha > 0).
+    pub spill_pixels: u32,
+    /// Alpha components whose bounds span more than one cell.
+    pub ownership_violations: u32,
+    /// Whether the bottom-band centroid alternates across the
+    /// sheet's cells as a gait should.
+    pub leg_alternation_ok: bool,
+    /// Mean / minimum normalised cross-correlation of alpha
+    /// between consecutive cells (drift measure).
+    pub ncc_mean: f32,
+    pub ncc_min: f32,
+    pub passed: bool,
+}
+
+fn key_dominant(px: [u8; 4]) -> bool {
+    // Magenta or green key dominance: one channel pair high,
+    // the odd channel low.
+    let [r, g, b, a] = px;
+    if a == 0 {
+        return false;
+    }
+    (r > 200 && b > 200 && g < 120) || (g > 200 && r < 120 && b < 120)
+}
+
+/// M11 — generation-side sheet QC over a sprite sheet cut
+/// into `cell_w` x `cell_h` cells: chroma spill, component
+/// ownership (nothing may straddle a cell boundary), leg
+/// alternation on walk sheets, and NCC drift between
+/// consecutive cells.
+pub fn sheet_generation_qc(
+    sheet: &RgbaImage,
+    cell_w: u32,
+    cell_h: u32,
+) -> Result<SheetQcReport, LumenError> {
+    if cell_w == 0 || cell_h == 0 || !sheet.width().is_multiple_of(cell_w) || !sheet.height().is_multiple_of(cell_h) {
+        return Err(LumenError::BadParam(
+            "sheet dimensions must be a whole number of cells".to_string(),
+        ));
+    }
+    let (cols, rows) = (sheet.width() / cell_w, sheet.height() / cell_h);
+    let cells = cols * rows;
+    if !(2..=1024).contains(&cells) {
+        return Err(LumenError::BadParam(format!(
+            "sheet holds {cells} cells, outside 2..=1024"
+        )));
+    }
+    // Spill: key-dominant colour at partial alpha, or an
+    // opaque pixel that is exactly a key colour.
+    let mut spill = 0u32;
+    for px in sheet.pixels() {
+        if key_dominant(px.0) && (px[3] < 255 || px[0] > 250 || px[1] > 250) {
+            spill += 1;
+        }
+    }
+    // Ownership: flood-fill alpha components; a component
+    // whose bounding box crosses a cell boundary is a
+    // violation.
+    let (w, h) = (sheet.width() as usize, sheet.height() as usize);
+    let mut seen = vec![false; w * h];
+    let mut violations = 0u32;
+    for start in 0..w * h {
+        let (sx, sy) = ((start % w) as u32, (start / w) as u32);
+        if seen[start] || sheet.get_pixel(sx, sy)[3] == 0 {
+            seen[start] = true;
+            continue;
+        }
+        seen[start] = true;
+        let mut stack = vec![start];
+        let (mut minx, mut miny, mut maxx, mut maxy) = (w, h, 0usize, 0usize);
+        while let Some(c) = stack.pop() {
+            let (x, y) = (c % w, c / w);
+            minx = minx.min(x);
+            miny = miny.min(y);
+            maxx = maxx.max(x);
+            maxy = maxy.max(y);
+            for (nx, ny) in [
+                (x.wrapping_sub(1), y),
+                (x + 1, y),
+                (x, y.wrapping_sub(1)),
+                (x, y + 1),
+            ] {
+                if nx < w && ny < h && !seen[ny * w + nx] {
+                    seen[ny * w + nx] = true;
+                    if sheet.get_pixel(nx as u32, ny as u32)[3] > 0 {
+                        stack.push(ny * w + nx);
+                    }
+                }
+            }
+        }
+        if (minx / cell_w as usize) != (maxx / cell_w as usize)
+            || (miny / cell_h as usize) != (maxy / cell_h as usize)
+        {
+            violations += 1;
+        }
+    }
+    // Per-cell alpha vectors for NCC + bottom-band centroids
+    // for leg alternation.
+    let cell_alpha = |idx: u32| -> Vec<f32> {
+        let (cx, cy) = ((idx % cols) * cell_w, (idx / cols) * cell_h);
+        let mut v = Vec::with_capacity((cell_w * cell_h) as usize);
+        for y in cy..cy + cell_h {
+            for x in cx..cx + cell_w {
+                v.push(f32::from(sheet.get_pixel(x, y)[3]));
+            }
+        }
+        v
+    };
+    let ncc = |a: &[f32], b: &[f32]| -> f32 {
+        let (ma, mb) = (
+            a.iter().sum::<f32>() / a.len() as f32,
+            b.iter().sum::<f32>() / b.len() as f32,
+        );
+        let (mut num, mut da, mut db) = (0.0f32, 0.0f32, 0.0f32);
+        for (x, y) in a.iter().zip(b.iter()) {
+            num += (x - ma) * (y - mb);
+            da += (x - ma).powi(2);
+            db += (y - mb).powi(2);
+        }
+        if da == 0.0 || db == 0.0 {
+            1.0
+        } else {
+            num / (da.sqrt() * db.sqrt())
+        }
+    };
+    let mut ncc_sum = 0.0f32;
+    let mut ncc_min = f32::MAX;
+    let mut prev: Option<Vec<f32>> = None;
+    let mut centroids: Vec<f32> = Vec::new();
+    for idx in 0..cells {
+        let alpha = cell_alpha(idx);
+        if let Some(p) = &prev {
+            let v = ncc(p, &alpha);
+            ncc_sum += v;
+            ncc_min = ncc_min.min(v);
+        }
+        prev = Some(alpha);
+        // Bottom-quarter centroid of this cell.
+        let (cx0, cy0) = ((idx % cols) * cell_w, (idx / cols) * cell_h);
+        let (mut sw, mut sx) = (0.0f32, 0.0f32);
+        for y in cy0 + cell_h * 3 / 4..cy0 + cell_h {
+            for x in cx0..cx0 + cell_w {
+                let a = f32::from(sheet.get_pixel(x, y)[3]);
+                sw += a;
+                sx += a * (x - cx0) as f32;
+            }
+        }
+        centroids.push(if sw > 0.0 { sx / sw } else { -1.0 });
+    }
+    let pairs = (cells - 1) as f32;
+    let ncc_mean = ncc_sum / pairs;
+    if ncc_min == f32::MAX {
+        ncc_min = 1.0;
+    }
+    // Leg alternation: the bottom-band centroid must move —
+    // at least two distinct positions and no run of 3 equal.
+    let leg_ok = {
+        let distinct: std::collections::HashSet<i32> =
+            centroids.iter().map(|c| (c * 2.0) as i32).collect();
+        let max_run = centroids
+            .windows(3)
+            .filter(|w| (w[0] - w[1]).abs() < 0.5 && (w[1] - w[2]).abs() < 0.5)
+            .count();
+        distinct.len() >= 2 && max_run == 0 && centroids.iter().all(|c| *c >= 0.0)
+    };
+    Ok(SheetQcReport {
+        spill_pixels: spill,
+        ownership_violations: violations,
+        leg_alternation_ok: leg_ok,
+        ncc_mean,
+        ncc_min,
+        passed: spill == 0 && violations == 0 && leg_ok,
+    })
+}
+
+/// The M35 edit-locality report.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LocalityReport {
+    /// Pixels changed inside the allowed region.
+    pub changed_in_region: u32,
+    /// Pixels changed outside it: the failure measure.
+    pub changed_out_of_region: u32,
+    pub passed: bool,
+}
+
+/// M35 — edit locality: a variant must differ from its base
+/// only inside the allowed region (mask alpha > 0). Catches a
+/// single planted out-of-region pixel.
+pub fn edit_locality(
+    base: &RgbaImage,
+    variant: &RgbaImage,
+    mask: &RgbaImage,
+) -> Result<LocalityReport, LumenError> {
+    if base.dimensions() != variant.dimensions() || base.dimensions() != mask.dimensions() {
+        return Err(LumenError::BadParam(
+            "base, variant, and mask must share dimensions".to_string(),
+        ));
+    }
+    let (mut inside, mut outside) = (0u32, 0u32);
+    for ((b, v), m) in base.pixels().zip(variant.pixels()).zip(mask.pixels()) {
+        if b != v {
+            if m[3] > 0 {
+                inside += 1;
+            } else {
+                outside += 1;
+            }
+        }
+    }
+    Ok(LocalityReport {
+        changed_in_region: inside,
+        changed_out_of_region: outside,
+        passed: outside == 0,
+    })
+}
+
+#[cfg(test)]
+mod forge_qa_tests {
+    use image::Rgba;
+
+    use super::*;
+
+    fn sheet_with_walk() -> RgbaImage {
+        // 4 cells of 8x8; a 2x3 block whose bottom position
+        // alternates left/right like a gait.
+        let mut img = RgbaImage::new(32, 8);
+        for cell in 0..4u32 {
+            let bx = cell * 8 + if cell % 2 == 0 { 1 } else { 5 };
+            for y in 2..7 {
+                for x in bx..bx + 2 {
+                    img.put_pixel(x, y, Rgba([90, 160, 90, 255]));
+                }
+            }
+        }
+        img
+    }
+
+    #[test]
+    fn sheet_qc_passes_a_clean_walk_sheet() {
+        let img = sheet_with_walk();
+        let report = sheet_generation_qc(&img, 8, 8).expect("qc");
+        assert_eq!(report.spill_pixels, 0);
+        assert_eq!(report.ownership_violations, 0);
+        assert!(report.leg_alternation_ok);
+        assert!(report.passed, "{report:?}");
+    }
+
+    #[test]
+    fn sheet_qc_catches_planted_defects() {
+        // Spill: a semi-transparent magenta fringe pixel.
+        let mut img = sheet_with_walk();
+        img.put_pixel(0, 0, Rgba([255, 0, 255, 128]));
+        let report = sheet_generation_qc(&img, 8, 8).expect("qc");
+        assert!(report.spill_pixels >= 1);
+        assert!(!report.passed);
+        // Ownership: a bar crossing the cell boundary at x=8.
+        let mut img = sheet_with_walk();
+        for x in 6..10 {
+            img.put_pixel(x, 0, Rgba([10, 10, 10, 255]));
+        }
+        let report = sheet_generation_qc(&img, 8, 8).expect("qc");
+        assert!(report.ownership_violations >= 1, "{report:?}");
+        assert!(!report.passed);
+    }
+
+    #[test]
+    fn edit_locality_catches_one_pixel() {
+        let base = RgbaImage::from_pixel(8, 8, Rgba([10, 20, 30, 255]));
+        let mut mask = RgbaImage::new(8, 8);
+        for y in 0..4 {
+            for x in 0..8 {
+                mask.put_pixel(x, y, Rgba([255, 255, 255, 255]));
+            }
+        }
+        let mut variant = base.clone();
+        variant.put_pixel(2, 2, Rgba([99, 20, 30, 255])); // in region
+        let report = edit_locality(&base, &variant, &mask).expect("locality");
+        assert!(report.passed);
+        assert_eq!(report.changed_in_region, 1);
+        variant.put_pixel(7, 7, Rgba([99, 20, 30, 255])); // out of region
+        let report = edit_locality(&base, &variant, &mask).expect("locality");
+        assert!(!report.passed);
+        assert_eq!(report.changed_out_of_region, 1);
+    }
+}

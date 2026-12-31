@@ -55,6 +55,7 @@ use clap::{Parser, Subcommand};
 use lumen::cli::{self, CLI_DEFAULT_HEIGHT, CLI_DEFAULT_WIDTH};
 use lumen::engine::eval::EngineSession;
 use lumen::engine::rig::Rig;
+use lumen::forge;
 use lumen::generation::{
     self, GenerationLane, GenerationSetup,
     service::{Img2ImgRequest, ModelsRequest, Txt2ImgRequest},
@@ -196,6 +197,11 @@ enum Command {
     RunWave {
         #[command(subcommand)]
         action: RunWaveAction,
+    },
+    /// Sprite-forge operations (CLI faces of the forge tools).
+    Forge {
+        #[command(subcommand)]
+        action: ForgeAction,
     },
     /// Probe a Bevy Remote Protocol endpoint (CLI face of bevy_discover).
     Discover {
@@ -445,6 +451,119 @@ enum IngestAction {
         /// Clip frame-rate denominator.
         #[arg(long)]
         rate_den: u64,
+    },
+}
+
+/// CLI faces of the ten sprite-forge tools (2026-12-30).
+#[derive(Subcommand)]
+enum ForgeAction {
+    /// Soft-matte a chroma-key sprite (sprite_matte).
+    Matte {
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        output: String,
+        /// Key colour RRGGBB; estimated from the border when omitted.
+        #[arg(long)]
+        key: Option<String>,
+    },
+    /// Recover a fake pixel grid to a true 1x sprite (sprite_grid_recover).
+    GridRecover {
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        output: String,
+        /// Locked palette colour RRGGBB (repeatable).
+        #[arg(long)]
+        palette: Vec<String>,
+    },
+    /// Hi-bit finish with shade map (sprite_hibit_finish).
+    HibitFinish {
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        output: String,
+        #[arg(long)]
+        shade_output: String,
+        #[arg(long)]
+        colors: u32,
+        #[arg(long)]
+        factor: u32,
+    },
+    /// Convert a palette file between gpl/jasc/hex (palette_convert).
+    PaletteConvert {
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        input_format: String,
+        #[arg(long)]
+        output: String,
+        #[arg(long)]
+        output_format: String,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Colour-lock frames to a master still (palette_lock_to_master).
+    PaletteLock {
+        #[arg(long)]
+        master: String,
+        /// Frame PNG path (repeatable).
+        #[arg(long)]
+        input: Vec<String>,
+        #[arg(long)]
+        output_dir: String,
+        #[arg(long)]
+        bands: Option<u32>,
+    },
+    /// Register a cropped clip under one fixed transform (sprite_register_clip).
+    RegisterClip {
+        /// Frame PNG path (repeatable, clip order).
+        #[arg(long)]
+        input: Vec<String>,
+        /// Crop origin "x,y" in source space (repeatable, aligns with --input).
+        #[arg(long)]
+        origin: Vec<String>,
+        /// Target anchor "x,y"; frame 1's anchor stays put when omitted.
+        #[arg(long)]
+        target_anchor: Option<String>,
+        #[arg(long)]
+        output_dir: String,
+    },
+    /// Select a gait loop span (sprite_loop_select).
+    LoopSelect {
+        /// Frame PNG path (repeatable, clip order).
+        #[arg(long)]
+        input: Vec<String>,
+        /// walk | idle | hover | attack | generic.
+        #[arg(long)]
+        class: String,
+    },
+    /// Generation-side sheet QC (qa_sheet_generation).
+    SheetQc {
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        cell_width: u32,
+        #[arg(long)]
+        cell_height: u32,
+    },
+    /// Edit locality against a mask (qa_edit_locality).
+    EditLocality {
+        #[arg(long)]
+        base: String,
+        #[arg(long)]
+        variant: String,
+        #[arg(long)]
+        mask: String,
+    },
+    /// Godot SpriteFrames export (export_godot_spriteframes).
+    Spriteframes {
+        #[arg(long)]
+        doc: String,
+        #[arg(long)]
+        output: String,
+        #[arg(long)]
+        texture: String,
     },
 }
 
@@ -1258,6 +1377,92 @@ fn validate_atlas_face(root: &Path, path: &str) -> Result<String, String> {
     }
 }
 
+// Sprite-forge faces (2026-12-30): one wrapper per forge face,
+// shared by the MCP tools below and the `lumen forge ...` CLI
+// group (dual-face, rewrite #5).
+
+fn forge_matte_face(root: &Path, req: forge::MatteRequest) -> Result<String, String> {
+    match forge::matte_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_grid_face(root: &Path, req: forge::GridRecoverRequest) -> Result<String, String> {
+    match forge::grid_recover_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_hibit_face(root: &Path, req: forge::HibitRequest) -> Result<String, String> {
+    match forge::hibit_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_palette_convert_face(
+    root: &Path,
+    req: forge::PaletteConvertRequest,
+) -> Result<String, String> {
+    match forge::palette_convert_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_palette_lock_face(root: &Path, req: forge::PaletteLockRequest) -> Result<String, String> {
+    match forge::palette_lock_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_register_clip_face(
+    root: &Path,
+    req: forge::RegisterClipRequest,
+) -> Result<String, String> {
+    match forge::register_clip_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_loop_select_face(root: &Path, req: forge::LoopSelectRequest) -> Result<String, String> {
+    match forge::loop_select_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_sheet_qc_face(root: &Path, req: forge::SheetQcRequest) -> Result<String, String> {
+    match forge::sheet_qc_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_edit_locality_face(
+    root: &Path,
+    req: forge::EditLocalityRequest,
+) -> Result<String, String> {
+    match forge::edit_locality_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
+fn forge_spriteframes_face(
+    root: &Path,
+    req: lumen::export::ExportGodotSpriteFramesRequest,
+) -> Result<String, String> {
+    match forge::spriteframes_face(root, req) {
+        Ok(v) => Ok(ok_json(&v)),
+        Err(e) => Err(err_json(e)),
+    }
+}
+
 async fn discover_face(endpoint: Option<&str>) -> Result<String, String> {
     match bevy_discover(endpoint).await {
         Ok(d) => Ok(ok_json(&d)),
@@ -1402,6 +1607,131 @@ impl Lumen {
             Err(e) => return err_json(e),
         };
         validate_atlas_face(&root, &req.path).unwrap_or_else(|rendered| rendered)
+    }
+
+    // Sprite-forge tools (2026-12-30): the forge faces above,
+    // one tool each, CLI twins under `lumen forge ...`.
+
+    #[tool(
+        description = "Soft-matte a chroma-key sprite: smoothstep alpha ramp on key distance, un-premultiply, and despill. Key is RRGGBB or estimated from the border. Returns the matte report (key, key pixels before, residual key pixels after, soft-edge pixels)."
+    )]
+    fn sprite_matte(&self, Parameters(req): Parameters<forge::MatteRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_matte_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Recover a generated picture's fake pixel grid: fit the run-boundary lattice per axis (integer and non-integer periods) and resample to the true 1x sprite by per-cell mode, optionally mapped to a locked palette first. Returns the measured periods, offsets, and logical size."
+    )]
+    fn sprite_grid_recover(
+        &self,
+        Parameters(req): Parameters<forge::GridRecoverRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_grid_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Hi-bit finish: derive a k-means palette (OKLab) within the colour budget, mode-downsample by the factor, close a 1px outline ring with the darkest palette entry, and emit a palette-index shade map beside the finished sprite."
+    )]
+    fn sprite_hibit_finish(&self, Parameters(req): Parameters<forge::HibitRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_hibit_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Convert a palette file between gpl, jasc, and hex text forms, colour-exact in both directions (the formats carry RGB only; alpha is written opaque)."
+    )]
+    fn palette_convert(&self, Parameters(req): Parameters<forge::PaletteConvertRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_palette_convert_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Colour-lock frames to a master still: per horizontal band, each frame pixel takes the nearest same-band master colour in OKLab. Returns the set mean colour drift (delta E) before and after; after is zero by construction."
+    )]
+    fn palette_lock_to_master(
+        &self,
+        Parameters(req): Parameters<forge::PaletteLockRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_palette_lock_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Register an arbitrarily-cropped clip under one fixed transform: frames plus their crop origins in the shared source space, one global translation from frame 1's ground-contact anchor, union canvas out. Returns the transform and the measured residual anchor variance (the pumping measure)."
+    )]
+    fn sprite_register_clip(
+        &self,
+        Parameters(req): Parameters<forge::RegisterClipRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_register_clip_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Select a gait loop from raw frames: hold-head/hold-tail trim, then the best-matching (start, end) loop span for the class (walk, idle, hover, attack, generic). Loop policy is always loop; ping-pong is never emitted."
+    )]
+    fn sprite_loop_select(&self, Parameters(req): Parameters<forge::LoopSelectRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_loop_select_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Generation-side sheet QC: chroma spill pixels, alpha components straddling cell boundaries (ownership), leg alternation on the bottom band, and NCC drift between consecutive cells. Numeric screen only; not visual approval."
+    )]
+    fn qa_sheet_generation(&self, Parameters(req): Parameters<forge::SheetQcRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_sheet_qc_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Edit locality: count pixels where the variant differs from the base inside the mask (alpha > 0) and outside it. Passes only when the out-of-region count is zero."
+    )]
+    fn qa_edit_locality(&self, Parameters(req): Parameters<forge::EditLocalityRequest>) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_edit_locality_face(&root, req).unwrap_or_else(|rendered| rendered)
+    }
+
+    #[tool(
+        description = "Export a sprite document as a Godot 4 SpriteFrames .tres: one animation per tag (or one default animation), frame durations exact at the fixed 100 fps speed, AtlasTexture regions over the frame strip."
+    )]
+    fn export_godot_spriteframes(
+        &self,
+        Parameters(req): Parameters<lumen::export::ExportGodotSpriteFramesRequest>,
+    ) -> String {
+        let root = match project_root() {
+            Ok(root) => root,
+            Err(e) => return err_json(e),
+        };
+        forge_spriteframes_face(&root, req).unwrap_or_else(|rendered| rendered)
     }
 
     #[tool(
@@ -2369,6 +2699,166 @@ fn policy_replay() -> i32 {
 
 /// CLI runner for the `run-wave` face group: reads each document
 /// file as raw text and runs the shared declaration faces.
+
+/// CLI runner for the `forge` face group: same faces as the
+/// forge MCP tools, flags in place of the JSON requests.
+fn run_cli_forge(action: ForgeAction) -> i32 {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(e) => return print_face(Err(err_json(e))),
+    };
+    let pair = |s: &str| -> Result<(i64, i64), String> {
+        let mut it = s.split(',');
+        let x = it
+            .next()
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .ok_or_else(|| format!("bad pair {s:?}"))?;
+        let y = it
+            .next()
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .ok_or_else(|| format!("bad pair {s:?}"))?;
+        Ok((x, y))
+    };
+    match action {
+        ForgeAction::Matte { input, output, key } => print_face(forge_matte_face(
+            &root,
+            forge::MatteRequest { input, output, key },
+        )),
+        ForgeAction::GridRecover {
+            input,
+            output,
+            palette,
+        } => print_face(forge_grid_face(
+            &root,
+            forge::GridRecoverRequest {
+                input,
+                output,
+                palette: if palette.is_empty() {
+                    None
+                } else {
+                    Some(palette)
+                },
+            },
+        )),
+        ForgeAction::HibitFinish {
+            input,
+            output,
+            shade_output,
+            colors,
+            factor,
+        } => print_face(forge_hibit_face(
+            &root,
+            forge::HibitRequest {
+                input,
+                output,
+                shade_output,
+                colors,
+                factor,
+            },
+        )),
+        ForgeAction::PaletteConvert {
+            input,
+            input_format,
+            output,
+            output_format,
+            name,
+        } => print_face(forge_palette_convert_face(
+            &root,
+            forge::PaletteConvertRequest {
+                input,
+                input_format,
+                output,
+                output_format,
+                name,
+            },
+        )),
+        ForgeAction::PaletteLock {
+            master,
+            input,
+            output_dir,
+            bands,
+        } => print_face(forge_palette_lock_face(
+            &root,
+            forge::PaletteLockRequest {
+                master,
+                inputs: input,
+                output_dir,
+                bands,
+            },
+        )),
+        ForgeAction::RegisterClip {
+            input,
+            origin,
+            target_anchor,
+            output_dir,
+        } => {
+            let origins: Result<Vec<[i32; 2]>, String> = origin
+                .iter()
+                .map(|s| pair(s).map(|(x, y)| [x as i32, y as i32]))
+                .collect();
+            let anchor: Result<Option<[u32; 2]>, String> = match &target_anchor {
+                None => Ok(None),
+                Some(s) => pair(s).map(|(x, y)| Some([x as u32, y as u32])),
+            };
+            match (origins, anchor) {
+                (Ok(origins), Ok(target_anchor)) => print_face(forge_register_clip_face(
+                    &root,
+                    forge::RegisterClipRequest {
+                        inputs: input,
+                        origins,
+                        target_anchor,
+                        output_dir,
+                    },
+                )),
+                (Err(e), _) | (_, Err(e)) => print_face(Err(err_json(e))),
+            }
+        }
+        ForgeAction::LoopSelect { input, class } => print_face(forge_loop_select_face(
+            &root,
+            forge::LoopSelectRequest {
+                inputs: input,
+                class,
+            },
+        )),
+        ForgeAction::SheetQc {
+            input,
+            cell_width,
+            cell_height,
+        } => print_face(forge_sheet_qc_face(
+            &root,
+            forge::SheetQcRequest {
+                input,
+                cell_width,
+                cell_height,
+            },
+        )),
+        ForgeAction::EditLocality {
+            base,
+            variant,
+            mask,
+        } => print_face(forge_edit_locality_face(
+            &root,
+            forge::EditLocalityRequest {
+                base,
+                variant,
+                mask,
+            },
+        )),
+        ForgeAction::Spriteframes {
+            doc,
+            output,
+            texture,
+        } => print_face(forge_spriteframes_face(
+            &root,
+            lumen::export::ExportGodotSpriteFramesRequest {
+                doc,
+                output,
+                texture,
+            },
+        )),
+    }
+}
+
 fn run_cli_run_wave(action: RunWaveAction) -> i32 {
     let read = |path: &PathBuf| -> Result<String, i32> {
         std::fs::read_to_string(path)
@@ -2776,6 +3266,7 @@ async fn run_cli(command: Command) -> i32 {
             | Command::Ingest { .. }
             | Command::Gen { .. }
             | Command::RunWave { .. }
+            | Command::Forge { .. }
             | Command::Discover { .. }
             | Command::Engine { .. }
             | Command::Sprite { .. }
@@ -2787,6 +3278,7 @@ async fn run_cli(command: Command) -> i32 {
             Command::Ingest { action } => run_cli_ingest(action),
             Command::Gen { action } => run_cli_gen(action).await,
             Command::RunWave { action } => run_cli_run_wave(action),
+            Command::Forge { action } => run_cli_forge(action),
             Command::Discover { endpoint } => print_face(discover_face(endpoint.as_deref()).await),
             Command::Engine { action } => run_cli_engine(action),
             Command::Sprite { action } => run_cli_sprite(action),
@@ -2801,6 +3293,7 @@ async fn run_cli(command: Command) -> i32 {
         | Command::Ingest { .. }
         | Command::Gen { .. }
         | Command::RunWave { .. }
+        | Command::Forge { .. }
         | Command::Discover { .. }
         | Command::Engine { .. }
         | Command::Sprite { .. }
