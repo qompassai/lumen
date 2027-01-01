@@ -2,7 +2,7 @@
 //! heightfield -> regions -> contours -> polygon mesh + detail mesh.
 
 use crate::limits;
-use crate::{AREA_GROUND, AREA_NULL, Config, Result, TriMesh, V3, cross, cross2, err, sub};
+use crate::{AREA_GROUND, AREA_NULL, Config, Result, TriMesh, V3, cross, err, sub};
 use std::collections::BTreeMap;
 
 /// Which region segmentation the build uses.
@@ -718,6 +718,10 @@ struct FlatChf {
     counts: Vec<usize>,
     /// Post-erosion area id per flat span.
     area: Vec<u8>,
+    /// Span top voxel per flat span.
+    y: Vec<u32>,
+    /// Region id per flat span.
+    reg: Vec<u32>,
     /// Connection target layer per flat span, upstream direction
     /// order; -1 when not connected.
     con: Vec<[i32; 4]>,
@@ -733,9 +737,13 @@ impl FlatChf {
         let total = *offsets.last().unwrap_or(&0);
         let mut area = Vec::with_capacity(total);
         let mut con = Vec::with_capacity(total);
+        let mut y = Vec::with_capacity(total);
+        let mut reg = Vec::with_capacity(total);
         for col in &chf.spans {
             for s in col {
                 area.push(s.area);
+                y.push(s.y);
+                reg.push(s.reg);
                 // Lumen slots (+x, +z, -x, -z) -> upstream (-x, +z, +x, -z).
                 con.push([s.con[2], s.con[1], s.con[0], s.con[3]]);
             }
@@ -746,6 +754,8 @@ impl FlatChf {
             offsets,
             counts,
             area,
+            y,
+            reg,
             con,
         }
     }
@@ -1656,419 +1666,716 @@ fn build_regions_monotone(flat: &FlatChf, min_area: i32, merge_area: i32) -> Vec
     reg
 }
 
-/// A traced region contour: a closed loop of world-space vertices.
+/// A traced region contour, in heightfield grid space.
+///
+/// Round 3: this type is a faithful port of upstream `rcContour`
+/// (RecastContour.cpp, pinned oracle commit b4acaf06). The round-1/2
+/// type carried one world-space loop per region with holes bridged
+/// into it, which cannot represent what upstream produces: a region
+/// may yield several contours, a contour may be a *hole* loop of its
+/// region (merged into the region's outline by `mergeRegionHoles`),
+/// and a region whose simplified loop collapses below three vertices
+/// (the thin enclosed strips 88/89/92 on the parity fixture) yields
+/// no contour at all. Vertices are four grid ints per point
+/// `(x, y, z, r)`: `y` is a voxel height and `r` packs the neighbour
+/// region id in the low 16 bits plus the border-vertex / area-border
+/// flags, exactly as upstream packs them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Contour {
     /// Region id this contour bounds.
     pub region: u32,
     /// Area id of the region.
     pub area: u8,
-    /// Loop vertices in order (not repeating the first point).
-    pub verts: Vec<V3>,
+    /// Simplified contour vertices, four grid ints per vertex.
+    pub verts: Vec<[i32; 4]>,
+    /// Raw contour vertices, four grid ints per vertex.
+    pub raw: Vec<[i32; 4]>,
 }
 
-/// Trace one contour per region: boundary edges on the cell grid are
-/// chained into loops, the longest loop is kept, collinear points are
-/// removed, and the loop is simplified under the error bound.
-pub fn build_contours(chf: &CompactHeightfield, cfg: &Config) -> Vec<Contour> {
-    let (w, h) = (chf.width, chf.height);
-    let in_region = |x: i64, z: i64, r: u32| -> bool {
-        if x < 0 || z < 0 || x as usize >= w || z as usize >= h {
-            return false;
-        }
-        chf.spans[x as usize + z as usize * w]
-            .iter()
-            .any(|c| c.reg == r && c.area != AREA_NULL)
-    };
-    let mut regions: Vec<u32> = Vec::new();
-    for c in chf.spans.iter().flat_map(|col| col.iter()) {
-        if c.reg != 0 && !regions.contains(&c.reg) {
-            regions.push(c.reg);
-        }
-    }
-    regions.sort_unstable();
-    // Grid corner -> regions touching it (for shared-border stitching).
-    let mut corner_regions: BTreeMap<(i64, i64), Vec<u32>> = BTreeMap::new();
-    for z in 0..h as i64 {
-        for x in 0..w as i64 {
-            for c in &chf.spans[x as usize + z as usize * w] {
-                if c.reg == 0 || c.area == AREA_NULL {
-                    continue;
-                }
-                for corner in [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)] {
-                    let entry = corner_regions.entry(corner).or_default();
-                    if !entry.contains(&c.reg) {
-                        entry.push(c.reg);
-                    }
-                }
-            }
+/// Upstream `RC_BORDER_VERTEX`: the vertex lies on a tile border and
+/// is removed again by the poly-mesh build.
+const RC_BORDER_VERTEX: i32 = 0x10000;
+/// Upstream `RC_AREA_BORDER`: the edge after the vertex borders a
+/// different area id.
+const RC_AREA_BORDER: i32 = 0x20000;
+/// Upstream `RC_CONTOUR_REG_MASK`: the neighbour-region part of the
+/// packed fourth contour int.
+const RC_CONTOUR_REG_MASK: i32 = 0xffff;
+/// Upstream `RC_CONTOUR_TESS_WALL_EDGES` (the `rcBuildContours`
+/// default build flag).
+const CONTOUR_TESS_WALL_EDGES: i32 = 0x01;
+/// Upstream `RC_CONTOUR_TESS_AREA_EDGES`.
+const CONTOUR_TESS_AREA_EDGES: i32 = 0x02;
+
+/// Upstream `getCornerHeight`: the corner height is the maximum span
+/// top over the spans touching the corner in direction `dir` /
+/// `dir+1`; the corner is a border vertex when two same exterior
+/// (border-region) cells in a row are followed by two interior cells
+/// of one area, with no zero region among the four.
+fn get_corner_height(flat: &FlatChf, x: i64, z: i64, ci: usize, f: usize, dir: usize) -> (i32, bool) {
+    let _ = (x, z);
+    let mut ch = flat.y[f] as i32;
+    let dirp = (dir + 1) & 0x3;
+    let mut regs = [0u32; 4];
+    regs[0] = flat.reg[f] | ((flat.area[f] as u32) << 16);
+    if let Some(ai) = flat.nei(f, ci, dir) {
+        ch = ch.max(flat.y[ai] as i32);
+        regs[1] = flat.reg[ai] | ((flat.area[ai] as u32) << 16);
+        let aci = flat.ncol(ci, dir);
+        if let Some(ai2) = flat.nei(ai, aci, dirp) {
+            ch = ch.max(flat.y[ai2] as i32);
+            regs[2] = flat.reg[ai2] | ((flat.area[ai2] as u32) << 16);
         }
     }
-    let mut raw_loops: Vec<(u32, Vec<(i64, i64)>)> = Vec::new();
-    let mut contours = Vec::new();
-    for r in regions {
-        // Directed boundary edges on grid corners: for cell (x,z) the
-        // corners are (x,z),(x+1,z),(x+1,z+1),(x,z+1) in grid space.
-        // Emit an edge whenever the neighbour across a side is outside.
-        let mut edges: BTreeMap<(i64, i64), Vec<(i64, i64)>> = BTreeMap::new();
-        let mut push = |a: (i64, i64), b: (i64, i64)| edges.entry(a).or_default().push(b);
-        for z in 0..h as i64 {
-            for x in 0..w as i64 {
-                if !in_region(x, z, r) {
-                    continue;
-                }
-                if !in_region(x, z - 1, r) {
-                    push((x, z), (x + 1, z));
-                }
-                if !in_region(x + 1, z, r) {
-                    push((x + 1, z), (x + 1, z + 1));
-                }
-                if !in_region(x, z + 1, r) {
-                    push((x + 1, z + 1), (x, z + 1));
-                }
-                if !in_region(x - 1, z, r) {
-                    push((x, z + 1), (x, z));
-                }
-            }
-        }
-        // Chain edges into ALL loops: a region can have several
-        // outer loops (disconnected pieces) and hole loops (around
-        // obstacles or other regions). Keeping only the longest loop
-        // would let the outer triangulation swallow the holes.
-        let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
-        let mut starts: Vec<(i64, i64)> = edges.keys().copied().collect();
-        starts.sort_unstable();
-        for start in starts {
-            // Each pass pops one more edge chain from this corner;
-            // the loop ends when the corner's edge list is drained.
-            #[allow(clippy::while_let_loop)]
-            loop {
-                let Some(nexts) = edges.get_mut(&start) else {
-                    break;
-                };
-                let Some(first) = nexts.pop() else { break };
-                let mut loop_pts = vec![start, first];
-                let mut cur = first;
-                let mut guard = 0usize;
-                while cur != start && guard <= limits::CONTOUR_VERTS_MAX {
-                    guard += 1;
-                    let Some(ns) = edges.get_mut(&cur) else { break };
-                    let Some(nxt) = ns.pop() else { break };
-                    loop_pts.push(nxt);
-                    cur = nxt;
-                }
-                if cur == start && loop_pts.len() >= 4 {
-                    loop_pts.pop();
-                    loops.push(loop_pts);
-                } else {
-                    break;
-                }
-            }
-        }
-        if loops.is_empty() {
-            continue;
-        }
-        let area = chf
-            .spans
-            .iter()
-            .flat_map(|col| col.iter())
-            .find(|c| c.reg == r)
-            .map_or(AREA_GROUND, |c| c.area);
-        for l in &loops {
-            raw_loops.push((r, l.clone()));
-        }
-        // World-convert + simplify each loop; classify by signed
-        // area: the dominant sign is "outer", the opposite is holes.
-        let mut world: Vec<(f32, Vec<V3>)> = Vec::new();
-        for l in &loops {
-            let mut verts: Vec<V3> = Vec::with_capacity(l.len());
-            for &(gx, gz) in l {
-                let y = corner_height(chf, gx, gz, r);
-                verts.push([
-                    chf.bmin[0] + gx as f32 * chf.cs,
-                    y,
-                    chf.bmin[2] + gz as f32 * chf.cs,
-                ]);
-            }
-            let verts = simplify_contour(&verts, cfg.max_simplification_error, cfg.max_edge_len);
-            if verts.len() >= 3 {
-                let mut signed = 0.0f32;
-                for i in 0..verts.len() {
-                    let a = verts[i];
-                    let b = verts[(i + 1) % verts.len()];
-                    signed += a[0] * b[2] - b[0] * a[2];
-                }
-                world.push((signed, verts));
-            }
-        }
-        if world.is_empty() {
-            continue;
-        }
-        let dominant = world
-            .iter()
-            .max_by(|a, b| {
-                a.0.abs()
-                    .partial_cmp(&b.0.abs())
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
-            .map_or(1.0, |(s, _)| s.signum());
-        let mut outers: Vec<Vec<V3>> = Vec::new();
-        let mut holes: Vec<Vec<V3>> = Vec::new();
-        for (signed, verts) in world {
-            if signed.signum() == dominant {
-                outers.push(verts);
-            } else {
-                holes.push(verts);
-            }
-        }
-        // Bridge each hole into the outer loop that contains it.
-        for hole in holes {
-            let probe = hole[0];
-            let mut host: Option<usize> = None;
-            for (oi, outer) in outers.iter().enumerate() {
-                if crate::point_in_poly_xz(outer, probe) {
-                    host = Some(oi);
-                    break;
-                }
-            }
-            let Some(oi) = host else { continue };
-            let outer = &outers[oi];
-            // Nearest (hole vertex, outer vertex) pair.
-            let mut best_pair = (0usize, 0usize, f32::INFINITY);
-            for (hi, hv) in hole.iter().enumerate() {
-                for (ovi, ov) in outer.iter().enumerate() {
-                    let d = (hv[0] - ov[0]).powi(2) + (hv[2] - ov[2]).powi(2);
-                    if d < best_pair.2 {
-                        best_pair = (hi, ovi, d);
-                    }
-                }
-            }
-            let (hi, ovi, _) = best_pair;
-            let mut combined: Vec<V3> = Vec::with_capacity(outer.len() + hole.len() + 2);
-            combined.extend_from_slice(&outer[..=ovi]);
-            for k in 0..=hole.len() {
-                combined.push(hole[(hi + k) % hole.len()]);
-            }
-            combined.push(outer[ovi]);
-            combined.extend_from_slice(&outer[ovi + 1..]);
-            outers[oi] = combined;
-        }
-        for verts in outers {
-            if verts.len() >= 3 {
-                contours.push(Contour {
-                    region: r,
-                    area,
-                    verts,
-                });
-            }
+    if let Some(ai) = flat.nei(f, ci, dirp) {
+        ch = ch.max(flat.y[ai] as i32);
+        regs[3] = flat.reg[ai] | ((flat.area[ai] as u32) << 16);
+        let aci = flat.ncol(ci, dirp);
+        if let Some(ai2) = flat.nei(ai, aci, dir) {
+            ch = ch.max(flat.y[ai2] as i32);
+            regs[2] = flat.reg[ai2] | ((flat.area[ai2] as u32) << 16);
         }
     }
-    // Shared-border stitching: a corner where two regions meet may be
-    // simplified away by one side and kept by the other, which would
-    // leave the two borders with different vertex sets and no shared
-    // edge. Insert a shared corner back into a contour only when it
-    // lies within the error bound of one of the contour's edges.
-    // The first form inserted every raw shared corner within that
-    // bound, which re-inserted nearly every staircase corner and
-    // undid the simplification (oracle parity D3: 9,316 of 10,073
-    // verts).
-    let tol = cfg.max_simplification_error + chf.cs * 0.5;
-    // Candidate corners are restricted to vertices that survived
-    // simplification in at least one contour: stitching then
-    // converges both sides of a shared border to the union of the
-    // two simplified chains (identical vertex sets, identical
-    // sub-edges), instead of re-inserting every raw grid corner.
-    let simp_points: std::collections::BTreeSet<(i64, i64)> = contours
+    let mut is_border_vertex = false;
+    for j in 0..4 {
+        let (a, b, c, d) = (j, (j + 1) & 0x3, (j + 2) & 0x3, (j + 3) & 0x3);
+        let two_same_exts = (regs[a] & regs[b] & BORDER_REG) != 0 && regs[a] == regs[b];
+        let two_ints = ((regs[c] | regs[d]) & BORDER_REG) == 0;
+        let ints_same_area = (regs[c] >> 16) == (regs[d] >> 16);
+        let no_zeros = regs[a] != 0 && regs[b] != 0 && regs[c] != 0 && regs[d] != 0;
+        if two_same_exts && two_ints && ints_same_area && no_zeros {
+            is_border_vertex = true;
+            break;
+        }
+    }
+    (ch, is_border_vertex)
+}
+
+/// Upstream `walkContour`: walk one boundary loop of the span at
+/// `(x, z)` / flat index `f`, consuming visited edges from `flags`.
+#[allow(clippy::too_many_arguments)]
+fn trace_contour(
+    flat: &FlatChf,
+    x0: i64,
+    z0: i64,
+    ci0: usize,
+    f0: usize,
+    flags: &mut [u8],
+    points: &mut Vec<[i32; 4]>,
+) {
+    let mut dir = 0usize;
+    while (flags[f0] & (1 << dir)) == 0 {
+        dir += 1;
+    }
+    let start_dir = dir;
+    let start_f = f0;
+    let area = flat.area[f0];
+    let (mut x, mut z, mut ci, mut f) = (x0, z0, ci0, f0);
+    let mut iter = 0i32;
+    loop {
+        iter += 1;
+        if iter >= 40000 {
+            break;
+        }
+        if (flags[f] & (1 << dir)) != 0 {
+            let (py, is_border_vertex) = get_corner_height(flat, x, z, ci, f, dir);
+            let mut px = x;
+            let mut pz = z;
+            match dir {
+                0 => pz += 1,
+                1 => {
+                    px += 1;
+                    pz += 1;
+                }
+                2 => px += 1,
+                _ => {}
+            }
+            let mut r = 0i32;
+            if let Some(ai) = flat.nei(f, ci, dir) {
+                r = flat.reg[ai] as i32;
+                if area != flat.area[ai] {
+                    r |= RC_AREA_BORDER;
+                }
+            }
+            if is_border_vertex {
+                r |= RC_BORDER_VERTEX;
+            }
+            points.push([px as i32, py, pz as i32, r]);
+            flags[f] &= !(1 << dir);
+            dir = (dir + 1) & 0x3;
+        } else {
+            let Some(ai) = flat.nei(f, ci, dir) else {
+                return;
+            };
+            let nci = flat.ncol(ci, dir);
+            x += UDX[dir];
+            z += UDZ[dir];
+            ci = nci;
+            f = ai;
+            dir = (dir + 3) & 0x3;
+        }
+        if f == start_f && dir == start_dir {
+            break;
+        }
+    }
+}
+
+/// Upstream `distancePtSeg` (2D, squared distance, integer inputs).
+fn distance_pt_seg_2d(x: i32, z: i32, px: i32, pz: i32, qx: i32, qz: i32) -> f32 {
+    let pqx = (qx - px) as f32;
+    let pqz = (qz - pz) as f32;
+    let dx = (x - px) as f32;
+    let dz = (z - pz) as f32;
+    let d = pqx * pqx + pqz * pqz;
+    let mut t = pqx * dx + pqz * dz;
+    if d > 0.0 {
+        t /= d;
+    }
+    let t = t.clamp(0.0, 1.0);
+    let dx = px as f32 + t * pqx - x as f32;
+    let dz = pz as f32 + t * pqz - z as f32;
+    dx * dx + dz * dz
+}
+
+/// Upstream `simplifyContour`: seed the simplified loop with every
+/// raw point where the neighbour region or area-border flag changes
+/// (or, with no connections at all, with the lower-left and
+/// upper-right raw points), then subdivide segments at their maximum
+/// deviation point until every raw point is within `max_error`
+/// (grid units) of the simplified loop; finally split over-long
+/// wall/area edges at their raw midpoint. The fourth int of a
+/// simplified point is its raw index during the process and is
+/// rewritten at the end to the packed neighbour/flags form.
+pub fn simplify_contour(
+    points: &[[i32; 4]],
+    max_error: f32,
+    max_edge_len: i32,
+    build_flags: i32,
+) -> Vec<[i32; 4]> {
+    let pn = points.len();
+    if pn == 0 {
+        return Vec::new();
+    }
+    let mut simplified: Vec<[i32; 4]> = Vec::new();
+    let has_connections = points
         .iter()
-        .flat_map(|c| c.verts.iter())
-        .map(|v| {
-            (
-                ((v[0] - chf.bmin[0]) / chf.cs).round() as i64,
-                ((v[2] - chf.bmin[2]) / chf.cs).round() as i64,
-            )
+        .any(|p| (p[3] & RC_CONTOUR_REG_MASK) != 0);
+    if has_connections {
+        for i in 0..pn {
+            let ii = (i + 1) % pn;
+            let different_regs =
+                (points[i][3] & RC_CONTOUR_REG_MASK) != (points[ii][3] & RC_CONTOUR_REG_MASK);
+            let area_borders =
+                (points[i][3] & RC_AREA_BORDER) != (points[ii][3] & RC_AREA_BORDER);
+            if different_regs || area_borders {
+                simplified.push([points[i][0], points[i][1], points[i][2], i as i32]);
+            }
+        }
+    }
+    if simplified.is_empty() {
+        let (mut llx, mut lly, mut llz, mut lli) =
+            (points[0][0], points[0][1], points[0][2], 0usize);
+        let (mut urx, mut ury, mut urz, mut uri) =
+            (points[0][0], points[0][1], points[0][2], 0usize);
+        for (i, p) in points.iter().enumerate() {
+            let (x, y, z) = (p[0], p[1], p[2]);
+            if x < llx || (x == llx && z < llz) {
+                llx = x;
+                lly = y;
+                llz = z;
+                lli = i;
+            }
+            if x > urx || (x == urx && z > urz) {
+                urx = x;
+                ury = y;
+                urz = z;
+                uri = i;
+            }
+        }
+        simplified.push([llx, lly, llz, lli as i32]);
+        simplified.push([urx, ury, urz, uri as i32]);
+    }
+    // Subdivide until all raw points are within the error bound.
+    let mut i = 0usize;
+    while i < simplified.len() {
+        let ii = (i + 1) % simplified.len();
+        let (mut ax, mut az) = (simplified[i][0], simplified[i][2]);
+        let ai = simplified[i][3];
+        let (mut bx, mut bz) = (simplified[ii][0], simplified[ii][2]);
+        let bi = simplified[ii][3];
+        let mut maxd = 0.0f32;
+        let mut maxi = -1i32;
+        let (cinc, mut ci, endi);
+        if bx > ax || (bx == ax && bz > az) {
+            cinc = 1i32;
+            ci = (ai + cinc) % pn as i32;
+            endi = bi;
+        } else {
+            cinc = pn as i32 - 1;
+            ci = (bi + cinc) % pn as i32;
+            endi = ai;
+            std::mem::swap(&mut ax, &mut bx);
+            std::mem::swap(&mut az, &mut bz);
+        }
+        if (points[ci as usize][3] & RC_CONTOUR_REG_MASK) == 0
+            || (points[ci as usize][3] & RC_AREA_BORDER) != 0
+        {
+            while ci != endi {
+                let d = distance_pt_seg_2d(
+                    points[ci as usize][0],
+                    points[ci as usize][2],
+                    ax,
+                    az,
+                    bx,
+                    bz,
+                );
+                if d > maxd {
+                    maxd = d;
+                    maxi = ci;
+                }
+                ci = (ci + cinc) % pn as i32;
+            }
+        }
+        if maxi != -1 && maxd > (max_error * max_error) {
+            simplified.insert(
+                i + 1,
+                [
+                    points[maxi as usize][0],
+                    points[maxi as usize][1],
+                    points[maxi as usize][2],
+                    maxi,
+                ],
+            );
+        } else {
+            i += 1;
+        }
+    }
+    // Split too long edges.
+    if max_edge_len > 0 && (build_flags & (CONTOUR_TESS_WALL_EDGES | CONTOUR_TESS_AREA_EDGES)) != 0
+    {
+        let mut i = 0usize;
+        while i < simplified.len() {
+            let ii = (i + 1) % simplified.len();
+            let (ax, az) = (simplified[i][0], simplified[i][2]);
+            let ai = simplified[i][3];
+            let (bx, bz) = (simplified[ii][0], simplified[ii][2]);
+            let bi = simplified[ii][3];
+            let mut maxi = -1i32;
+            let ci = (ai + 1) % pn as i32;
+            let mut tess = false;
+            if (build_flags & CONTOUR_TESS_WALL_EDGES) != 0
+                && (points[ci as usize][3] & RC_CONTOUR_REG_MASK) == 0
+            {
+                tess = true;
+            }
+            if (build_flags & CONTOUR_TESS_AREA_EDGES) != 0
+                && (points[ci as usize][3] & RC_AREA_BORDER) != 0
+            {
+                tess = true;
+            }
+            if tess {
+                let dx = bx - ax;
+                let dz = bz - az;
+                if dx * dx + dz * dz > max_edge_len * max_edge_len {
+                    let n = if bi < ai {
+                        bi + pn as i32 - ai
+                    } else {
+                        bi - ai
+                    };
+                    if n > 1 {
+                        if bx > ax || (bx == ax && bz > az) {
+                            maxi = (ai + n / 2) % pn as i32;
+                        } else {
+                            maxi = (ai + (n + 1) / 2) % pn as i32;
+                        }
+                    }
+                }
+            }
+            if maxi != -1 {
+                simplified.insert(
+                    i + 1,
+                    [
+                        points[maxi as usize][0],
+                        points[maxi as usize][1],
+                        points[maxi as usize][2],
+                        maxi,
+                    ],
+                );
+            } else {
+                i += 1;
+            }
+        }
+    }
+    for s in simplified.iter_mut() {
+        let ai = (s[3] + 1) % pn as i32;
+        let bi = s[3];
+        s[3] = (points[ai as usize][3] & (RC_CONTOUR_REG_MASK | RC_AREA_BORDER))
+            | (points[bi as usize][3] & RC_BORDER_VERTEX);
+    }
+    simplified
+}
+
+/// Upstream `calcAreaOfPolygon2D`: twice the signed area, halved
+/// with the upstream `(area + 1) / 2` rounding; only the sign is
+/// consumed (negative winding marks a hole).
+fn calc_area_of_polygon_2d(verts: &[[i32; 4]]) -> i32 {
+    let n = verts.len();
+    let mut area = 0i64;
+    for i in 0..n {
+        let j = if i == 0 { n - 1 } else { i - 1 };
+        area += i64::from(verts[i][0]) * i64::from(verts[j][2])
+            - i64::from(verts[j][0]) * i64::from(verts[i][2]);
+    }
+    ((area + 1) / 2) as i32
+}
+
+fn prev_i(i: usize, n: usize) -> usize {
+    if i == 0 {
+        n - 1
+    } else {
+        i - 1
+    }
+}
+
+fn next_i(i: usize, n: usize) -> usize {
+    if i + 1 < n {
+        i + 1
+    } else {
+        0
+    }
+}
+
+/// Upstream `area2` over grid contour points (x/z only).
+fn area2(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4]) -> i32 {
+    (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+}
+
+fn left_p(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4]) -> bool {
+    area2(a, b, c) < 0
+}
+
+fn left_on_p(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4]) -> bool {
+    area2(a, b, c) <= 0
+}
+
+fn collinear_p(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4]) -> bool {
+    area2(a, b, c) == 0
+}
+
+fn intersect_prop(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4], d: &[i32; 4]) -> bool {
+    if collinear_p(a, b, c) || collinear_p(a, b, d) || collinear_p(c, d, a) || collinear_p(c, d, b) {
+        return false;
+    }
+    (left_p(a, b, c) ^ left_p(a, b, d)) && (left_p(c, d, a) ^ left_p(c, d, b))
+}
+
+fn between_p(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4]) -> bool {
+    if !collinear_p(a, b, c) {
+        return false;
+    }
+    if a[0] != b[0] {
+        ((a[0] <= c[0]) && (c[0] <= b[0])) || ((a[0] >= c[0]) && (c[0] >= b[0]))
+    } else {
+        ((a[2] <= c[2]) && (c[2] <= b[2])) || ((a[2] >= c[2]) && (c[2] >= b[2]))
+    }
+}
+
+fn intersect_p(a: &[i32; 4], b: &[i32; 4], c: &[i32; 4], d: &[i32; 4]) -> bool {
+    if intersect_prop(a, b, c, d) {
+        return true;
+    }
+    between_p(a, b, c) || between_p(a, b, d) || between_p(c, d, a) || between_p(c, d, b)
+}
+
+fn vequal_p(a: &[i32; 4], b: &[i32; 4]) -> bool {
+    a[0] == b[0] && a[2] == b[2]
+}
+
+/// Upstream `intersectSegContour`: does segment `d0..d1` intersect
+/// any edge of the contour `verts`, skipping edges incident to
+/// vertex index `i` (negative skips nothing)?
+fn intersect_seg_contour(d0: &[i32; 4], d1: &[i32; 4], i: i32, verts: &[[i32; 4]]) -> bool {
+    let n = verts.len();
+    for k in 0..n {
+        let k1 = next_i(k, n);
+        if i == k as i32 || i == k1 as i32 {
+            continue;
+        }
+        let p0 = &verts[k];
+        let p1 = &verts[k1];
+        if vequal_p(d0, p0) || vequal_p(d1, p0) || vequal_p(d0, p1) || vequal_p(d1, p1) {
+            continue;
+        }
+        if intersect_p(d0, d1, p0, p1) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Upstream contour `inCone` (the RecastContour.cpp variant, over a
+/// raw vertex, not an index).
+fn in_cone_pt(i: usize, verts: &[[i32; 4]], pj: &[i32; 4]) -> bool {
+    let n = verts.len();
+    let pi = &verts[i];
+    let pi1 = &verts[next_i(i, n)];
+    let pin1 = &verts[prev_i(i, n)];
+    if left_on_p(pin1, pi, pi1) {
+        return left_p(pi, pj, pin1) && left_p(pj, pi, pi1);
+    }
+    !(left_on_p(pi, pj, pi1) && left_on_p(pj, pi, pin1))
+}
+
+/// Upstream `removeDegenerateSegments`: drop points equal in x/z
+/// to their successor.
+fn remove_degenerate_segments(simplified: &mut Vec<[i32; 4]>) {
+    let mut npts = simplified.len();
+    let mut i = 0usize;
+    while i < npts {
+        let ni = next_i(i, npts);
+        if vequal_p(&simplified[i], &simplified[ni]) {
+            simplified.remove(i);
+            npts -= 1;
+        }
+        i += 1;
+    }
+}
+
+/// Upstream `mergeContours`: splice contour `b` into contour `a`
+/// at vertices `ia` / `ib`; `b` is emptied.
+fn merge_contours(contours: &mut [Contour], a: usize, b: usize, ia: usize, ib: usize) {
+    if a == b {
+        return;
+    }
+    let bverts = contours[b].verts.clone();
+    let av = contours[a].verts.clone();
+    let mut verts: Vec<[i32; 4]> = Vec::with_capacity(av.len() + bverts.len() + 2);
+    for i in 0..=av.len() {
+        verts.push(av[(ia + i) % av.len()]);
+    }
+    for i in 0..=bverts.len() {
+        verts.push(bverts[(ib + i) % bverts.len()]);
+    }
+    contours[a].verts = verts;
+    contours[b].verts = Vec::new();
+}
+
+/// Upstream `findLeftMostVertex`.
+fn find_leftmost_vertex(contour: &Contour) -> (i32, i32, usize) {
+    let mut minx = contour.verts[0][0];
+    let mut minz = contour.verts[0][2];
+    let mut leftmost = 0usize;
+    for (i, v) in contour.verts.iter().enumerate().skip(1) {
+        if v[0] < minx || (v[0] == minx && v[2] < minz) {
+            minx = v[0];
+            minz = v[2];
+            leftmost = i;
+        }
+    }
+    (minx, minz, leftmost)
+}
+
+/// Upstream `mergeRegionHoles`: merge a region's hole contours
+/// into its outline, holes in left-to-right order, each through
+/// the shortest non-intersecting diagonal from a hole vertex that
+/// lies in the cone of an outline vertex.
+///
+/// One upstream read is not reproduced: the intersection test
+/// passes `diags[i].vert` (the *hole* index applied to the
+/// diagonal array) as the skip vertex, which reads past the
+/// populated diagonals when a hole has few candidates. We pass
+/// the diagonal slot at the hole's position when one exists and
+/// skip nothing otherwise; the parity fixture walks no hole
+/// contours at any arm, so this path is fidelity-bounded, not
+/// number-tuned.
+fn merge_region_holes(contours: &mut [Contour], outline: usize, holes: Vec<usize>) {
+    // Sort holes from left to right.
+    let mut hole_info: Vec<(i32, i32, usize, usize)> = holes
+        .iter()
+        .map(|&hi| {
+            let (minx, minz, leftmost) = find_leftmost_vertex(&contours[hi]);
+            (minx, minz, leftmost, hi)
         })
         .collect();
-    let mut shared: Vec<(i64, i64)> = corner_regions
-        .iter()
-        .filter(|(_, rs)| rs.len() >= 2)
-        .map(|(&p, _)| p)
-        .collect();
-    shared.sort_unstable();
-    // Only corners that appear on some raw loop are border corners.
-    let raw_points: std::collections::BTreeSet<(i64, i64)> = raw_loops
-        .iter()
-        .flat_map(|(_, l)| l.iter().copied())
-        .collect();
-    shared.retain(|p| raw_points.contains(p));
-    shared.retain(|pt| simp_points.contains(pt));
-    for contour in &mut contours {
-        let r = contour.region;
-        let mut insertions: Vec<(usize, f32, (i64, i64))> = Vec::new();
-        for &(gx, gz) in &shared {
-            let Some(rs) = corner_regions.get(&(gx, gz)) else {
-                continue;
-            };
-            if !rs.contains(&r) {
-                continue;
-            }
-            let p = [
-                chf.bmin[0] + gx as f32 * chf.cs,
-                corner_height(chf, gx, gz, r),
-                chf.bmin[2] + gz as f32 * chf.cs,
-            ];
-            if contour
-                .verts
-                .iter()
-                .any(|v| (v[0] - p[0]).abs() <= 1e-6 && (v[2] - p[2]).abs() <= 1e-6)
+    hole_info.sort_by(|a, b| {
+        if a.0 == b.0 {
+            a.1.cmp(&b.1)
+        } else {
+            a.0.cmp(&b.0)
+        }
+    });
+    let nholes = hole_info.len();
+    for (hpos, &(_, _, leftmost0, hole_idx)) in hole_info.iter().enumerate() {
+        let mut index = -1i32;
+        let mut best_vertex = leftmost0;
+        let hole_nverts = contours[hole_idx].verts.len();
+        for _ in 0..hole_nverts {
+            // Find potential diagonals.
+            let mut diags: Vec<(usize, i32)> = Vec::new();
             {
-                continue;
+                let corner = contours[hole_idx].verts[best_vertex];
+                let outline_verts = contours[outline].verts.clone();
+                for j in 0..outline_verts.len() {
+                    if in_cone_pt(j, &outline_verts, &corner) {
+                        let dx = outline_verts[j][0] - corner[0];
+                        let dz = outline_verts[j][2] - corner[2];
+                        diags.push((j, dx * dx + dz * dz));
+                    }
+                }
             }
-            // Best edge: smallest distance, interior projection.
-            let mut best_ins: Option<(usize, f32, f32)> = None;
-            for e in 0..contour.verts.len() {
-                let a = contour.verts[e];
-                let b = contour.verts[(e + 1) % contour.verts.len()];
-                let abx = b[0] - a[0];
-                let abz = b[2] - a[2];
-                let denom = abx * abx + abz * abz;
-                if denom <= 1e-12 {
+            diags.sort_by_key(|&(_, d)| d);
+            index = -1;
+            for &(vert, _) in &diags {
+                let pt = contours[outline].verts[vert];
+                let corner = contours[hole_idx].verts[best_vertex];
+                let skip = if hpos < diags.len() {
+                    diags[hpos].0 as i32
+                } else {
+                    -1
+                };
+                let outline_clone = contours[outline].verts.clone();
+                let mut intersect = intersect_seg_contour(&pt, &corner, skip, &outline_clone);
+                for &(_, _, _, other) in hole_info.iter().skip(hpos) {
+                    if intersect {
+                        break;
+                    }
+                    let hv = contours[other].verts.clone();
+                    intersect |= intersect_seg_contour(&pt, &corner, -1, &hv);
+                }
+                let _ = nholes;
+                if !intersect {
+                    index = vert as i32;
+                    break;
+                }
+            }
+            if index != -1 {
+                break;
+            }
+            best_vertex = (best_vertex + 1) % hole_nverts;
+        }
+        if index == -1 {
+            continue;
+        }
+        merge_contours(contours, outline, hole_idx, index as usize, best_vertex);
+    }
+}
+
+/// Build all region contours: upstream `rcBuildContours` with the
+/// default build flag `RC_CONTOUR_TESS_WALL_EDGES`. The error bound
+/// is in grid units and the edge-length cap converts from world
+/// units exactly as the oracle harness converts it
+/// (`(int)(edgeLen / cs)`); border size is zero in lumen builds.
+pub fn build_contours(chf: &CompactHeightfield, cfg: &Config) -> Vec<Contour> {
+    let flat = FlatChf::build(chf);
+    let (w, h) = (flat.w, flat.h);
+    let total = flat.area.len();
+    let mut flags = vec![0u8; total];
+    for z in 0..h {
+        for x in 0..w {
+            let ci = x + z * w;
+            for si in 0..flat.counts[ci] {
+                let f = flat.offsets[ci] + si;
+                let reg = flat.reg[f];
+                if reg == 0 || (reg & BORDER_REG) != 0 {
+                    flags[f] = 0;
                     continue;
                 }
-                let t = (((p[0] - a[0]) * abx + (p[2] - a[2]) * abz) / denom).clamp(0.0, 1.0);
-                let qx = a[0] + abx * t;
-                let qz = a[2] + abz * t;
-                let d = ((p[0] - qx).powi(2) + (p[2] - qz).powi(2)).sqrt();
-                if d <= tol && t > 0.001 && t < 0.999 && best_ins.is_none_or(|(_, _, bd)| d < bd) {
-                    best_ins = Some((e, t, d));
+                let mut res = 0u8;
+                for dir in 0..4 {
+                    let mut r = 0u32;
+                    if let Some(ai) = flat.nei(f, ci, dir) {
+                        r = flat.reg[ai];
+                    }
+                    if r == reg {
+                        res |= 1 << dir;
+                    }
                 }
-            }
-            if let Some((e, t, _)) = best_ins {
-                insertions.push((e, t, (gx, gz)));
+                flags[f] = res ^ 0xf;
             }
         }
-        insertions.sort_by(|a, b| {
-            a.0.cmp(&b.0)
-                .then(a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-        });
-        if !insertions.is_empty() {
-            let mut out: Vec<V3> = Vec::with_capacity(contour.verts.len() + insertions.len());
-            for (e, &vert) in contour.verts.iter().enumerate() {
-                out.push(vert);
-                for (_, _, (gx, gz)) in insertions.iter().filter(|(ie, _, _)| *ie == e) {
-                    out.push([
-                        chf.bmin[0] + *gx as f32 * chf.cs,
-                        corner_height(chf, *gx, *gz, r),
-                        chf.bmin[2] + *gz as f32 * chf.cs,
-                    ]);
+    }
+    let max_edge_len = (cfg.max_edge_len / cfg.cell_size) as i32;
+    let mut contours: Vec<Contour> = Vec::new();
+    let mut verts: Vec<[i32; 4]> = Vec::with_capacity(256);
+    for z in 0..h {
+        for x in 0..w {
+            let ci = x + z * w;
+            for si in 0..flat.counts[ci] {
+                let f = flat.offsets[ci] + si;
+                if flags[f] == 0 || flags[f] == 0xf {
+                    flags[f] = 0;
+                    continue;
+                }
+                let reg = flat.reg[f];
+                if reg == 0 || (reg & BORDER_REG) != 0 {
+                    continue;
+                }
+                let area = flat.area[f];
+                verts.clear();
+                trace_contour(&flat, x as i64, z as i64, ci, f, &mut flags, &mut verts);
+                let mut simplified = simplify_contour(
+                    &verts,
+                    cfg.max_simplification_error,
+                    max_edge_len,
+                    CONTOUR_TESS_WALL_EDGES,
+                );
+                remove_degenerate_segments(&mut simplified);
+                if simplified.len() >= 3 {
+                    contours.push(Contour {
+                        region: reg,
+                        area,
+                        verts: simplified,
+                        raw: verts.clone(),
+                    });
                 }
             }
-            contour.verts = out;
+        }
+    }
+    // Merge holes into their region's outline, if any.
+    if !contours.is_empty() {
+        let winding: Vec<i32> = contours
+            .iter()
+            .map(|c| {
+                if calc_area_of_polygon_2d(&c.verts) < 0 {
+                    -1
+                } else {
+                    1
+                }
+            })
+            .collect();
+        if winding.iter().any(|&w| w < 0) {
+            let mut outlines: BTreeMap<u32, usize> = BTreeMap::new();
+            let mut holes: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+            for (i, c) in contours.iter().enumerate() {
+                if winding[i] > 0 {
+                    outlines.insert(c.region, i);
+                } else {
+                    holes.entry(c.region).or_default().push(i);
+                }
+            }
+            for (reg, hole_idxs) in holes {
+                if let Some(&oi) = outlines.get(&reg) {
+                    merge_region_holes(&mut contours, oi, hole_idxs);
+                }
+            }
         }
     }
     contours
 }
 
-fn corner_height(chf: &CompactHeightfield, gx: i64, gz: i64, region: u32) -> f32 {
-    // Average the tops of region cells touching this corner.
-    let mut sum = 0.0f32;
-    let mut n = 0u32;
-    for (dx, dz) in [(-1i64, -1i64), (0, -1), (-1, 0), (0, 0)] {
-        let (x, z) = (gx + dx, gz + dz);
-        if x >= 0 && z >= 0 && (x as usize) < chf.width && (z as usize) < chf.height {
-            for c in &chf.spans[x as usize + z as usize * chf.width] {
-                if c.reg == region {
-                    sum += chf.bmin[1] + c.y as f32 * chf.ch;
-                    n += 1;
-                }
-            }
-        }
-    }
-    if n == 0 { chf.bmin[1] } else { sum / n as f32 }
-}
+// ---------------------------------------------------------------------
+// Faithful ports of the upstream Recast poly-mesh machinery
+// (RecastMesh.cpp, pinned oracle commit b4acaf06): the ear-clipping
+// triangulator over grid contours, the best-value convex merge, the
+// border-vertex removal with hole re-triangulation, and the edge
+// adjacency build. Internal vertices are grid `u16` triples and
+// polygons are `nvp`-wide rows padded with `RC_MESH_NULL_IDX`,
+// exactly as upstream lays them out; conversion to world space
+// happens once, at the end of `build_poly_mesh`.
+// ---------------------------------------------------------------------
 
-/// Remove collinear points, then greedily remove the point whose
-/// deviation is smallest while it stays within `max_error`; finally
-/// split edges longer than `max_edge_len` (when > 0) at their midpoint
-/// projected back onto the contour plane height of its endpoints.
-pub fn simplify_contour(verts: &[V3], max_error: f32, max_edge_len: f32) -> Vec<V3> {
-    if verts.len() < 4 {
-        return verts.to_vec();
-    }
-    // Collinear removal (exact, in x/z).
-    let mut pts: Vec<V3> = Vec::with_capacity(verts.len());
-    for i in 0..verts.len() {
-        let a = verts[(i + verts.len() - 1) % verts.len()];
-        let b = verts[i];
-        let c = verts[(i + 1) % verts.len()];
-        let cr = cross2(b[0] - a[0], b[2] - a[2], c[0] - b[0], c[2] - b[2]);
-        if cr.abs() > 1e-9 {
-            pts.push(b);
-        }
-    }
-    if pts.len() < 3 {
-        return verts.to_vec();
-    }
-    // Bounded-error point removal.
-    let err = max_error.max(0.0);
-    loop {
-        if pts.len() <= 3 {
-            break;
-        }
-        let mut worst: Option<(usize, f32)> = None;
-        for i in 0..pts.len() {
-            let a = pts[(i + pts.len() - 1) % pts.len()];
-            let b = pts[i];
-            let c = pts[(i + 1) % pts.len()];
-            let d = point_segment_dist_xz(b, a, c);
-            if worst.is_none_or(|(_, wd)| d < wd) {
-                worst = Some((i, d));
-            }
-        }
-        match worst {
-            Some((i, d)) if d <= err => {
-                pts.remove(i);
-            }
-            _ => break,
-        }
-    }
-    // Edge-length splitting.
-    if max_edge_len > 0.0 {
-        let mut out: Vec<V3> = Vec::new();
-        for i in 0..pts.len() {
-            let a = pts[i];
-            let b = pts[(i + 1) % pts.len()];
-            out.push(a);
-            let len = ((b[0] - a[0]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
-            if len > max_edge_len {
-                let n = (len / max_edge_len).ceil() as usize;
-                for k in 1..n {
-                    let t = k as f32 / n as f32;
-                    out.push([
-                        a[0] + (b[0] - a[0]) * t,
-                        a[1] + (b[1] - a[1]) * t,
-                        a[2] + (b[2] - a[2]) * t,
-                    ]);
-                }
-            }
-        }
-        pts = out;
-    }
-    pts
-}
-
-fn point_segment_dist_xz(p: V3, a: V3, b: V3) -> f32 {
-    let abx = b[0] - a[0];
-    let abz = b[2] - a[2];
-    let denom = abx * abx + abz * abz;
-    let t = if denom <= 1e-12 {
-        0.0
-    } else {
-        (((p[0] - a[0]) * abx + (p[2] - a[2]) * abz) / denom).clamp(0.0, 1.0)
-    };
-    let qx = a[0] + abx * t;
-    let qz = a[2] + abz * t;
-    ((p[0] - qx).powi(2) + (p[2] - qz).powi(2)).sqrt()
-}
+/// Upstream `RC_MESH_NULL_IDX`.
+const MESH_NULL: u16 = 0xffff;
 
 /// One polygon in the polygon mesh.
 #[derive(Debug, Clone, PartialEq)]
@@ -2087,421 +2394,1918 @@ pub struct Poly {
 /// Polygon mesh + detail mesh: the generation pipeline's output.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolyMesh {
-    /// Shared vertex list.
+    /// Shared vertex list (world space).
     pub verts: Vec<V3>,
-    /// Polygons (triangles from contour triangulation).
+    /// Polygons.
     pub polys: Vec<Poly>,
-    /// Detail triangles: three world-space vertices per triangle,
-    /// heights sampled from the source mesh. Parallel to a fan over
-    /// `polys` in order — one detail triangle per polygon here, since
-    /// polygons are triangles.
-    pub detail_tris: Vec<[V3; 3]>,
+    /// Detail sub-mesh per polygon, in `polys` order:
+    /// `(detail vertex base, detail vertex count, detail triangle
+    /// base, detail triangle count)` — upstream `rcPolyMeshDetail`
+    /// `meshes` rows.
+    pub detail_meshes: Vec<[u32; 4]>,
+    /// Detail-mesh vertices (world space).
+    pub detail_verts: Vec<V3>,
+    /// Detail-mesh triangles: three vertex indices local to the
+    /// sub-mesh, plus the upstream detail edge-flag byte.
+    pub detail_tris: Vec<[u8; 4]>,
 }
 
-/// Triangulate contours (ear clipping) into a polygon mesh, wire
-/// shared-edge neighbours, and build the detail mesh by sampling
-/// source-mesh heights at each polygon vertex.
-pub fn build_poly_mesh(contours: &[Contour], source: &TriMesh, cfg: &Config) -> Result<PolyMesh> {
-    let mut verts: Vec<V3> = Vec::new();
-    let mut vert_ids: BTreeMap<(i64, i64, i64), u32> = BTreeMap::new();
-    // Vertices merge on x/z plus a height bucket of one cell height:
-    // neighbouring contours can assign the shared corner slightly
-    // different heights (per-region corner averaging), but distinct
-    // levels over one x/z column (floor under a bridge) must never
-    // merge. The detail mesh carries exact heights.
-    let y_bucket = |y: f32| (y / cfg.cell_height).round() as i64;
-    let mut intern = |v: V3, verts: &mut Vec<V3>| -> u32 {
-        let key = (
-            (v[0] * 10_000.0).round() as i64,
-            y_bucket(v[1]),
-            (v[2] * 10_000.0).round() as i64,
-        );
-        if let Some(&id) = vert_ids.get(&key) {
-            return id;
+/// Working poly mesh in grid space (upstream `rcPolyMesh` layout).
+struct GridMesh {
+    verts: Vec<[u16; 3]>,
+    /// `nvp`-wide vertex rows padded with `MESH_NULL`.
+    polys: Vec<Vec<u16>>,
+    regs: Vec<u32>,
+    areas: Vec<u8>,
+    nvp: usize,
+}
+
+fn count_poly_verts(p: &[u16]) -> usize {
+    p.iter().position(|&v| v == MESH_NULL).unwrap_or(p.len())
+}
+
+/// Upstream `computeVertexHash` (bucket count 4096).
+fn vertex_hash(x: u16, y: u16, z: u16) -> usize {
+    let n = 0x8da6b343u32
+        .wrapping_mul(u32::from(x))
+        .wrapping_add(0xd8163841u32.wrapping_mul(u32::from(y)))
+        .wrapping_add(0xcb1ab31fu32.wrapping_mul(u32::from(z)));
+    (n & (4096 - 1)) as usize
+}
+
+/// Upstream `addVertex`: an existing vertex matches on x/z exactly
+/// and on y within two voxels (the hash itself ignores y).
+fn add_vertex(
+    x: u16,
+    y: u16,
+    z: u16,
+    verts: &mut Vec<[u16; 3]>,
+    first_vert: &mut [i32],
+    next_vert: &mut Vec<i32>,
+) -> u16 {
+    let bucket = vertex_hash(x, 0, z);
+    let mut i = first_vert[bucket];
+    while i != -1 {
+        let v = verts[i as usize];
+        if v[0] == x && (i32::from(v[1]) - i32::from(y)).abs() <= 2 && v[2] == z {
+            return i as u16;
         }
-        let id = verts.len() as u32;
-        verts.push(v);
-        vert_ids.insert(key, id);
-        id
+        i = next_vert[i as usize];
+    }
+    let id = verts.len();
+    verts.push([x, y, z]);
+    if next_vert.len() <= id {
+        next_vert.resize(id + 1, 0);
+    }
+    next_vert[id] = first_vert[bucket];
+    first_vert[bucket] = id as i32;
+    id as u16
+}
+
+/// Upstream `diagonalie` over contour indices (flag bit masked).
+fn diagonalie(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    let n = indices.len();
+    let d0 = &verts[(indices[i] & 0x0fff_ffff) as usize];
+    let d1 = &verts[(indices[j] & 0x0fff_ffff) as usize];
+    for k in 0..n {
+        let k1 = next_i(k, n);
+        if !((k == i) || (k1 == i) || (k == j) || (k1 == j)) {
+            let p0 = &verts[(indices[k] & 0x0fff_ffff) as usize];
+            let p1 = &verts[(indices[k1] & 0x0fff_ffff) as usize];
+            if vequal_p(d0, p0) || vequal_p(d1, p0) || vequal_p(d0, p1) || vequal_p(d1, p1) {
+                continue;
+            }
+            if intersect_p(d0, d1, p0, p1) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn in_cone_idx(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    let n = indices.len();
+    let pi = &verts[(indices[i] & 0x0fff_ffff) as usize];
+    let pj = &verts[(indices[j] & 0x0fff_ffff) as usize];
+    let pi1 = &verts[(indices[next_i(i, n)] & 0x0fff_ffff) as usize];
+    let pin1 = &verts[(indices[prev_i(i, n)] & 0x0fff_ffff) as usize];
+    if left_on_p(pin1, pi, pi1) {
+        return left_p(pi, pj, pin1) && left_p(pj, pi, pi1);
+    }
+    !(left_on_p(pi, pj, pi1) && left_on_p(pj, pi, pin1))
+}
+
+fn diagonal(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    in_cone_idx(i, j, verts, indices) && diagonalie(i, j, verts, indices)
+}
+
+fn diagonalie_loose(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    let n = indices.len();
+    let d0 = &verts[(indices[i] & 0x0fff_ffff) as usize];
+    let d1 = &verts[(indices[j] & 0x0fff_ffff) as usize];
+    for k in 0..n {
+        let k1 = next_i(k, n);
+        if !((k == i) || (k1 == i) || (k == j) || (k1 == j)) {
+            let p0 = &verts[(indices[k] & 0x0fff_ffff) as usize];
+            let p1 = &verts[(indices[k1] & 0x0fff_ffff) as usize];
+            if vequal_p(d0, p0) || vequal_p(d1, p0) || vequal_p(d0, p1) || vequal_p(d1, p1) {
+                continue;
+            }
+            if intersect_prop(d0, d1, p0, p1) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn in_cone_loose(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    let n = indices.len();
+    let pi = &verts[(indices[i] & 0x0fff_ffff) as usize];
+    let pj = &verts[(indices[j] & 0x0fff_ffff) as usize];
+    let pi1 = &verts[(indices[next_i(i, n)] & 0x0fff_ffff) as usize];
+    let pin1 = &verts[(indices[prev_i(i, n)] & 0x0fff_ffff) as usize];
+    if left_on_p(pin1, pi, pi1) {
+        return left_on_p(pi, pj, pin1) && left_on_p(pj, pi, pi1);
+    }
+    !(left_on_p(pi, pj, pi1) && left_on_p(pj, pi, pin1))
+}
+
+fn diagonal_loose(i: usize, j: usize, verts: &[[i32; 4]], indices: &[u32]) -> bool {
+    in_cone_loose(i, j, verts, indices) && diagonalie_loose(i, j, verts, indices)
+}
+
+/// Upstream `triangulate` (RecastMesh.cpp): shortest-ear clipping
+/// with the loose-diagonal recovery. Returns the triangles as local
+/// contour indices; a failed triangulation returns the triangles
+/// gathered so far with `bad` set (upstream returns `-ntris`).
+fn triangulate_contour(verts: &[[i32; 4]], indices: &mut Vec<u32>) -> (Vec<[i32; 3]>, bool) {
+    let mut tris: Vec<[i32; 3]> = Vec::new();
+    let mut n = indices.len();
+    for i in 0..n {
+        let i1 = next_i(i, n);
+        let i2 = next_i(i1, n);
+        if diagonal(i, i2, verts, indices) {
+            indices[i1] |= 0x8000_0000;
+        }
+    }
+    while n > 3 {
+        let mut min_len = -1i32;
+        let mut mini = -1i32;
+        for i in 0..n {
+            let i1 = next_i(i, n);
+            if (indices[i1] & 0x8000_0000) != 0 {
+                let p0 = &verts[(indices[i] & 0x0fff_ffff) as usize];
+                let p2 = &verts[(indices[next_i(i1, n)] & 0x0fff_ffff) as usize];
+                let dx = p2[0] - p0[0];
+                let dy = p2[2] - p0[2];
+                let len = dx * dx + dy * dy;
+                if min_len < 0 || len < min_len {
+                    min_len = len;
+                    mini = i as i32;
+                }
+            }
+        }
+        if mini == -1 {
+            // Loose recovery (overlapping-segment contours).
+            min_len = -1;
+            mini = -1;
+            for i in 0..n {
+                let i1 = next_i(i, n);
+                let i2 = next_i(i1, n);
+                if diagonal_loose(i, i2, verts, indices) {
+                    let p0 = &verts[(indices[i] & 0x0fff_ffff) as usize];
+                    let p2 = &verts[(indices[next_i(i2, n)] & 0x0fff_ffff) as usize];
+                    let dx = p2[0] - p0[0];
+                    let dy = p2[2] - p0[2];
+                    let len = dx * dx + dy * dy;
+                    if min_len < 0 || len < min_len {
+                        min_len = len;
+                        mini = i as i32;
+                    }
+                }
+            }
+            if mini == -1 {
+                return (tris, true);
+            }
+        }
+        let i = mini as usize;
+        let i1 = next_i(i, n);
+        let i2 = next_i(i1, n);
+        tris.push([
+            (indices[i] & 0x0fff_ffff) as i32,
+            (indices[i1] & 0x0fff_ffff) as i32,
+            (indices[i2] & 0x0fff_ffff) as i32,
+        ]);
+        // Remove P[i1].
+        indices.remove(i1);
+        n -= 1;
+        let mut i1m = i1;
+        if i1m >= n {
+            i1m = 0;
+        }
+        let im = prev_i(i1m, n);
+        if diagonal(prev_i(im, n), i1m, verts, indices) {
+            indices[im] |= 0x8000_0000;
+        } else {
+            indices[im] &= 0x0fff_ffff;
+        }
+        if diagonal(im, next_i(i1m, n), verts, indices) {
+            indices[i1m] |= 0x8000_0000;
+        } else {
+            indices[i1m] &= 0x0fff_ffff;
+        }
+    }
+    if n == 3 {
+        tris.push([
+            (indices[0] & 0x0fff_ffff) as i32,
+            (indices[1] & 0x0fff_ffff) as i32,
+            (indices[2] & 0x0fff_ffff) as i32,
+        ]);
+    }
+    (tris, false)
+}
+
+/// Upstream `uleft` over grid mesh vertices.
+fn uleft(a: &[u16; 3], b: &[u16; 3], c: &[u16; 3]) -> bool {
+    (i32::from(b[0]) - i32::from(a[0])) * (i32::from(c[2]) - i32::from(a[2]))
+        - (i32::from(c[0]) - i32::from(a[0])) * (i32::from(b[2]) - i32::from(a[2]))
+        < 0
+}
+
+/// Upstream `getPolyMergeValue`: the squared shared-edge length
+/// when `pa`/`pb` share an edge and the union stays convex and
+/// within `nvp`, else -1. Writes the shared edge indices.
+fn get_poly_merge_value(
+    pa: &[u16],
+    pb: &[u16],
+    verts: &[[u16; 3]],
+    ea_out: &mut i32,
+    eb_out: &mut i32,
+    nvp: usize,
+) -> i32 {
+    let na = count_poly_verts(pa);
+    let nb = count_poly_verts(pb);
+    if na + nb - 2 > nvp {
+        return -1;
+    }
+    let mut ea = -1i32;
+    let mut eb = -1i32;
+    for i in 0..na {
+        let mut va0 = pa[i];
+        let mut va1 = pa[(i + 1) % na];
+        if va0 > va1 {
+            std::mem::swap(&mut va0, &mut va1);
+        }
+        for j in 0..nb {
+            let mut vb0 = pb[j];
+            let mut vb1 = pb[(j + 1) % nb];
+            if vb0 > vb1 {
+                std::mem::swap(&mut vb0, &mut vb1);
+            }
+            if va0 == vb0 && va1 == vb1 {
+                ea = i as i32;
+                eb = j as i32;
+                break;
+            }
+        }
+    }
+    if ea == -1 || eb == -1 {
+        return -1;
+    }
+    let (ea_u, eb_u) = (ea as usize, eb as usize);
+    let va = pa[(ea_u + na - 1) % na];
+    let vb = pa[ea_u];
+    let vc = pb[(eb_u + 2) % nb];
+    if !uleft(&verts[va as usize], &verts[vb as usize], &verts[vc as usize]) {
+        return -1;
+    }
+    let va = pb[(eb_u + nb - 1) % nb];
+    let vb = pb[eb_u];
+    let vc = pa[(ea_u + 2) % na];
+    if !uleft(&verts[va as usize], &verts[vb as usize], &verts[vc as usize]) {
+        return -1;
+    }
+    let va = pa[ea_u];
+    let vb = pa[(ea_u + 1) % na];
+    let dx = i32::from(verts[va as usize][0]) - i32::from(verts[vb as usize][0]);
+    let dy = i32::from(verts[va as usize][2]) - i32::from(verts[vb as usize][2]);
+    *ea_out = ea;
+    *eb_out = eb;
+    dx * dx + dy * dy
+}
+
+/// Upstream `mergePolyVerts`: rewrite `pa` as the merged loop.
+fn merge_poly_verts(pa: &mut [u16], pb: &[u16], ea: usize, eb: usize, nvp: usize) {
+    let na = count_poly_verts(pa);
+    let nb = count_poly_verts(pb);
+    let mut tmp = vec![MESH_NULL; nvp];
+    let mut n = 0usize;
+    for i in 0..na - 1 {
+        tmp[n] = pa[(ea + 1 + i) % na];
+        n += 1;
+    }
+    for i in 0..nb - 1 {
+        tmp[n] = pb[(eb + 1 + i) % nb];
+        n += 1;
+    }
+    pa.copy_from_slice(&tmp);
+}
+
+/// The shared best-merge loop of upstream `rcBuildPolyMesh` and
+/// `removeVertex`: repeatedly fuse the pair with the largest
+/// positive merge value. `regs`/`areas` are the caller's parallel
+/// arrays for the local polygon list (may be empty when unused).
+fn merge_polys_best(polys: &mut Vec<Vec<u16>>, verts: &[[u16; 3]], nvp: usize) {
+    if nvp <= 3 {
+        return;
+    }
+    loop {
+        let mut best_merge_val = 0i32;
+        let (mut best_pa, mut best_pb, mut best_ea, mut best_eb) = (0usize, 0usize, 0i32, 0i32);
+        if polys.len() < 2 {
+            break;
+        }
+        for j in 0..polys.len() - 1 {
+            for k in j + 1..polys.len() {
+                let (mut ea, mut eb) = (0i32, 0i32);
+                let v = get_poly_merge_value(&polys[j], &polys[k], verts, &mut ea, &mut eb, nvp);
+                if v > best_merge_val {
+                    best_merge_val = v;
+                    best_pa = j;
+                    best_pb = k;
+                    best_ea = ea;
+                    best_eb = eb;
+                }
+            }
+        }
+        if best_merge_val > 0 {
+            let pb = polys[best_pb].clone();
+            merge_poly_verts(
+                &mut polys[best_pa],
+                &pb,
+                best_ea as usize,
+                best_eb as usize,
+                nvp,
+            );
+            polys.swap_remove(best_pb);
+        } else {
+            break;
+        }
+    }
+}
+
+/// Upstream `canRemoveVertex`.
+fn can_remove_vertex(mesh: &GridMesh, rem: u16) -> bool {
+    let nvp = mesh.nvp;
+    let mut num_remaining_edges = 0i32;
+    for p in &mesh.polys {
+        let nv = count_poly_verts(p);
+        let mut num_removed = 0i32;
+        let mut num_verts = 0i32;
+        for &v in p.iter().take(nv) {
+            if v == rem {
+                num_removed += 1;
+            }
+            num_verts += 1;
+        }
+        if num_removed > 0 {
+            num_remaining_edges += num_verts - (num_removed + 1);
+        }
+    }
+    if num_remaining_edges <= 2 {
+        return false;
+    }
+    // Edges (rem, other, share count).
+    let mut edges: Vec<[i32; 3]> = Vec::new();
+    for p in &mesh.polys {
+        let nv = count_poly_verts(p);
+        for j in 0..nv {
+            let k = if j == 0 { nv - 1 } else { j - 1 };
+            if p[j] == rem || p[k] == rem {
+                let (mut a, mut b) = (i32::from(p[j]), i32::from(p[k]));
+                if b == i32::from(rem) {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                let mut exists = false;
+                for e in edges.iter_mut() {
+                    if e[1] == b {
+                        e[2] += 1;
+                        exists = true;
+                    }
+                }
+                if !exists {
+                    edges.push([a, b, 1]);
+                }
+            }
+        }
+    }
+    let _ = nvp;
+    let num_open_edges = edges.iter().filter(|e| e[2] < 2).count();
+    num_open_edges <= 2
+}
+
+/// Upstream `removeVertex`: delete every polygon touching `rem`,
+/// re-triangulate the hole left behind and merge it back into
+/// polygons. Returns false on the upstream error paths.
+fn remove_vertex(mesh: &mut GridMesh, rem: u16, max_tris: usize) -> bool {
+    let nvp = mesh.nvp;
+    let mut num_removed_verts = 0usize;
+    for p in &mesh.polys {
+        let nv = count_poly_verts(p);
+        for &v in p.iter().take(nv) {
+            if v == rem {
+                num_removed_verts += 1;
+            }
+        }
+    }
+    // Edges not touching the removed vertex: (a, b, reg, area).
+    let mut edges: Vec<[i32; 4]> = Vec::new();
+    let mut i = 0usize;
+    while i < mesh.polys.len() {
+        let has_rem = {
+            let p = &mesh.polys[i];
+            let nv = count_poly_verts(p);
+            p.iter().take(nv).any(|&v| v == rem)
+        };
+        if has_rem {
+            let p = mesh.polys[i].clone();
+            let nv = count_poly_verts(&p);
+            for j in 0..nv {
+                let k = if j == 0 { nv - 1 } else { j - 1 };
+                if p[j] != rem && p[k] != rem {
+                    edges.push([
+                        i32::from(p[k]),
+                        i32::from(p[j]),
+                        mesh.regs[i] as i32,
+                        i32::from(mesh.areas[i]),
+                    ]);
+                }
+            }
+            mesh.polys.swap_remove(i);
+            mesh.regs.swap_remove(i);
+            mesh.areas.swap_remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    let _ = num_removed_verts;
+    // Remove the vertex itself and shift indices down.
+    mesh.verts.remove(rem as usize);
+    for p in mesh.polys.iter_mut() {
+        let nv = count_poly_verts(p);
+        for v in p.iter_mut().take(nv) {
+            if *v > rem {
+                *v -= 1;
+            }
+        }
+    }
+    for e in edges.iter_mut() {
+        if e[0] > i32::from(rem) {
+            e[0] -= 1;
+        }
+        if e[1] > i32::from(rem) {
+            e[1] -= 1;
+        }
+    }
+    if edges.is_empty() {
+        return true;
+    }
+    // Chain the edges into the hole loop.
+    let mut hole: Vec<i32> = Vec::new();
+    let mut hreg: Vec<i32> = Vec::new();
+    let mut harea: Vec<i32> = Vec::new();
+    hole.push(edges[0][0]);
+    hreg.push(edges[0][2]);
+    harea.push(edges[0][3]);
+    let mut nedges = edges.len();
+    while nedges > 0 {
+        let mut matched = false;
+        let mut idx = 0usize;
+        while idx < nedges {
+            let (ea, eb, r, a) = (edges[idx][0], edges[idx][1], edges[idx][2], edges[idx][3]);
+            let mut add = false;
+            if hole[0] == eb {
+                hole.insert(0, ea);
+                hreg.insert(0, r);
+                harea.insert(0, a);
+                add = true;
+            } else if hole[hole.len() - 1] == ea {
+                hole.push(eb);
+                hreg.push(r);
+                harea.push(a);
+                add = true;
+            }
+            if add {
+                edges[idx] = edges[nedges - 1];
+                nedges -= 1;
+                matched = true;
+            } else {
+                idx += 1;
+            }
+        }
+        if !matched {
+            break;
+        }
+    }
+    // Triangulate the hole.
+    let nhole = hole.len();
+    let mut tverts: Vec<[i32; 4]> = Vec::with_capacity(nhole);
+    for &pi in &hole {
+        let v = mesh.verts[pi as usize];
+        tverts.push([i32::from(v[0]), i32::from(v[1]), i32::from(v[2]), 0]);
+    }
+    let mut thole: Vec<u32> = (0..nhole as u32).collect();
+    let (tris, _bad) = triangulate_contour(&tverts, &mut thole);
+    // Build initial polygons from the hole triangles.
+    let mut polys: Vec<Vec<u16>> = Vec::new();
+    let mut pregs: Vec<u32> = Vec::new();
+    let mut pareas: Vec<u8> = Vec::new();
+    for t in &tris {
+        if t[0] != t[1] && t[0] != t[2] && t[1] != t[2] {
+            let mut p = vec![MESH_NULL; nvp];
+            p[0] = hole[t[0] as usize] as u16;
+            p[1] = hole[t[1] as usize] as u16;
+            p[2] = hole[t[2] as usize] as u16;
+            if hreg[t[0] as usize] != hreg[t[1] as usize]
+                || hreg[t[1] as usize] != hreg[t[2] as usize]
+            {
+                pregs.push(0); // RC_MULTIPLE_REGS
+            } else {
+                pregs.push(hreg[t[0] as usize] as u32);
+            }
+            pareas.push(harea[t[0] as usize] as u8);
+            polys.push(p);
+        }
+    }
+    if polys.is_empty() {
+        return true;
+    }
+    // Merge polygons, tracking regs/areas alongside.
+    if nvp > 3 {
+        loop {
+            let mut best_merge_val = 0i32;
+            let (mut best_pa, mut best_pb, mut best_ea, mut best_eb) = (0usize, 0usize, 0i32, 0i32);
+            if polys.len() < 2 {
+                break;
+            }
+            for j in 0..polys.len() - 1 {
+                for k in j + 1..polys.len() {
+                    let (mut ea, mut eb) = (0i32, 0i32);
+                    let v =
+                        get_poly_merge_value(&polys[j], &polys[k], &mesh.verts, &mut ea, &mut eb, nvp);
+                    if v > best_merge_val {
+                        best_merge_val = v;
+                        best_pa = j;
+                        best_pb = k;
+                        best_ea = ea;
+                        best_eb = eb;
+                    }
+                }
+            }
+            if best_merge_val > 0 {
+                let pb = polys[best_pb].clone();
+                merge_poly_verts(&mut polys[best_pa], &pb, best_ea as usize, best_eb as usize, nvp);
+                if pregs[best_pa] != pregs[best_pb] {
+                    pregs[best_pa] = 0; // RC_MULTIPLE_REGS
+                }
+                polys.swap_remove(best_pb);
+                pregs.swap_remove(best_pb);
+                pareas.swap_remove(best_pb);
+            } else {
+                break;
+            }
+        }
+    }
+    // Store polygons.
+    for (idx, p) in polys.iter().enumerate() {
+        if mesh.polys.len() >= max_tris {
+            break;
+        }
+        mesh.polys.push(p.clone());
+        mesh.regs.push(pregs[idx]);
+        mesh.areas.push(pareas[idx]);
+        if mesh.polys.len() > max_tris {
+            return false;
+        }
+    }
+    true
+}
+
+/// Upstream `buildMeshAdjacency`: neighbour polygon per edge, in
+/// the same layout discipline (first writer wins a directed edge,
+/// the reverse pass completes pairs whose first half is still
+/// self-owned).
+fn build_mesh_adjacency(polys: &[Vec<u16>], nverts: usize, nvp: usize) -> Vec<Vec<Option<u32>>> {
+    struct EdgeRec {
+        vert: [u16; 2],
+        poly_edge: [u16; 2],
+        poly: [u16; 2],
+    }
+    let max_edge_count = polys.len() * nvp;
+    let mut first_edge = vec![MESH_NULL; nverts + max_edge_count];
+    let mut edges: Vec<EdgeRec> = Vec::new();
+    for (i, t) in polys.iter().enumerate() {
+        for j in 0..nvp {
+            if t[j] == MESH_NULL {
+                break;
+            }
+            let v0 = t[j];
+            let v1 = if j + 1 >= nvp || t[j + 1] == MESH_NULL {
+                t[0]
+            } else {
+                t[j + 1]
+            };
+            if v0 < v1 {
+                let e = edges.len();
+                edges.push(EdgeRec {
+                    vert: [v0, v1],
+                    poly: [i as u16, i as u16],
+                    poly_edge: [j as u16, 0],
+                });
+                // nextEdge lives in first_edge[nverts + e].
+                first_edge[nverts + e] = first_edge[v0 as usize];
+                first_edge[v0 as usize] = e as u16;
+            }
+        }
+    }
+    for (i, t) in polys.iter().enumerate() {
+        for j in 0..nvp {
+            if t[j] == MESH_NULL {
+                break;
+            }
+            let v0 = t[j];
+            let v1 = if j + 1 >= nvp || t[j + 1] == MESH_NULL {
+                t[0]
+            } else {
+                t[j + 1]
+            };
+            if v0 > v1 {
+                let mut e = first_edge[v1 as usize];
+                while e != MESH_NULL {
+                    let edge = &mut edges[e as usize];
+                    if edge.vert[1] == v0 && edge.poly[0] == edge.poly[1] {
+                        edge.poly[1] = i as u16;
+                        edge.poly_edge[1] = j as u16;
+                        break;
+                    }
+                    e = first_edge[nverts + e as usize];
+                }
+            }
+        }
+    }
+    let mut adj: Vec<Vec<Option<u32>>> = polys
+        .iter()
+        .map(|p| vec![None; count_poly_verts(p)])
+        .collect();
+    for e in &edges {
+        if e.poly[0] != e.poly[1] {
+            adj[e.poly[0] as usize][e.poly_edge[0] as usize] = Some(u32::from(e.poly[1]));
+            adj[e.poly[1] as usize][e.poly_edge[1] as usize] = Some(u32::from(e.poly[0]));
+        }
+    }
+    adj
+}
+
+/// Build the polygon mesh from contours: upstream
+/// `rcBuildPolyMesh` followed by `rcBuildPolyMeshDetail`. The
+/// compact heightfield supplies the detail stage's height data and
+/// the world frame (its `bmin`, cell size and cell height are the
+/// contour set's frame upstream).
+pub fn build_poly_mesh(
+    contours: &[Contour],
+    chf: &CompactHeightfield,
+    cfg: &Config,
+) -> Result<PolyMesh> {
+    let nvp = (cfg.max_verts_per_poly as usize).max(3);
+    let mut max_vertices = 0usize;
+    let mut max_tris = 0usize;
+    let mut max_verts_per_cont = 0usize;
+    for c in contours {
+        if c.verts.len() < 3 {
+            continue;
+        }
+        max_vertices += c.verts.len();
+        max_tris += c.verts.len() - 2;
+        max_verts_per_cont = max_verts_per_cont.max(c.verts.len());
+    }
+    if max_vertices >= 0xfffe {
+        return err(
+            "LNAV-TOO-MANY-VERTS",
+            "poly mesh vertex count over the upstream limit",
+        );
+    }
+    let mut vflags = vec![0u8; max_vertices.max(1)];
+    let mut mesh = GridMesh {
+        verts: Vec::with_capacity(max_vertices),
+        polys: Vec::new(),
+        regs: Vec::new(),
+        areas: Vec::new(),
+        nvp,
     };
-    let mut polys: Vec<Poly> = Vec::new();
-    // Poly index range per contour, for the convex-merge pass.
-    let mut contour_ranges: Vec<(usize, usize)> = Vec::new();
-    for contour in contours {
-        let range_start = polys.len();
-        let tris = triangulate(&contour.verts);
-        for tri in tris {
-            if polys.len() >= limits::POLYS_MAX {
+    let mut first_vert = vec![-1i32; 4096];
+    let mut next_vert: Vec<i32> = Vec::new();
+    let _ = max_verts_per_cont;
+    for cont in contours {
+        if cont.verts.len() < 3 {
+            continue;
+        }
+        let mut indices: Vec<u32> = (0..cont.verts.len() as u32).collect();
+        let (tris, _bad) = triangulate_contour(&cont.verts, &mut indices);
+        // Add and merge vertices.
+        let mut mapped: Vec<u16> = Vec::with_capacity(cont.verts.len());
+        for v in &cont.verts {
+            let id = add_vertex(
+                v[0] as u16,
+                v[1] as u16,
+                v[2] as u16,
+                &mut mesh.verts,
+                &mut first_vert,
+                &mut next_vert,
+            );
+            if (v[3] & RC_BORDER_VERTEX) != 0 {
+                vflags[id as usize] = 1;
+            }
+            mapped.push(id);
+        }
+        // Build initial polygons.
+        let mut polys: Vec<Vec<u16>> = Vec::new();
+        for t in &tris {
+            if t[0] != t[1] && t[0] != t[2] && t[1] != t[2] {
+                let mut p = vec![MESH_NULL; nvp];
+                p[0] = mapped[t[0] as usize];
+                p[1] = mapped[t[1] as usize];
+                p[2] = mapped[t[2] as usize];
+                polys.push(p);
+            }
+        }
+        if polys.is_empty() {
+            continue;
+        }
+        merge_polys_best(&mut polys, &mesh.verts, nvp);
+        for p in polys {
+            mesh.polys.push(p);
+            mesh.regs.push(cont.region);
+            mesh.areas.push(cont.area);
+            if mesh.polys.len() > max_tris {
                 return err("LNAV-TOO-MANY-POLYS", "polygon count over the cap");
             }
-            let mut ids = Vec::with_capacity(3);
-            for v in tri {
-                ids.push(intern(v, &mut verts));
-            }
-            if ids[0] == ids[1] || ids[1] == ids[2] || ids[0] == ids[2] {
+        }
+    }
+    // Remove edge (border) vertices.
+    let mut i = 0usize;
+    while i < mesh.verts.len() {
+        if vflags[i] != 0 {
+            if !can_remove_vertex(&mesh, i as u16) {
+                i += 1;
                 continue;
             }
-            polys.push(Poly {
-                verts: ids,
-                neighbors: vec![None; 3],
-                region: contour.region,
-                area: contour.area,
-            });
+            if !remove_vertex(&mut mesh, i as u16, max_tris) {
+                return err(
+                    "LNAV-REMOVE-VERTEX",
+                    "failed to remove a border vertex",
+                );
+            }
+            // Fix up vertex flags (mesh.verts already shrank).
+            for j in i..mesh.verts.len() {
+                vflags[j] = vflags[j + 1];
+            }
+            continue;
         }
-        contour_ranges.push((range_start, polys.len()));
+        i += 1;
     }
-    // Convex merge (D3): greedily fuse same-contour triangle pairs
-    // that share an edge into convex polygons of at most
-    // `max_verts_per_poly` vertices, as upstream's poly-mesh build
-    // does. Larger convex polys are what keep the A* centroid proxy
-    // (D4) and the raycast seam behaviour (D5) close to the oracle.
-    let max_v = (cfg.max_verts_per_poly as usize).max(3);
-    for &(start, end) in &contour_ranges {
-        merge_convex(&mut polys, start, end, &verts, max_v);
+    if mesh.polys.len() >= limits::POLYS_MAX {
+        return err("LNAV-TOO-MANY-POLYS", "polygon count over the cap");
     }
-    polys.retain(|p| !p.verts.is_empty());
-    // T-junction repair: a merged polygon's long edge can span
-    // several edges of the polygon across the border. Insert every
-    // foreign vertex that lies exactly on a polygon edge (in x/z,
-    // height within one cell height of the edge's interpolated
-    // height) into that edge, so shared borders again consist of
-    // identical vertex-to-vertex edges on both sides and the
-    // exact-edge neighbour wiring below connects them.
-    {
-        let positions: Vec<V3> = verts.clone();
-        let snapshot: Vec<Vec<u32>> = polys.iter().map(|p| p.verts.clone()).collect();
-        for (i, poly) in polys.iter_mut().enumerate() {
-            if poly.verts.is_empty() {
-                continue;
-            }
-            let mut out: Vec<u32> = Vec::with_capacity(poly.verts.len() + 4);
-            let n = poly.verts.len();
-            for e in 0..n {
-                let ia = poly.verts[e];
-                let ib = poly.verts[(e + 1) % n];
-                out.push(ia);
-                let a = positions[ia as usize];
-                let b = positions[ib as usize];
-                let mut on: Vec<(f32, u32)> = Vec::new();
-                for (j, other) in snapshot.iter().enumerate() {
-                    if j == i {
-                        continue;
-                    }
-                    for &iv in other {
-                        if iv == ia || iv == ib || poly.verts.contains(&iv) {
-                            continue;
-                        }
-                        let v = positions[iv as usize];
-                        let abx = b[0] - a[0];
-                        let abz = b[2] - a[2];
-                        let denom = abx * abx + abz * abz;
-                        if denom <= 1e-12 {
-                            continue;
-                        }
-                        let t =
-                            (((v[0] - a[0]) * abx + (v[2] - a[2]) * abz) / denom).clamp(0.0, 1.0);
-                        if !(0.001..=0.999).contains(&t) {
-                            continue;
-                        }
-                        let qx = a[0] + abx * t;
-                        let qz = a[2] + abz * t;
-                        let d = ((v[0] - qx).powi(2) + (v[2] - qz).powi(2)).sqrt();
-                        let y_edge = a[1] + (b[1] - a[1]) * t;
-                        if d <= 1e-4 && (v[1] - y_edge).abs() <= cfg.cell_height {
-                            on.push((t, iv));
-                        }
-                    }
-                }
-                on.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                on.dedup_by_key(|&mut (_, iv)| iv);
-                for (_, iv) in on {
-                    if out.last() != Some(&iv) {
-                        out.push(iv);
-                    }
-                }
-            }
-            poly.verts = out;
-        }
-    }
-    // Neighbour slots sized to each (possibly merged) polygon.
-    for poly in &mut polys {
-        poly.neighbors = vec![None; poly.verts.len()];
-    }
-    // Neighbours via shared undirected edges.
-    let mut edge_owner: BTreeMap<(u32, u32), (u32, usize)> = BTreeMap::new();
-    let mut pairs: Vec<(usize, usize, u32, usize)> = Vec::new();
-    for (pi, poly) in polys.iter().enumerate() {
-        for e in 0..poly.verts.len() {
-            let a = poly.verts[e];
-            let b = poly.verts[(e + 1) % poly.verts.len()];
-            let key = (a.min(b), a.max(b));
-            if let Some(&(other, oe)) = edge_owner.get(&key) {
-                pairs.push((pi, e, other, oe));
-            } else {
-                edge_owner.insert(key, (pi as u32, e));
-            }
-        }
-    }
-    for (pi, e, other, oe) in pairs {
-        polys[pi].neighbors[e] = Some(other);
-        polys[other as usize].neighbors[oe] = Some(pi as u32);
-    }
-    // Fallback for edges the exact pass left unwired: link the
-    // largest-overlap collinear opposite edge across the border.
-    // Independent simplification can leave two sides of one border
-    // as different chords of the same staircase (no identical
-    // sub-edge), which the exact pass cannot pair; without this
-    // link the corridor detours around a phantom wall (D4/D5
-    // seam class).
-    for i in 0..polys.len() {
-        for e in 0..polys[i].verts.len() {
-            if polys[i].neighbors[e].is_some() {
-                continue;
-            }
-            let a = verts[polys[i].verts[e] as usize];
-            let b = verts[polys[i].verts[(e + 1) % polys[i].verts.len()] as usize];
-            let ab = (b[0] - a[0], b[2] - a[2]);
-            let len2 = ab.0 * ab.0 + ab.1 * ab.1;
-            if len2 <= 1e-12 {
-                continue;
-            }
-            let mut best: Option<(f32, u32)> = None;
-            for j in 0..polys.len() {
-                if j == i {
-                    continue;
-                }
-                for f in 0..polys[j].verts.len() {
-                    let c = verts[polys[j].verts[f] as usize];
-                    let d = verts[polys[j].verts[(f + 1) % polys[j].verts.len()] as usize];
-                    let dc = (c[0] - d[0], c[2] - d[2]);
-                    if dc.0 * ab.0 + dc.1 * ab.1 <= 0.0 {
-                        continue;
-                    }
-                    let dist_line = |p: V3| -> f32 {
-                        let ap = (p[0] - a[0], p[2] - a[2]);
-                        (ab.0 * ap.1 - ab.1 * ap.0).abs() / len2.sqrt()
-                    };
-                    if dist_line(c) > 0.05 || dist_line(d) > 0.05 {
-                        continue;
-                    }
-                    let tc = ((c[0] - a[0]) * ab.0 + (c[2] - a[2]) * ab.1) / len2;
-                    let td = ((d[0] - a[0]) * ab.0 + (d[2] - a[2]) * ab.1) / len2;
-                    let overlap = (tc.max(td).min(1.0) - tc.min(td).max(0.0)) * len2.sqrt();
-                    if overlap > 0.05 && best.is_none_or(|(bo, _)| overlap > bo) {
-                        best = Some((overlap, j as u32));
-                    }
-                }
-            }
-            if let Some((_, j)) = best {
-                polys[i].neighbors[e] = Some(j);
-            }
-        }
-    }
-    // Detail mesh: sample source heights at each poly's vertices.
-    let mut detail_tris = Vec::with_capacity(polys.len());
-    for poly in &polys {
-        // One representative detail triangle per polygon (its first
-        // fan triangle), heights sampled from the source mesh.
-        let mut tri = [V3::default(); 3];
-        for (k, &vi) in poly.verts.iter().take(3).enumerate() {
-            let v = verts[vi as usize];
-            tri[k] = sample_height(source, v).unwrap_or(v);
-        }
-        detail_tris.push(tri);
+    // Adjacency.
+    let adj = build_mesh_adjacency(&mesh.polys, mesh.verts.len(), nvp);
+    // Detail mesh (upstream rcBuildPolyMeshDetail over the chf).
+    let (detail_meshes, detail_verts, detail_tris) = build_poly_mesh_detail(&mesh, chf, cfg);
+    // Convert to world space.
+    let (cs, ch) = (chf.cs, chf.ch);
+    let verts: Vec<V3> = mesh
+        .verts
+        .iter()
+        .map(|v| {
+            [
+                chf.bmin[0] + f32::from(v[0]) * cs,
+                chf.bmin[1] + f32::from(v[1]) * ch,
+                chf.bmin[2] + f32::from(v[2]) * cs,
+            ]
+        })
+        .collect();
+    let mut polys: Vec<Poly> = Vec::with_capacity(mesh.polys.len());
+    for (idx, p) in mesh.polys.iter().enumerate() {
+        let nv = count_poly_verts(p);
+        polys.push(Poly {
+            verts: p.iter().take(nv).map(|&v| u32::from(v)).collect(),
+            neighbors: adj[idx].clone(),
+            region: mesh.regs[idx],
+            area: mesh.areas[idx],
+        });
     }
     Ok(PolyMesh {
         verts,
         polys,
+        detail_meshes,
+        detail_verts,
         detail_tris,
     })
 }
 
-/// Height of the source mesh at (x, z): barycentric interpolation on
-/// the first source triangle containing the point in x/z.
-pub fn sample_height(source: &TriMesh, p: V3) -> Option<V3> {
-    let mut best: Option<(f32, V3)> = None;
-    for t in 0..source.indices.len() / 3 {
-        let idx = &source.indices[t * 3..t * 3 + 3];
-        let tri = [
-            source.verts[idx[0] as usize],
-            source.verts[idx[1] as usize],
-            source.verts[idx[2] as usize],
-        ];
-        if crate::point_in_poly_xz(&tri, p) {
-            return Some(crate::bary_y(&tri, p));
-        }
-        // Track the nearest centroid as a fallback candidate.
-        let c = [
-            (tri[0][0] + tri[1][0] + tri[2][0]) / 3.0,
-            (tri[0][1] + tri[1][1] + tri[2][1]) / 3.0,
-            (tri[0][2] + tri[1][2] + tri[2][2]) / 3.0,
-        ];
-        let d = (c[0] - p[0]).powi(2) + (c[2] - p[2]).powi(2);
-        if best.is_none_or(|(bd, _)| d < bd) {
-            best = Some((d, [p[0], c[1], p[2]]));
-        }
-    }
-    best.map(|(_, v)| v)
+// ---------------------------------------------------------------------
+// Faithful port of upstream Recast's detail-mesh machinery
+// (RecastMeshDetail.cpp, pinned oracle commit b4acaf06): the height
+// patch flood from the compact heightfield, the Delaunay hull
+// triangulation, and per-polygon detail tessellation. Lumen builds
+// carry no border size, so the upstream border offsets are zero
+// throughout. The sample distance / error convert from the estate
+// config exactly as the oracle harness converts them
+// (`cs * detailSampleDist`, `ch * detailSampleMaxError`, with a
+// sub-0.9 distance disabling sampling).
+// ---------------------------------------------------------------------
+
+/// Upstream `RC_UNSET_HEIGHT`.
+const UNSET_HEIGHT: u16 = 0xffff;
+
+/// Upstream `rcHeightPatch`: a window of span-top heights over the
+/// compact heightfield, in voxel units.
+struct HeightPatch {
+    data: Vec<u16>,
+    xmin: i32,
+    ymin: i32,
+    width: i32,
+    height: i32,
 }
 
-/// Greedy convex merge over `polys[start..end]` (one contour's
-/// triangles): repeatedly fuse a pair sharing an edge whose union
-/// is XZ-convex with at most `max_v` distinct vertices. Fused-away
-/// polygons are emptied and removed by the caller.
-fn merge_convex(polys: &mut [Poly], start: usize, end: usize, verts: &[V3], max_v: usize) {
-    fn union_loop(a: &[u32], b: &[u32]) -> Option<Vec<u32>> {
-        // Shared edge x->y in `a`, y->x in `b`.
-        for i in 0..a.len() {
-            let (x, y) = (a[i], a[(i + 1) % a.len()]);
-            for j in 0..b.len() {
-                if b[j] == y && b[(j + 1) % b.len()] == x {
-                    let mut out: Vec<u32> = Vec::with_capacity(a.len() + b.len() - 2);
-                    // a from y back around to x (inclusive).
-                    let mut k = (i + 1) % a.len();
-                    loop {
-                        out.push(a[k]);
-                        if a[k] == x {
-                            break;
-                        }
-                        k = (k + 1) % a.len();
-                    }
-                    // b from just after x back around to just
-                    // before y (both endpoints already contributed
-                    // by a's chain).
-                    let mut k = (j + 2) % b.len();
-                    while b[k] != y {
-                        out.push(b[k]);
-                        k = (k + 1) % b.len();
-                    }
-                    return Some(out);
-                }
-            }
-        }
-        None
+fn vdot2(a: &[f32; 3], b: &[f32; 3]) -> f32 {
+    a[0] * b[0] + a[2] * b[2]
+}
+
+fn vdist_sq2(p: &[f32; 3], q: &[f32; 3]) -> f32 {
+    let dx = q[0] - p[0];
+    let dy = q[2] - p[2];
+    dx * dx + dy * dy
+}
+
+fn vdist2(p: &[f32; 3], q: &[f32; 3]) -> f32 {
+    vdist_sq2(p, q).sqrt()
+}
+
+fn vcross2(p1: &[f32; 3], p2: &[f32; 3], p3: &[f32; 3]) -> f32 {
+    let u1 = p2[0] - p1[0];
+    let v1 = p2[2] - p1[2];
+    let u2 = p3[0] - p1[0];
+    let v2 = p3[2] - p1[2];
+    u1 * v2 - v1 * u2
+}
+
+fn circum_circle(p1: &[f32; 3], p2: &[f32; 3], p3: &[f32; 3]) -> ([f32; 3], f32, bool) {
+    const EPS: f32 = 1e-6;
+    let v1 = [0.0f32; 3];
+    let v2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+    let v3 = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]];
+    let cp = vcross2(&v1, &v2, &v3);
+    if cp.abs() > EPS {
+        let v1_sq = vdot2(&v1, &v1);
+        let v2_sq = vdot2(&v2, &v2);
+        let v3_sq = vdot2(&v3, &v3);
+        let mut c = [0.0f32; 3];
+        c[0] = (v1_sq * (v2[2] - v3[2]) + v2_sq * (v3[2] - v1[2]) + v3_sq * (v1[2] - v2[2]))
+            / (2.0 * cp);
+        c[2] = (v1_sq * (v3[0] - v2[0]) + v2_sq * (v1[0] - v3[0]) + v3_sq * (v2[0] - v1[0]))
+            / (2.0 * cp);
+        let r = vdist2(&c, &v1);
+        c = [c[0] + p1[0], c[1] + p1[1], c[2] + p1[2]];
+        return (c, r, true);
     }
-    fn convex_xz(loop_: &[u32], verts: &[V3]) -> bool {
-        let n = loop_.len();
-        if n < 3 {
-            return false;
-        }
-        let mut sign = 0.0f32;
-        for i in 0..n {
-            let a = verts[loop_[i] as usize];
-            let b = verts[loop_[(i + 1) % n] as usize];
-            let c = verts[loop_[(i + 2) % n] as usize];
-            let cr = cross2(b[0] - a[0], b[2] - a[2], c[0] - b[0], c[2] - b[2]);
-            if cr.abs() <= 1e-9 {
-                continue;
-            }
-            if sign == 0.0 {
-                sign = cr;
-            } else if (cr > 0.0) != (sign > 0.0) {
-                return false;
-            }
-        }
-        sign != 0.0
+    (*p1, 0.0, false)
+}
+
+fn dist_pt_tri(p: &[f32; 3], a: &[f32; 3], b: &[f32; 3], c: &[f32; 3]) -> f32 {
+    let v0 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let v1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v2 = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let dot00 = vdot2(&v0, &v0);
+    let dot01 = vdot2(&v0, &v1);
+    let dot02 = vdot2(&v0, &v2);
+    let dot11 = vdot2(&v1, &v1);
+    let dot12 = vdot2(&v1, &v2);
+    let inv_denom = 1.0 / (dot00 * dot11 - dot01 * dot01);
+    let u = (dot11 * dot02 - dot01 * dot12) * inv_denom;
+    let v = (dot00 * dot12 - dot01 * dot02) * inv_denom;
+    const EPS: f32 = 1e-4;
+    if u >= -EPS && v >= -EPS && (u + v) <= 1.0 + EPS {
+        let y = a[1] + v0[1] * u + v1[1] * v;
+        return (y - p[1]).abs();
     }
-    loop {
-        let mut merged = false;
-        'outer: for i in start..end {
-            if polys[i].verts.is_empty() {
-                continue;
-            }
-            for j in start..end {
-                if j == i || polys[j].verts.is_empty() {
-                    continue;
-                }
-                if polys[i].verts.len() + polys[j].verts.len() - 2 > max_v {
-                    continue;
-                }
-                if let Some(u) = union_loop(&polys[i].verts, &polys[j].verts) {
-                    let mut sorted = u.clone();
-                    sorted.sort_unstable();
-                    sorted.dedup();
-                    if sorted.len() == u.len() && convex_xz(&u, verts) {
-                        polys[i].verts = u;
-                        polys[j].verts = Vec::new();
-                        merged = true;
-                        break 'outer;
-                    }
-                }
-            }
+    f32::MAX
+}
+
+fn distance_pt_seg_3d(pt: &[f32; 3], p: &[f32; 3], q: &[f32; 3]) -> f32 {
+    let pqx = q[0] - p[0];
+    let pqy = q[1] - p[1];
+    let pqz = q[2] - p[2];
+    let dx0 = pt[0] - p[0];
+    let dy0 = pt[1] - p[1];
+    let dz0 = pt[2] - p[2];
+    let d = pqx * pqx + pqy * pqy + pqz * pqz;
+    let mut t = pqx * dx0 + pqy * dy0 + pqz * dz0;
+    if d > 0.0 {
+        t /= d;
+    }
+    let t = t.clamp(0.0, 1.0);
+    let dx = p[0] + t * pqx - pt[0];
+    let dy = p[1] + t * pqy - pt[1];
+    let dz = p[2] + t * pqz - pt[2];
+    dx * dx + dy * dy + dz * dz
+}
+
+fn distance_pt_seg_2d_detail(pt: &[f32; 3], p: &[f32; 3], q: &[f32; 3]) -> f32 {
+    let pqx = q[0] - p[0];
+    let pqz = q[2] - p[2];
+    let dx0 = pt[0] - p[0];
+    let dz0 = pt[2] - p[2];
+    let d = pqx * pqx + pqz * pqz;
+    let mut t = pqx * dx0 + pqz * dz0;
+    if d > 0.0 {
+        t /= d;
+    }
+    let t = t.clamp(0.0, 1.0);
+    let dx = p[0] + t * pqx - pt[0];
+    let dz = p[2] + t * pqz - pt[2];
+    dx * dx + dz * dz
+}
+
+fn dist_to_tri_mesh(p: &[f32; 3], verts: &[[f32; 3]], tris: &[[i32; 4]]) -> f32 {
+    let mut dmin = f32::MAX;
+    for t in tris {
+        let va = &verts[t[0] as usize];
+        let vb = &verts[t[1] as usize];
+        let vc = &verts[t[2] as usize];
+        let d = dist_pt_tri(p, va, vb, vc);
+        if d < dmin {
+            dmin = d;
         }
-        if !merged {
-            break;
+    }
+    if dmin == f32::MAX {
+        return -1.0;
+    }
+    dmin
+}
+
+fn dist_to_poly(verts: &[[f32; 3]], p: &[f32; 3]) -> f32 {
+    let nvert = verts.len();
+    let mut dmin = f32::MAX;
+    let mut c = false;
+    for i in 0..nvert {
+        let j = if i == 0 { nvert - 1 } else { i - 1 };
+        let vi = &verts[i];
+        let vj = &verts[j];
+        if ((vi[2] > p[2]) != (vj[2] > p[2]))
+            && (p[0] < (vj[0] - vi[0]) * (p[2] - vi[2]) / (vj[2] - vi[2]) + vi[0])
+        {
+            c = !c;
         }
+        dmin = dmin.min(distance_pt_seg_2d_detail(p, vj, vi));
+    }
+    if c {
+        -dmin
+    } else {
+        dmin
     }
 }
 
-/// Ear-clipping triangulation of a simple polygon (either winding).
-pub fn triangulate(poly: &[V3]) -> Vec<[V3; 3]> {
-    let n = poly.len();
-    if n < 3 {
-        return Vec::new();
-    }
-    if n == 3 {
-        return vec![[poly[0], poly[1], poly[2]]];
-    }
-    let mut signed = 0.0f32;
-    for i in 0..n {
-        let a = poly[i];
-        let b = poly[(i + 1) % n];
-        signed += a[0] * b[2] - b[0] * a[2];
-    }
-    let mut idx: Vec<usize> = (0..n).collect();
-    if signed < 0.0 {
-        idx.reverse();
-    }
-    let mut tris = Vec::with_capacity(n - 2);
-    let mut guard = 0usize;
-    while idx.len() > 3 && guard <= n * n {
-        guard += 1;
-        let m = idx.len();
-        let mut clipped = false;
-        for i in 0..m {
-            let (ia, ib, ic) = (idx[(i + m - 1) % m], idx[i], idx[(i + 1) % m]);
-            let (a, b, c) = (poly[ia], poly[ib], poly[ic]);
-            if cross2(b[0] - a[0], b[2] - a[2], c[0] - b[0], c[2] - b[2]) <= 1e-9 {
-                continue;
-            }
-            let mut ear = true;
-            for &j in &idx {
-                if j == ia || j == ib || j == ic {
-                    continue;
+/// Upstream `getHeight`: patch height at a point, with the spiral
+/// search over unset cells bounded by whole rings.
+fn get_height(fx: f32, fy: f32, fz: f32, ics: f32, ch: f32, radius: i32, hp: &HeightPatch) -> u16 {
+    let mut ix = (fx * ics + 0.01).floor() as i32;
+    let mut iz = (fz * ics + 0.01).floor() as i32;
+    ix = (ix - hp.xmin).clamp(0, hp.width - 1);
+    iz = (iz - hp.ymin).clamp(0, hp.height - 1);
+    let mut h = hp.data[(ix + iz * hp.width) as usize];
+    if h == UNSET_HEIGHT {
+        let (mut x, mut z, mut dx, mut dz) = (1i32, 0i32, 1i32, 0i32);
+        let max_size = radius * 2 + 1;
+        let max_iter = max_size * max_size - 1;
+        let mut next_ring_iter_start = 8;
+        let mut next_ring_iters = 16;
+        let mut dmin = f32::MAX;
+        for i in 0..max_iter {
+            let nx = ix + x;
+            let nz = iz + z;
+            if nx >= 0 && nz >= 0 && nx < hp.width && nz < hp.height {
+                let nh = hp.data[(nx + nz * hp.width) as usize];
+                if nh != UNSET_HEIGHT {
+                    let d = (f32::from(nh) * ch - fy).abs();
+                    if d < dmin {
+                        h = nh;
+                        dmin = d;
+                    }
                 }
-                if crate::point_in_poly_xz(&[a, b, c], poly[j])
-                    && !same_xz(poly[j], a)
-                    && !same_xz(poly[j], b)
-                    && !same_xz(poly[j], c)
-                {
-                    ear = false;
+            }
+            if i + 1 == next_ring_iter_start {
+                if h != UNSET_HEIGHT {
                     break;
                 }
+                next_ring_iter_start += next_ring_iters;
+                next_ring_iters += 8;
             }
-            if ear {
-                tris.push([a, b, c]);
-                idx.remove(i);
-                clipped = true;
+            if (x == z) || ((x < 0) && (x == -z)) || ((x > 0) && (x == 1 - z)) {
+                let tmp = dx;
+                dx = -dz;
+                dz = tmp;
+            }
+            x += dx;
+            z += dz;
+        }
+    }
+    h
+}
+
+const EV_UNDEF: i32 = -1;
+const EV_HULL: i32 = -2;
+
+fn find_edge(edges: &[[i32; 4]], s: i32, t: i32) -> i32 {
+    for (i, e) in edges.iter().enumerate() {
+        if (e[0] == s && e[1] == t) || (e[0] == t && e[1] == s) {
+            return i as i32;
+        }
+    }
+    EV_UNDEF
+}
+
+fn add_edge(edges: &mut Vec<[i32; 4]>, max_edges: usize, s: i32, t: i32, l: i32, r: i32) -> i32 {
+    if edges.len() >= max_edges {
+        return EV_UNDEF;
+    }
+    let e = find_edge(edges, s, t);
+    if e == EV_UNDEF {
+        edges.push([s, t, l, r]);
+        return (edges.len() - 1) as i32;
+    }
+    EV_UNDEF
+}
+
+fn update_left_face(e: &mut [i32; 4], s: i32, t: i32, f: i32) {
+    if e[0] == s && e[1] == t && e[2] == EV_UNDEF {
+        e[2] = f;
+    } else if e[1] == s && e[0] == t && e[3] == EV_UNDEF {
+        e[3] = f;
+    }
+}
+
+fn overlap_seg_seg_2d(a: &[f32; 3], b: &[f32; 3], c: &[f32; 3], d: &[f32; 3]) -> i32 {
+    let a1 = vcross2(a, b, d);
+    let a2 = vcross2(a, b, c);
+    if a1 * a2 < 0.0 {
+        let a3 = vcross2(c, d, a);
+        let a4 = a3 + a2 - a1;
+        if a3 * a4 < 0.0 {
+            return 1;
+        }
+    }
+    0
+}
+
+fn overlap_edges(pts: &[[f32; 3]], edges: &[[i32; 4]], s1: i32, t1: i32) -> bool {
+    for e in edges {
+        let (s0, t0) = (e[0], e[1]);
+        if s0 == s1 || s0 == t1 || t0 == s1 || t0 == t1 {
+            continue;
+        }
+        if overlap_seg_seg_2d(
+            &pts[s0 as usize],
+            &pts[t0 as usize],
+            &pts[s1 as usize],
+            &pts[t1 as usize],
+        ) != 0
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn complete_facet(
+    pts: &[[f32; 3]],
+    npts: usize,
+    edges: &mut Vec<[i32; 4]>,
+    max_edges: usize,
+    nfaces: &mut i32,
+    e: usize,
+) {
+    const EPS: f32 = 1e-5;
+    let edge = edges[e];
+    let (s, t);
+    if edge[2] == EV_UNDEF {
+        s = edge[0];
+        t = edge[1];
+    } else if edge[3] == EV_UNDEF {
+        s = edge[1];
+        t = edge[0];
+    } else {
+        return;
+    }
+    let mut pt = npts as i32;
+    let mut c = [0.0f32; 3];
+    let mut r = -1.0f32;
+    for u in 0..npts {
+        let u = u as i32;
+        if u == s || u == t {
+            continue;
+        }
+        if vcross2(&pts[s as usize], &pts[t as usize], &pts[u as usize]) > EPS {
+            if r < 0.0 {
+                pt = u;
+                let (cc, rr, _) = circum_circle(&pts[s as usize], &pts[t as usize], &pts[u as usize]);
+                c = cc;
+                r = rr;
+                continue;
+            }
+            let d = vdist2(&c, &pts[u as usize]);
+            let tol = 0.001f32;
+            if d > r * (1.0 + tol) {
+                continue;
+            } else if d < r * (1.0 - tol) {
+                pt = u;
+                let (cc, rr, _) = circum_circle(&pts[s as usize], &pts[t as usize], &pts[u as usize]);
+                c = cc;
+                r = rr;
+            } else {
+                if overlap_edges(pts, edges, s, u) {
+                    continue;
+                }
+                if overlap_edges(pts, edges, t, u) {
+                    continue;
+                }
+                pt = u;
+                let (cc, rr, _) = circum_circle(&pts[s as usize], &pts[t as usize], &pts[u as usize]);
+                c = cc;
+                r = rr;
+            }
+        }
+    }
+    if (pt as usize) < npts {
+        let f = *nfaces;
+        {
+            let mut ed = edges[e];
+            update_left_face(&mut ed, s, t, f);
+            edges[e] = ed;
+        }
+        let e1 = find_edge(edges, pt, s);
+        if e1 == EV_UNDEF {
+            add_edge(edges, max_edges, pt, s, f, EV_UNDEF);
+        } else {
+            let mut ed = edges[e1 as usize];
+            update_left_face(&mut ed, pt, s, f);
+            edges[e1 as usize] = ed;
+        }
+        let e2 = find_edge(edges, t, pt);
+        if e2 == EV_UNDEF {
+            add_edge(edges, max_edges, t, pt, f, EV_UNDEF);
+        } else {
+            let mut ed = edges[e2 as usize];
+            update_left_face(&mut ed, t, pt, f);
+            edges[e2 as usize] = ed;
+        }
+        *nfaces += 1;
+    } else {
+        let mut ed = edges[e];
+        update_left_face(&mut ed, s, t, EV_HULL);
+        edges[e] = ed;
+    }
+}
+
+fn delaunay_hull(
+    npts: usize,
+    pts: &[[f32; 3]],
+    hull: &[i32],
+    tris: &mut Vec<[i32; 4]>,
+    edges: &mut Vec<[i32; 4]>,
+) {
+    let mut nfaces = 0i32;
+    let max_edges = npts * 10;
+    edges.clear();
+    let nhull = hull.len();
+    for i in 0..nhull {
+        let j = if i == 0 { nhull - 1 } else { i - 1 };
+        add_edge(edges, max_edges, hull[j], hull[i], EV_HULL, EV_UNDEF);
+    }
+    let mut current_edge = 0usize;
+    while current_edge < edges.len() {
+        if edges[current_edge][2] == EV_UNDEF {
+            complete_facet(pts, npts, edges, max_edges, &mut nfaces, current_edge);
+        }
+        if edges[current_edge][3] == EV_UNDEF {
+            complete_facet(pts, npts, edges, max_edges, &mut nfaces, current_edge);
+        }
+        current_edge += 1;
+    }
+    tris.clear();
+    tris.resize(nfaces as usize, [-1; 4]);
+    for e in edges.iter() {
+        if e[3] >= 0 {
+            let t = &mut tris[e[3] as usize];
+            if t[0] == -1 {
+                t[0] = e[0];
+                t[1] = e[1];
+            } else if t[0] == e[1] {
+                t[2] = e[0];
+            } else if t[1] == e[0] {
+                t[2] = e[1];
+            }
+        }
+        if e[2] >= 0 {
+            let t = &mut tris[e[2] as usize];
+            if t[0] == -1 {
+                t[0] = e[1];
+                t[1] = e[0];
+            } else if t[0] == e[0] {
+                t[2] = e[1];
+            } else if t[1] == e[1] {
+                t[2] = e[0];
+            }
+        }
+    }
+    let mut i = 0usize;
+    while i < tris.len() {
+        let t = tris[i];
+        if t[0] == -1 || t[1] == -1 || t[2] == -1 {
+            let last = tris[tris.len() - 1];
+            tris[i] = last;
+            tris.pop();
+        } else {
+            i += 1;
+        }
+    }
+}
+
+fn poly_min_extent(verts: &[[f32; 3]]) -> f32 {
+    let nverts = verts.len();
+    let mut min_dist = f32::MAX;
+    for i in 0..nverts {
+        let ni = (i + 1) % nverts;
+        let p1 = &verts[i];
+        let p2 = &verts[ni];
+        let mut max_edge_dist = 0.0f32;
+        for (j, vj) in verts.iter().enumerate() {
+            if j == i || j == ni {
+                continue;
+            }
+            let d = distance_pt_seg_2d_detail(vj, p1, p2);
+            max_edge_dist = max_edge_dist.max(d);
+        }
+        min_dist = min_dist.min(max_edge_dist);
+    }
+    min_dist.sqrt()
+}
+
+fn triangulate_hull(verts: &[[f32; 3]], hull: &[i32], nin: usize, tris: &mut Vec<[i32; 4]>) {
+    let nhull = hull.len();
+    if nhull == 0 {
+        return;
+    }
+    let mut start = 0usize;
+    let mut left = 1usize;
+    let mut right = nhull - 1;
+    let mut dmin = f32::MAX;
+    for i in 0..nhull {
+        if hull[i] as usize >= nin {
+            continue;
+        }
+        let pi = prev_i(i, nhull);
+        let ni = next_i(i, nhull);
+        let pv = &verts[hull[pi] as usize];
+        let cv = &verts[hull[i] as usize];
+        let nv = &verts[hull[ni] as usize];
+        let d = vdist2(pv, cv) + vdist2(cv, nv) + vdist2(nv, pv);
+        if d < dmin {
+            start = i;
+            left = ni;
+            right = pi;
+            dmin = d;
+        }
+    }
+    tris.push([hull[start], hull[left], hull[right], 0]);
+    while next_i(left, nhull) != right {
+        let nleft = next_i(left, nhull);
+        let nright = prev_i(right, nhull);
+        let cvleft = &verts[hull[left] as usize];
+        let nvleft = &verts[hull[nleft] as usize];
+        let cvright = &verts[hull[right] as usize];
+        let nvright = &verts[hull[nright] as usize];
+        let dleft = vdist2(cvleft, nvleft) + vdist2(nvleft, cvright);
+        let dright = vdist2(cvright, nvright) + vdist2(cvleft, nvright);
+        if dleft < dright {
+            tris.push([hull[left], hull[nleft], hull[right], 0]);
+            left = nleft;
+        } else {
+            tris.push([hull[left], hull[nright], hull[right], 0]);
+            right = nright;
+        }
+    }
+}
+
+fn get_jitter_x(i: i32) -> f32 {
+    (((i as u32).wrapping_mul(0x8da6b343) & 0xffff) as f32 / 65535.0) * 2.0 - 1.0
+}
+
+fn get_jitter_y(i: i32) -> f32 {
+    (((i as u32).wrapping_mul(0xd8163841) & 0xffff) as f32 / 65535.0) * 2.0 - 1.0
+}
+
+fn on_hull(a: i32, b: i32, hull: &[i32]) -> bool {
+    let nhull = hull.len();
+    if a as usize >= nhull || b as usize >= nhull {
+        return false;
+    }
+    for i in 0..nhull {
+        let j = if i == 0 { nhull - 1 } else { i - 1 };
+        if a == hull[j] && b == hull[i] {
+            return true;
+        }
+    }
+    false
+}
+
+fn set_tri_flags(tris: &mut [[i32; 4]], hull: &[i32]) {
+    const DETAIL_EDGE_BOUNDARY: i32 = 0x1;
+    for t in tris.iter_mut() {
+        let (a, b, c) = (t[0], t[1], t[2]);
+        let mut flags = 0i32;
+        if on_hull(a, b, hull) {
+            flags |= DETAIL_EDGE_BOUNDARY;
+        }
+        if on_hull(b, c, hull) {
+            flags |= DETAIL_EDGE_BOUNDARY << 2;
+        }
+        if on_hull(c, a, hull) {
+            flags |= DETAIL_EDGE_BOUNDARY << 4;
+        }
+        t[3] = flags;
+    }
+}
+
+/// Upstream `seedArrayWithPolyCenter`: walk from the span closest
+/// to a polygon vertex towards the polygon centre over the
+/// connection graph, recording visited cells, then seed the patch
+/// with the centre span's height. (Border size is zero.)
+#[allow(clippy::too_many_arguments)]
+fn seed_array_with_poly_center(
+    flat: &FlatChf,
+    poly: &[u16],
+    verts: &[[u16; 3]],
+    hp: &mut HeightPatch,
+    array: &mut Vec<[i32; 3]>,
+) {
+    const OFFSET: [(i32, i32); 9] = [
+        (0, 0),
+        (-1, -1),
+        (0, -1),
+        (1, -1),
+        (1, 0),
+        (1, 1),
+        (0, 1),
+        (-1, 1),
+        (-1, 0),
+    ];
+    let mut start_cell_x = 0i32;
+    let mut start_cell_y = 0i32;
+    let mut start_span_index = -1i32;
+    let mut dmin = i32::from(UNSET_HEIGHT);
+    for &pj in poly {
+        if dmin <= 0 {
+            break;
+        }
+        for &(ox, oz) in OFFSET.iter() {
+            if dmin <= 0 {
+                break;
+            }
+            let ax = i32::from(verts[pj as usize][0]) + ox;
+            let ay = i32::from(verts[pj as usize][1]);
+            let az = i32::from(verts[pj as usize][2]) + oz;
+            if ax < hp.xmin || ax >= hp.xmin + hp.width || az < hp.ymin || az >= hp.ymin + hp.height
+            {
+                continue;
+            }
+            let ci = ax as usize + az as usize * flat.w;
+            for si in 0..flat.counts[ci] {
+                if dmin <= 0 {
+                    break;
+                }
+                let f = flat.offsets[ci] + si;
+                let d = (ay - flat.y[f] as i32).abs();
+                if d < dmin {
+                    start_cell_x = ax;
+                    start_cell_y = az;
+                    start_span_index = f as i32;
+                    dmin = d;
+                }
+            }
+        }
+    }
+    if start_span_index == -1 {
+        // Upstream asserts here; fail soft by filling the patch
+        // with the first polygon vertex height (a case upstream
+        // cannot survive either).
+        let y0 = if poly.is_empty() {
+            0
+        } else {
+            verts[poly[0] as usize][1]
+        };
+        for v in hp.data.iter_mut() {
+            *v = y0;
+        }
+        array.clear();
+        return;
+    }
+    let npoly = poly.len() as i32;
+    let mut pcx = 0i32;
+    let mut pcy = 0i32;
+    for &pj in poly {
+        pcx += i32::from(verts[pj as usize][0]);
+        pcy += i32::from(verts[pj as usize][2]);
+    }
+    pcx /= npoly;
+    pcy /= npoly;
+    array.clear();
+    array.push([start_cell_x, start_cell_y, start_span_index]);
+    for v in hp.data.iter_mut() {
+        *v = 0;
+    }
+    let mut dirs = [0i32, 1, 2, 3];
+    let (mut cx, mut cy, mut ci) = (-1i32, -1i32, -1i32);
+    loop {
+        if array.is_empty() {
+            break;
+        }
+        let top = array.pop().unwrap_or([0, 0, -1]);
+        cx = top[0];
+        cy = top[1];
+        ci = top[2];
+        if cx == pcx && cy == pcy {
+            break;
+        }
+        let direct_dir = if cx == pcx {
+            // rcGetDirForOffset(0, +/-1): upstream dirs 1 / 3.
+            if pcy > cy { 1 } else { 3 }
+        } else if pcx > cx {
+            2
+        } else {
+            0
+        };
+        dirs.swap(direct_dir as usize, 3);
+        let f = ci as usize;
+        let cci = cx as usize + cy as usize * flat.w;
+        for &dir in dirs.iter() {
+            let Some(ai) = flat.nei(f, cci, dir as usize) else {
+                continue;
+            };
+            let new_x = cx + UDX[dir as usize] as i32;
+            let new_y = cy + UDZ[dir as usize] as i32;
+            let hpx = new_x - hp.xmin;
+            let hpy = new_y - hp.ymin;
+            if hpx < 0 || hpx >= hp.width || hpy < 0 || hpy >= hp.height {
+                continue;
+            }
+            if hp.data[(hpx + hpy * hp.width) as usize] != 0 {
+                continue;
+            }
+            hp.data[(hpx + hpy * hp.width) as usize] = 1;
+            array.push([new_x, new_y, ai as i32]);
+        }
+        dirs.swap(direct_dir as usize, 3);
+    }
+    array.clear();
+    array.push([cx, cy, ci]);
+    for v in hp.data.iter_mut() {
+        *v = UNSET_HEIGHT;
+    }
+    if ci >= 0 {
+        let cs_y = flat.y[ci as usize] as u16;
+        let hx = (cx - hp.xmin) as usize;
+        let hy = (cy - hp.ymin) as usize;
+        if hx < hp.width as usize && hy < hp.height as usize {
+            hp.data[hx + hy * hp.width as usize] = cs_y;
+        }
+    }
+}
+
+/// Upstream `getHeightData`: fill the height patch for one
+/// polygon — same-region span heights first, then a BFS flood over
+/// connections from the region-border seeds (or the centre seed).
+fn get_height_data(
+    flat: &FlatChf,
+    poly: &[u16],
+    verts: &[[u16; 3]],
+    hp: &mut HeightPatch,
+    queue: &mut Vec<[i32; 3]>,
+    region: u32,
+) {
+    queue.clear();
+    for v in hp.data.iter_mut() {
+        *v = UNSET_HEIGHT;
+    }
+    let mut empty = true;
+    // RC_MULTIPLE_REGS is 0 upstream.
+    if region != 0 {
+        for hy in 0..hp.height {
+            let y = hp.ymin + hy;
+            for hx in 0..hp.width {
+                let x = hp.xmin + hx;
+                let ci = x as usize + y as usize * flat.w;
+                for si in 0..flat.counts[ci] {
+                    let f = flat.offsets[ci] + si;
+                    if flat.reg[f] == region {
+                        hp.data[(hx + hy * hp.width) as usize] = flat.y[f] as u16;
+                        empty = false;
+                        let mut border = false;
+                        for dir in 0..4 {
+                            if let Some(ai) = flat.nei(f, ci, dir)
+                                && flat.reg[ai] != region
+                            {
+                                border = true;
+                                break;
+                            }
+                        }
+                        if border {
+                            queue.push([x, y, f as i32]);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if empty {
+        seed_array_with_poly_center(flat, poly, verts, hp, queue);
+    }
+    const RETRACT_SIZE: usize = 256;
+    let mut head = 0usize;
+    while head < queue.len() {
+        let (cx, cy, ci) = (queue[head][0], queue[head][1], queue[head][2]);
+        head += 1;
+        if head >= RETRACT_SIZE {
+            head = 0;
+            if queue.len() > RETRACT_SIZE {
+                queue.drain(..RETRACT_SIZE);
+            } else {
+                queue.clear();
                 break;
             }
         }
-        if !clipped {
-            break;
+        let f = ci as usize;
+        let cci = cx as usize + cy as usize * flat.w;
+        for dir in 0..4 {
+            let Some(ai) = flat.nei(f, cci, dir) else {
+                continue;
+            };
+            let ax = cx + UDX[dir] as i32;
+            let ay = cy + UDZ[dir] as i32;
+            let hx = ax - hp.xmin;
+            let hy = ay - hp.ymin;
+            if hx < 0 || hx >= hp.width || hy < 0 || hy >= hp.height {
+                continue;
+            }
+            if hp.data[(hx + hy * hp.width) as usize] != UNSET_HEIGHT {
+                continue;
+            }
+            hp.data[(hx + hy * hp.width) as usize] = flat.y[ai] as u16;
+            queue.push([ax, ay, ai as i32]);
         }
     }
-    if idx.len() == 3 {
-        tris.push([poly[idx[0]], poly[idx[1]], poly[idx[2]]]);
-    } else if idx.len() > 3 {
-        // Degenerate remainder: fan from the first remaining vertex.
-        for i in 1..idx.len() - 1 {
-            tris.push([poly[idx[0]], poly[idx[i]], poly[idx[i + 1]]]);
-        }
-    }
-    tris
 }
 
-fn same_xz(a: V3, b: V3) -> bool {
-    (a[0] - b[0]).abs() <= 1e-9 && (a[2] - b[2]).abs() <= 1e-9
+/// Upstream `buildPolyDetail`: tessellate one polygon's detail
+/// sub-mesh. `verts` accumulates the sub-mesh vertices (starting
+/// with the polygon's own, in mesh-local coordinates) and returns
+/// the vertex count; triangles land in `tris` as local indices
+/// plus a flag word.
+#[allow(clippy::too_many_arguments)]
+fn build_poly_detail(
+    input: &[[f32; 3]],
+    sample_dist: f32,
+    sample_max_error: f32,
+    height_search_radius: i32,
+    chf_cs: f32,
+    chf_ch: f32,
+    hp: &HeightPatch,
+    verts: &mut Vec<[f32; 3]>,
+    tris: &mut Vec<[i32; 4]>,
+    edges: &mut Vec<[i32; 4]>,
+    samples: &mut Vec<[i32; 4]>,
+) -> usize {
+    const MAX_VERTS: usize = 127;
+    const MAX_TRIS: usize = 255;
+    const MAX_VERTS_PER_EDGE: usize = 32;
+    let nin = input.len();
+    let mut nverts = nin;
+    verts.clear();
+    verts.extend_from_slice(input);
+    edges.clear();
+    tris.clear();
+    let cs = chf_cs;
+    let ics = 1.0 / cs;
+    let min_extent = poly_min_extent(verts);
+    let mut hull: Vec<i32> = Vec::with_capacity(MAX_VERTS);
+    // Tessellate outlines.
+    if sample_dist > 0.0 {
+        for i in 0..nin {
+            let j = if i == 0 { nin - 1 } else { i - 1 };
+            let (mut vj, mut vi) = (input[j], input[i]);
+            let mut swapped = false;
+            if (vj[0] - vi[0]).abs() < 1e-6 {
+                if vj[2] > vi[2] {
+                    std::mem::swap(&mut vj, &mut vi);
+                    swapped = true;
+                }
+            } else if vj[0] > vi[0] {
+                std::mem::swap(&mut vj, &mut vi);
+                swapped = true;
+            }
+            let dx = vi[0] - vj[0];
+            let dy = vi[1] - vj[1];
+            let dz = vi[2] - vj[2];
+            let d = (dx * dx + dz * dz).sqrt();
+            let mut nn = 1 + (d / sample_dist).floor() as i32;
+            if nn >= MAX_VERTS_PER_EDGE as i32 {
+                nn = MAX_VERTS_PER_EDGE as i32 - 1;
+            }
+            if nverts + nn as usize >= MAX_VERTS {
+                nn = MAX_VERTS as i32 - 1 - nverts as i32;
+            }
+            if nn < 0 {
+                nn = 0;
+            }
+            let mut edge: Vec<[f32; 3]> = Vec::with_capacity(MAX_VERTS_PER_EDGE + 1);
+            for k in 0..=nn {
+                let u = k as f32 / nn as f32;
+                let mut pos = [vj[0] + dx * u, vj[1] + dy * u, vj[2] + dz * u];
+                pos[1] = f32::from(get_height(
+                    pos[0],
+                    pos[1],
+                    pos[2],
+                    ics,
+                    chf_ch,
+                    height_search_radius,
+                    hp,
+                )) * chf_ch;
+                edge.push(pos);
+            }
+            // Simplify samples.
+            let mut idx: Vec<i32> = vec![0, nn];
+            let mut k = 0usize;
+            while k + 1 < idx.len() {
+                let a = idx[k];
+                let b = idx[k + 1];
+                let va = edge[a as usize];
+                let vb = edge[b as usize];
+                let mut maxd = 0.0f32;
+                let mut maxi = -1i32;
+                for m in a + 1..b {
+                    let dev = distance_pt_seg_3d(&edge[m as usize], &va, &vb);
+                    if dev > maxd {
+                        maxd = dev;
+                        maxi = m;
+                    }
+                }
+                if maxi != -1 && maxd > sample_max_error * sample_max_error {
+                    idx.insert(k + 1, maxi);
+                } else {
+                    k += 1;
+                }
+            }
+            hull.push(j as i32);
+            if swapped {
+                for kk in (1..idx.len() - 1).rev() {
+                    let pos = edge[idx[kk] as usize];
+                    if verts.len() <= nverts {
+                        verts.push(pos);
+                    } else {
+                        verts[nverts] = pos;
+                    }
+                    hull.push(nverts as i32);
+                    nverts += 1;
+                }
+            } else {
+                for kk in 1..idx.len() - 1 {
+                    let pos = edge[idx[kk] as usize];
+                    if verts.len() <= nverts {
+                        verts.push(pos);
+                    } else {
+                        verts[nverts] = pos;
+                    }
+                    hull.push(nverts as i32);
+                    nverts += 1;
+                }
+            }
+        }
+    }
+    if min_extent < sample_dist * 2.0 {
+        triangulate_hull(verts, &hull, nin, tris);
+        set_tri_flags(tris, &hull);
+        return nverts;
+    }
+    triangulate_hull(verts, &hull, nin, tris);
+    if tris.is_empty() {
+        return nverts;
+    }
+    if sample_dist > 0.0 {
+        // Sample locations in a grid over the polygon bounds.
+        let mut bmin = input[0];
+        let mut bmax = input[0];
+        for p in input.iter().skip(1) {
+            for a in 0..3 {
+                bmin[a] = bmin[a].min(p[a]);
+                bmax[a] = bmax[a].max(p[a]);
+            }
+        }
+        let x0 = (bmin[0] / sample_dist).floor() as i32;
+        let x1 = (bmax[0] / sample_dist).ceil() as i32;
+        let z0 = (bmin[2] / sample_dist).floor() as i32;
+        let z1 = (bmax[2] / sample_dist).ceil() as i32;
+        samples.clear();
+        for z in z0..z1 {
+            for x in x0..x1 {
+                let pt = [
+                    x as f32 * sample_dist,
+                    (bmax[1] + bmin[1]) * 0.5,
+                    z as f32 * sample_dist,
+                ];
+                if dist_to_poly(input, &pt) > -sample_dist / 2.0 {
+                    continue;
+                }
+                let h = get_height(pt[0], pt[1], pt[2], ics, chf_ch, height_search_radius, hp);
+                samples.push([x, h as i32, z, 0]);
+            }
+        }
+        let nsamples = samples.len();
+        for _ in 0..nsamples {
+            if nverts >= MAX_VERTS {
+                break;
+            }
+            let mut bestpt = [0.0f32; 3];
+            let mut bestd = 0.0f32;
+            let mut besti = -1i32;
+            for (i, s) in samples.iter().enumerate() {
+                if s[3] != 0 {
+                    continue;
+                }
+                let pt = [
+                    s[0] as f32 * sample_dist + get_jitter_x(i as i32) * cs * 0.1,
+                    s[1] as f32 * chf_ch,
+                    s[2] as f32 * sample_dist + get_jitter_y(i as i32) * cs * 0.1,
+                ];
+                if tris.is_empty() {
+                    continue;
+                }
+                let d = dist_to_tri_mesh(&pt, &verts[..nverts], tris);
+                if d < 0.0 {
+                    continue;
+                }
+                if d > bestd {
+                    bestd = d;
+                    besti = i as i32;
+                    bestpt = pt;
+                }
+            }
+            if bestd <= sample_max_error || besti == -1 {
+                break;
+            }
+            samples[besti as usize][3] = 1;
+            if verts.len() <= nverts {
+                verts.push(bestpt);
+            } else {
+                verts[nverts] = bestpt;
+            }
+            nverts += 1;
+            edges.clear();
+            tris.clear();
+            delaunay_hull(nverts, &verts[..nverts], &hull, tris, edges);
+        }
+    }
+    if tris.len() > MAX_TRIS {
+        tris.truncate(MAX_TRIS);
+    }
+    set_tri_flags(tris, &hull);
+    nverts
+}
+
+/// Upstream `rcBuildPolyMeshDetail` over the grid mesh and the
+/// compact heightfield.
+fn build_poly_mesh_detail(
+    mesh: &GridMesh,
+    chf: &CompactHeightfield,
+    cfg: &Config,
+) -> (Vec<[u32; 4]>, Vec<V3>, Vec<[u8; 4]>) {
+    let mut meshes: Vec<[u32; 4]> = Vec::new();
+    let mut dverts: Vec<V3> = Vec::new();
+    let mut dtris: Vec<[u8; 4]> = Vec::new();
+    if mesh.verts.is_empty() || mesh.polys.is_empty() {
+        return (meshes, dverts, dtris);
+    }
+    let flat = FlatChf::build(chf);
+    let nvp = mesh.nvp;
+    let cs = chf.cs;
+    let ch = chf.ch;
+    let orig = chf.bmin;
+    let height_search_radius = (cfg.max_simplification_error.ceil() as i32).max(1);
+    let sample_dist = if cfg.detail_sample_dist < 0.9 {
+        0.0
+    } else {
+        cs * cfg.detail_sample_dist
+    };
+    let sample_max_error = ch * cfg.detail_sample_error;
+    // Bounds per polygon (grid x/z, expanded by one cell, clamped).
+    let mut bounds: Vec<[i32; 4]> = Vec::with_capacity(mesh.polys.len());
+    let mut maxhw = 0i32;
+    let mut maxhh = 0i32;
+    for p in &mesh.polys {
+        let (mut xmin, mut xmax, mut ymin, mut ymax) =
+            (chf.width as i32, 0i32, chf.height as i32, 0i32);
+        for &pv in p.iter().take(nvp) {
+            if pv == MESH_NULL {
+                break;
+            }
+            let v = mesh.verts[pv as usize];
+            xmin = xmin.min(i32::from(v[0]));
+            xmax = xmax.max(i32::from(v[0]));
+            ymin = ymin.min(i32::from(v[2]));
+            ymax = ymax.max(i32::from(v[2]));
+        }
+        xmin = (xmin - 1).max(0);
+        xmax = (xmax + 1).min(chf.width as i32);
+        ymin = (ymin - 1).max(0);
+        ymax = (ymax + 1).min(chf.height as i32);
+        if xmin < xmax && ymin < ymax {
+            maxhw = maxhw.max(xmax - xmin);
+            maxhh = maxhh.max(ymax - ymin);
+        }
+        bounds.push([xmin, xmax, ymin, ymax]);
+    }
+    let mut hp = HeightPatch {
+        data: vec![0; (maxhw * maxhh).max(0) as usize],
+        xmin: 0,
+        ymin: 0,
+        width: 0,
+        height: 0,
+    };
+    let mut edges: Vec<[i32; 4]> = Vec::with_capacity(64);
+    let mut tris: Vec<[i32; 4]> = Vec::with_capacity(512);
+    let mut samples: Vec<[i32; 4]> = Vec::with_capacity(512);
+    let mut queue: Vec<[i32; 3]> = Vec::with_capacity(512);
+    let mut verts_buf: Vec<[f32; 3]> = Vec::with_capacity(256);
+    for (i, p) in mesh.polys.iter().enumerate() {
+        let nv = count_poly_verts(p);
+        let poly_grid = &p[..nv];
+        let mut poly: Vec<[f32; 3]> = Vec::with_capacity(nv);
+        for &pv in poly_grid {
+            let v = mesh.verts[pv as usize];
+            poly.push([
+                f32::from(v[0]) * cs,
+                f32::from(v[1]) * ch,
+                f32::from(v[2]) * cs,
+            ]);
+        }
+        hp.xmin = bounds[i][0];
+        hp.ymin = bounds[i][2];
+        hp.width = bounds[i][1] - bounds[i][0];
+        hp.height = bounds[i][3] - bounds[i][2];
+        let need = (hp.width * hp.height).max(0) as usize;
+        if hp.data.len() < need {
+            hp.data.resize(need, 0);
+        }
+        get_height_data(&flat, poly_grid, &mesh.verts, &mut hp, &mut queue, mesh.regs[i]);
+        let nverts = build_poly_detail(
+            &poly,
+            sample_dist,
+            sample_max_error,
+            height_search_radius,
+            cs,
+            ch,
+            &hp,
+            &mut verts_buf,
+            &mut tris,
+            &mut edges,
+            &mut samples,
+        );
+        // Move detail verts to world space (upstream adds one
+        // cell height to y — "Is this offset necessary?" is
+        // upstream's own comment; the offset is upstream behaviour
+        // and is kept).
+        let vb = dverts.len() as u32;
+        for v in verts_buf.iter().take(nverts) {
+            dverts.push([v[0] + orig[0], v[1] + orig[1] + ch, v[2] + orig[2]]);
+        }
+        let tb = dtris.len() as u32;
+        for t in &tris {
+            dtris.push([t[0] as u8, t[1] as u8, t[2] as u8, t[3] as u8]);
+        }
+        meshes.push([vb, nverts as u32, tb, tris.len() as u32]);
+    }
+    (meshes, dverts, dtris)
 }
 
 /// Mark polygons whose centroid falls inside an axis-aligned box.
@@ -2573,5 +4377,5 @@ pub fn build_poly_mesh_from_mesh(
     let mut chf = build_compact(&hf, cfg);
     segment_regions(&mut chf, cfg, method);
     let contours = build_contours(&chf, cfg);
-    build_poly_mesh(&contours, mesh, cfg)
+    build_poly_mesh(&contours, &chf, cfg)
 }

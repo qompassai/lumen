@@ -500,9 +500,13 @@ fn monotone_and_watershed_both_segment() {
         );
         let contours = build_contours(&chf, &cfg);
         assert_eq!(contours.len(), 1);
-        let pm = build_poly_mesh(&contours, &m, &cfg).expect("poly mesh");
+        let pm = build_poly_mesh(&contours, &chf, &cfg).expect("poly mesh");
         assert!(!pm.polys.is_empty());
-        assert_eq!(pm.detail_tris.len(), pm.polys.len());
+        // Round 3: the detail mesh is upstream-shaped (per-poly
+        // sub-mesh rows over shared detail verts/tris), not one
+        // triangle per polygon; the parallel invariant now lives
+        // on detail_meshes.
+        assert_eq!(pm.detail_meshes.len(), pm.polys.len());
         let nav = build_navmesh(&pm, 0.0).expect("navmesh");
         assert!(nav.find_path([1.0, 0.0, 1.0], [5.0, 0.0, 5.0]).is_some());
     }

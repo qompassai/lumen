@@ -1021,7 +1021,32 @@ pub fn build_navmesh(pmesh: &PolyMesh, tile_size: f32) -> Result<NavMesh> {
     }
     links.sort_by_key(|l| (l.from, l.edge));
     // Detail triangles in dense (iter_refs) order.
-    let detail_tris: Vec<[V3; 3]> = dense.iter().map(|&gi| pmesh.detail_tris[gi]).collect();
+    // Representative detail triangle per polygon (its first detail
+    // triangle, from the round-3 upstream detail mesh), keeping the
+    // runtime height lookup's shape; polygons without detail
+    // triangles fall back to their first fan triangle.
+    let detail_tris: Vec<[V3; 3]> = dense
+        .iter()
+        .map(|&gi| {
+            let m = pmesh.detail_meshes[gi];
+            let (vb, tb) = (m[0] as usize, m[2] as usize);
+            if m[3] > 0 {
+                let t = pmesh.detail_tris[tb];
+                [
+                    pmesh.detail_verts[vb + t[0] as usize],
+                    pmesh.detail_verts[vb + t[1] as usize],
+                    pmesh.detail_verts[vb + t[2] as usize],
+                ]
+            } else {
+                let p = &pmesh.polys[gi];
+                [
+                    pmesh.verts[p.verts[0] as usize],
+                    pmesh.verts[p.verts[1] as usize],
+                    pmesh.verts[p.verts[2] as usize],
+                ]
+            }
+        })
+        .collect();
     // BV trees.
     for tile in &mut tiles {
         tile.bv = build_bv(tile);
