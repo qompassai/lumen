@@ -8,9 +8,9 @@
 #![forbid(unsafe_code)]
 
 use lumen_nav::generate::{
-    RegionMethod, build_compact, build_contours, build_poly_mesh, build_poly_mesh_from_mesh,
-    calc_grid_size, clear_unwalkable_triangles, filter_spans, mark_walkable_triangles, rasterize,
-    segment_regions,
+    CompactHeightfield, Contour, RegionMethod, build_compact, build_contours, build_poly_mesh,
+    build_poly_mesh_from_mesh, calc_grid_size, clear_unwalkable_triangles, filter_spans,
+    mark_walkable_triangles, rasterize, segment_regions,
 };
 use lumen_nav::query::{OffMeshConn, SliceStatus, SlicedSearch, build_from_mesh, build_navmesh};
 use lumen_nav::{AREA_GROUND, AREA_NULL, Config, TriMesh, V3};
@@ -515,7 +515,11 @@ fn monotone_and_watershed_both_segment() {
 // ---------- nav_test.obj demo TestCases ----------
 
 fn load_obj_fixture() -> TriMesh {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/nav_test.obj");
+    load_obj_named("nav_test.obj")
+}
+
+fn load_obj_named(name: &str) -> TriMesh {
+    let path = format!("{}/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(path).expect("fixture obj");
     let mut verts = Vec::new();
     let mut indices = Vec::new();
@@ -639,4 +643,73 @@ fn twin_run_byte_identical() {
     let c = build_from_mesh(&m, &nav_test_cfg(), RegionMethod::Monotone).expect("build c");
     let d = build_from_mesh(&m, &nav_test_cfg(), RegionMethod::Monotone).expect("build d");
     assert_eq!(c.dump(), d.dump());
+}
+
+// ---------- Hole fixture (round 4) ----------
+
+fn contours_for(m: &TriMesh, cfg: &Config) -> (CompactHeightfield, Vec<Contour>) {
+    let tris = m.indices.len() / 3;
+    let mut areas = vec![AREA_NULL; tris];
+    mark_walkable_triangles(m, cfg.walkable_slope_deg, &mut areas);
+    let mut hf = rasterize(m, &areas, cfg).expect("rasterize");
+    filter_spans(&mut hf, cfg);
+    let mut chf = build_compact(&hf, cfg);
+    segment_regions(&mut chf, cfg, RegionMethod::Watershed);
+    let contours = build_contours(&chf, cfg);
+    (chf, contours)
+}
+
+#[test]
+fn hole_fixture_merges_hole_loop_into_outline() {
+    // hole_test.obj: a 12x12 m plate with a central 8x8 m pillar
+    // box. The walkable ring around the pillar stays a single
+    // watershed region, so that region's contour set carries a
+    // hole loop, and build_contours must merge the loop into the
+    // region's outline (the mergeRegionHoles path). If the merge
+    // is bypassed, the hole contour keeps its vertices and the
+    // outline stays a simple loop: the assertions below fail.
+    let m = load_obj_named("hole_test.obj");
+    let cfg = nav_test_cfg();
+    let (chf, contours) = contours_for(&m, &cfg);
+    let consumed: Vec<&Contour> = contours
+        .iter()
+        .filter(|c| c.verts.is_empty() && !c.raw.is_empty())
+        .collect();
+    assert_eq!(
+        consumed.len(),
+        1,
+        "exactly one hole loop is consumed by the merge"
+    );
+    let outline = contours
+        .iter()
+        .find(|c| c.region == consumed[0].region && !c.verts.is_empty())
+        .expect("the hole's region keeps an outline");
+    // The merged outline is the outer loop plus the hole loop,
+    // spliced in through a bridge vertex that therefore appears
+    // twice.
+    let mut keys: Vec<(i32, i32, i32)> = outline.verts.iter().map(|v| (v[0], v[1], v[2])).collect();
+    let walked = keys.len();
+    keys.sort_unstable();
+    keys.dedup();
+    assert!(
+        keys.len() < walked,
+        "merged outline repeats its bridge vertex"
+    );
+    // Downstream: the polygon build consumes the bridged outline.
+    let pm = build_poly_mesh(&contours, &chf, &cfg).expect("poly mesh over merged hole");
+    assert!(!pm.polys.is_empty());
+
+    // Negative control: a flat plate has no hole to merge.
+    let flat = mesh(
+        vec![
+            [-6.0, 0.0, -6.0],
+            [-6.0, 0.0, 6.0],
+            [6.0, 0.0, 6.0],
+            [6.0, 0.0, -6.0],
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+    );
+    let (_, flat_contours) = contours_for(&flat, &cfg);
+    assert_eq!(flat_contours.len(), 1);
+    assert!(flat_contours.iter().all(|c| !c.verts.is_empty()));
 }

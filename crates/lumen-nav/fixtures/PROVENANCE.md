@@ -16,3 +16,10 @@ re-expressed from the upstream Catch2 test sources
 (`Tests/Recast/Tests_Recast.cpp`) read as text at the same commit:
 `rcCalcGridSize`, `rcMarkWalkableTriangles`,
 `rcClearUnwalkableTriangles`, `rcRasterizeTriangles`.
+
+Estate-authored fixture (not upstream):
+
+- `hole_test.obj` — 12x12 m plate with a central 8x8 m pillar box,
+  authored for round 4 (2027-01-01) so the walkable ring region's
+  contour set carries a hole loop; exercised by
+  `hole_fixture_merges_hole_loop_into_outline` in `tests/nav.rs`.
