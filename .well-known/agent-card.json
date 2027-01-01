@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-27",
-            "generator": "gunsmith 0.16.0",
-            "sourceCommit": "3af0217"
+            "date": "2027-01-01",
+            "generator": "gunsmith 0.17.0",
+            "sourceCommit": "3fe8613f"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -76,12 +76,6 @@
                 "lumen_img2img",
                 "lumen_ingest_clip",
                 "lumen_models",
-                "lumen_rig_auto_from_layers",
-                "lumen_rig_describe",
-                "lumen_rig_measure_layers",
-                "lumen_rig_probe",
-                "lumen_rig_render_poses",
-                "lumen_rig_validate",
                 "lumen_status",
                 "lumen_txt2img",
                 "mesh_call",
@@ -149,6 +143,17 @@
         },
         "required": false,
         "uri": "https://qompass.ai/extensions/mcp-interface/v1"
+      },
+      {
+        "description": "This agent serves one MCP Apps surface: the engine session view, rendered at read time from the live server state and linked from the engine_session_status tool via _meta.ui.resourceUri. Clients without the extension lose nothing; the tool's text result is identical either way.",
+        "params": {
+          "mimeTypes": [
+            "text/html;profile=mcp-app"
+          ],
+          "resourceUri": "ui://lumen/engine-session"
+        },
+        "required": false,
+        "uri": "io.modelcontextprotocol/ui"
       }
     ],
     "pushNotifications": false,
@@ -177,7 +182,7 @@
       ]
     },
     {
-      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, cel_census, cel_render, editor_call, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, export_godot_spriteframes, hf_dataset_upload, lumen_ingest_clip, lumen_rig_auto_from_layers, lumen_rig_describe, lumen_rig_measure_layers, lumen_rig_probe, lumen_rig_render_poses, lumen_rig_validate, mesh_call, palette_convert, palette_lock_to_master, phase1_call, qa_edit_locality, qa_sheet_generation, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, shot_execute, shot_timing_check, shot_timing_preset, sprite_grid_recover, sprite_hibit_finish, sprite_loop_select, sprite_matte, sprite_motion_run, sprite_register_clip).",
+      "description": "Launch profile full serves these tools beyond the launches before it (canon_convert, canon_gate, canon_generate, canon_resolve, cel_census, cel_render, editor_call, engine_capture, engine_clip_load, engine_deliver_asset, engine_face_state, engine_pose, engine_seek, engine_session_close, engine_session_freeze, engine_session_open, engine_session_replay, engine_session_status, engine_step, hf_dataset_upload, lumen_ingest_clip, mesh_call, phase1_call, run_wave_declare_card_offer, run_wave_declare_config, run_wave_declare_wave_table, shot_execute, shot_timing_check, shot_timing_preset, sprite_motion_run).",
       "id": "full-pack",
       "name": "full pack",
       "tags": [
