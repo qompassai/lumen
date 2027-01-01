@@ -158,18 +158,6 @@ impl NavMesh {
         }
         None
     }
-    fn centroid(&self, r: PolyRef) -> Option<V3> {
-        let p = self.poly(r)?;
-        let mut c = [0.0f32; 3];
-        for v in &p.verts {
-            c[0] += v[0];
-            c[1] += v[1];
-            c[2] += v[2];
-        }
-        let n = p.verts.len().max(1) as f32;
-        Some([c[0] / n, c[1] / n, c[2] / n])
-    }
-
     /// Add an off-mesh connection, binding each endpoint to the
     /// nearest polygon within `radius` (error when unbound).
     pub fn add_offmesh(&mut self, mut conn: OffMeshConn) -> Result<usize> {
@@ -270,36 +258,51 @@ impl NavMesh {
         self.closest_point_on_poly(r, point).map(|q| q[1])
     }
 
-    fn neighbours_of(&self, r: PolyRef) -> Vec<(PolyRef, f32)> {
+    /// Neighbours of `r` for the path search, in edge order (then
+    /// links, then off-mesh connections — the order first-discovery
+    /// node positions are decided in). Each entry carries the node
+    /// position a Detour search reaching the neighbour from `r`
+    /// would carry: the shared edge's midpoint for polygon and
+    /// link steps (`getEdgeMidPoint`), or the far endpoint for an
+    /// off-mesh step, with the near endpoint as a via point so the
+    /// step is charged through both connection endpoints.
+    fn search_neighbours(&self, r: PolyRef) -> Vec<(PolyRef, V3, Option<V3>)> {
+        fn mid(a: V3, b: V3) -> V3 {
+            [
+                (a[0] + b[0]) / 2.0,
+                (a[1] + b[1]) / 2.0,
+                (a[2] + b[2]) / 2.0,
+            ]
+        }
         let mut out = Vec::new();
         if let Some(p) = self.poly(r) {
-            for &n in &p.neighbors {
-                if let Some(n) = n
-                    && let (Some(a), Some(b)) = (self.centroid(r), self.centroid(n))
-                {
-                    out.push((n, dist3(a, b)));
+            for (e, &n) in p.neighbors.iter().enumerate() {
+                if let Some(n) = n {
+                    out.push((n, mid(p.verts[e], p.verts[(e + 1) % p.verts.len()]), None));
+                }
+            }
+            for link in &self.links {
+                if link.from == r {
+                    let e = link.edge as usize;
+                    if e < p.verts.len() {
+                        out.push((
+                            link.to,
+                            mid(p.verts[e], p.verts[(e + 1) % p.verts.len()]),
+                            None,
+                        ));
+                    }
                 }
             }
         }
-        for link in &self.links {
-            if link.from == r
-                && let (Some(a), Some(b)) = (self.centroid(r), self.centroid(link.to))
-            {
-                out.push((link.to, dist3(a, b)));
-            }
-        }
         for conn in &self.offmesh {
-            let pairs = match (conn.from_poly, conn.to_poly) {
-                (Some(a), Some(b)) if a == r => vec![b],
-                (Some(a), Some(b)) if b == r && conn.bidirectional => vec![a],
-                _ => Vec::new(),
-            };
-            for target in pairs {
-                out.push((target, dist3(conn.from, conn.to).max(0.01)));
+            match (conn.from_poly, conn.to_poly) {
+                (Some(a), Some(b)) if a == r => out.push((b, conn.to, Some(conn.from))),
+                (Some(a), Some(b)) if b == r && conn.bidirectional => {
+                    out.push((a, conn.from, Some(conn.to)))
+                }
+                _ => {}
             }
         }
-        out.sort_by_key(|(n, _)| *n);
-        out.dedup_by_key(|(n, _)| *n);
         out
     }
 
@@ -645,22 +648,14 @@ fn funnel(mesh: &NavMesh, corridor: &[PolyRef], start: V3, end: V3) -> Vec<V3> {
         let Some(e) = edge else { continue };
         let v0 = pa.verts[e];
         let v1 = pa.verts[(e + 1) % pa.verts.len()];
-        // Order the portal so that going a->b, v0 is on the right.
-        let ca = mesh.centroid(a).unwrap_or(start);
-        let cb = mesh.centroid(b).unwrap_or(end);
-        let mid = [
-            (v0[0] + v1[0]) / 2.0,
-            (v0[1] + v1[1]) / 2.0,
-            (v0[2] + v1[2]) / 2.0,
-        ];
-        let _ = mid;
-        let walk = (cb[0] - ca[0], cb[2] - ca[2]);
-        let to_v0 = (v0[0] - ca[0], v0[2] - ca[2]);
-        if cross2(walk.0, walk.1, to_v0.0, to_v0.1) > 0.0 {
-            portals.push((v0, v1));
-        } else {
-            portals.push((v1, v0));
-        }
+        // Portal orientation comes from the polygon's own winding,
+        // as in Detour's getPortalPoints: walking from `a` to `b`,
+        // the shared edge's first vertex is the left point and its
+        // second is the right. (The centroid-direction heuristic
+        // this replaces flipped portals whose shared edge the
+        // centroid line crossed, bending the funnel — round-4 D4
+        // evidence, BUILD-NAV.md.)
+        portals.push((v0, v1));
     }
     portals.push((end, end));
     // Classic funnel with an apex index.
@@ -759,7 +754,6 @@ pub enum SliceStatus {
 #[derive(Clone)]
 struct HeapNode {
     f: f32,
-    g: f32,
     idx: usize,
 }
 impl PartialEq for HeapNode {
@@ -784,16 +778,34 @@ impl Ord for HeapNode {
     }
 }
 
+/// Heuristic scale of the path search (Detour's `H_SCALE`): the
+/// heuristic is kept just under the true distance so equal-cost
+/// ties resolve toward the goal.
+const HEURISTIC_SCALE: f32 = 0.999;
+
 /// A sliced (budget-bounded) A* search: construct, then call
 /// `update` with a per-call node budget until it reports `Done` or
 /// `NotFound`. Total expansions are capped by `SEARCH_NODES_MAX`.
+///
+/// The cost model is Detour's `findPath`: a node's position is the
+/// start point for the start node and the shared edge's midpoint
+/// for every other node, fixed at first discovery; cost accumulates
+/// the distances between consecutive node positions, with the goal
+/// node additionally charged the leg from its position to the end
+/// point; the heuristic is the scaled distance from the node
+/// position to the end point; updates compare total cost and may
+/// reopen a closed node. (The centroid-to-centroid proxy this
+/// replaces chose different corridors than the oracle on the
+/// parity fixture — round-4 D4 evidence, BUILD-NAV.md.)
 pub struct SlicedSearch {
     start_idx: usize,
     goal_idx: usize,
-    goal_ref: PolyRef,
-    g_score: Vec<f32>,
+    end: V3,
+    pos: Vec<V3>,
+    cost: Vec<f32>,
+    total: Vec<f32>,
     parent: Vec<i64>,
-    closed: Vec<bool>,
+    state: Vec<u8>, // 0 unseen, 1 open, 2 closed
     open: BinaryHeap<HeapNode>,
     expanded: usize,
     status: SliceStatus,
@@ -811,29 +823,31 @@ impl SlicedSearch {
             .find_nearest_poly(end, half)
             .ok_or_else(|| crate::NavError::new("LNAV-GOAL-OFF-MESH", "goal point off mesh"))?;
         let n = mesh.poly_count();
-        let mut g_score = vec![f32::INFINITY; n];
+        let mut pos = vec![[0.0; 3]; n];
+        let mut cost = vec![f32::INFINITY; n];
+        let mut total = vec![f32::INFINITY; n];
         let parent = vec![-1i64; n];
-        let closed = vec![false; n];
+        let mut state = vec![0u8; n];
         let mut open = BinaryHeap::new();
         let si = mesh.poly_index(sr).unwrap_or(0);
         let gi = mesh.poly_index(gr).unwrap_or(0);
-        g_score[si] = 0.0;
-        let h = mesh
-            .centroid(sr)
-            .zip(mesh.centroid(gr))
-            .map_or(0.0, |(a, b)| dist3(a, b));
+        pos[si] = start;
+        cost[si] = 0.0;
+        total[si] = dist3(start, end) * HEURISTIC_SCALE;
+        state[si] = 1;
         open.push(HeapNode {
-            f: h,
-            g: 0.0,
+            f: total[si],
             idx: si,
         });
         Ok(Self {
             start_idx: si,
             goal_idx: gi,
-            goal_ref: gr,
-            g_score,
+            end,
+            pos,
+            cost,
+            total,
             parent,
-            closed,
+            state,
             open,
             expanded: 0,
             status: SliceStatus::InProgress,
@@ -851,10 +865,13 @@ impl SlicedSearch {
                 self.status = SliceStatus::NotFound;
                 return self.status;
             };
-            if self.closed[node.idx] || node.g > self.g_score[node.idx] + 1e-6 {
+            // Superseded heap entries (a better total was pushed
+            // after this one) and already-closed nodes are free:
+            // they do not consume budget.
+            if self.state[node.idx] != 1 || node.f > self.total[node.idx] + 1e-6 {
                 continue;
             }
-            self.closed[node.idx] = true;
+            self.state[node.idx] = 2;
             self.expanded += 1;
             spent += 1;
             if self.expanded > limits::SEARCH_NODES_MAX {
@@ -868,27 +885,48 @@ impl SlicedSearch {
             let Some(r) = mesh.ref_at_index(node.idx) else {
                 continue;
             };
-            let goal_c = mesh.centroid(self.goal_ref);
-            for (next, cost) in mesh.neighbours_of(r) {
+            let node_pos = self.pos[node.idx];
+            let node_cost = self.cost[node.idx];
+            let parent_idx = self.parent[node.idx];
+            for (next, npos, via) in mesh.search_neighbours(r) {
                 let Some(ni) = mesh.poly_index(next) else {
                     continue;
                 };
-                if self.closed[ni] {
+                // The search does not expand back to the parent
+                // polygon it was reached from.
+                if parent_idx >= 0 && ni == parent_idx as usize {
                     continue;
                 }
-                let ng = node.g + cost;
-                if ng < self.g_score[ni] - 1e-6 {
-                    self.g_score[ni] = ng;
-                    self.parent[ni] = node.idx as i64;
-                    let h = goal_c
-                        .zip(mesh.centroid(next))
-                        .map_or(0.0, |(a, b)| dist3(a, b));
-                    self.open.push(HeapNode {
-                        f: ng + h,
-                        g: ng,
-                        idx: ni,
-                    });
+                // First discovery fixes the node position; a later,
+                // cheaper arrival keeps it.
+                if self.state[ni] == 0 {
+                    self.pos[ni] = npos;
                 }
+                let step = match via {
+                    Some(v) => dist3(node_pos, v) + dist3(v, self.pos[ni]),
+                    None => dist3(node_pos, self.pos[ni]),
+                };
+                let (ncost, ntotal) = if ni == self.goal_idx {
+                    // Goal leg: charge through the goal node's
+                    // position to the end point itself, and carry
+                    // no heuristic.
+                    let c = node_cost + step + dist3(self.pos[ni], self.end);
+                    (c, c)
+                } else {
+                    let c = node_cost + step;
+                    (c, c + dist3(self.pos[ni], self.end) * HEURISTIC_SCALE)
+                };
+                // Updates compare total cost; an equal or worse
+                // total leaves the node (open or closed) untouched,
+                // a better one reopens it if it was closed.
+                if self.state[ni] != 0 && ntotal >= self.total[ni] {
+                    continue;
+                }
+                self.cost[ni] = ncost;
+                self.total[ni] = ntotal;
+                self.parent[ni] = node.idx as i64;
+                self.state[ni] = 1;
+                self.open.push(HeapNode { f: ntotal, idx: ni });
             }
         }
         self.status
