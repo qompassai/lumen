@@ -1,0 +1,10 @@
+name: dev_anim_lumen_crowd
+title: Local dev anim lumen crowd
+description: 'Build crowd animation data in lumen with lumen-crowd: a deterministic clip-texture baker over lumen-batch-sampler (frames x bones x 10 channels, vertical atlas layout, pose_at round-trip), a OneState-class CPU graph sampler (clip, speed, looping, per-agent phase), and a prioritised montage data mode'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

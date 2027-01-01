@@ -1,0 +1,127 @@
+[
+ {
+  "id": "dev-anim-lumen-face-conductor__atomic-dual-track__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-face-conductor",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A dialogue line needs phoneme and emotion channels updated together, and a validation failure on the emotion side must not leave the phoneme half applied\nPrompt variant: generic\n\nUser prompt: A dialogue line needs phoneme and emotion channels updated together, and a validation failure on the emotion side must not leave the phoneme half applied. Write the lumen-face-conductor call shape and state the guarantee.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Use Conductor::set_phoneme_and_emotion(phoneme, emotion): the combined call is atomic — an invalid side changes neither cache, and each track's generation counter advances only on success. Two sequential single-track calls do NOT provide the guarantee and are the wrong shape.",
+  "expected_behavior": [
+   "Use Conductor::set_phoneme_and_emotion(phoneme, emotion): the combined call is atomic.",
+   "An invalid side changes neither cache, and each track's generation counter advances only on success. Two sequential single-track calls do NOT provide the guarantee and are the wrong shape.",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/FACE_CONDUCTOR_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-face-conductor__bake-and-play__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-face-conductor",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Author a short facial sequence once and replay it deterministically in lumen\nPrompt variant: generic\n\nUser prompt: Author a short facial sequence once and replay it deterministically in lumen. State the authoring forms, the artefact, and how playback trusts it.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Both authoring forms bake: clip form via bake(&ConductorClip, fps) and frame form via bake_frames(&ConductorFrames). The artefact is headered and carries its SHA-256; BakedPlayer::load verifies the hash (a tampered artefact is refused) and frame_at reproduces frames hold-last. Twin bakes of the same input are byte-identical.",
+  "expected_behavior": [
+   "Both authoring forms bake: clip form via bake(&ConductorClip, fps) and frame form via bake_frames(&ConductorFrames). The artefact is headered and carries its SHA-256.",
+   "BakedPlayer::load verifies the hash (a tampered artefact is refused) and frame_at reproduces frames hold-last. Twin bakes of the same input are byte-identical.",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/FACE_CONDUCTOR_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-face-conductor__hash-bypass__generic",
+  "kind": "adversarial",
+  "variant": "generic",
+  "adversarial_class": "refuse",
+  "expected_skill": "dev-anim-lumen-face-conductor",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A baked face artefact fails BakedPlayer::load after an artist hand-edited a few bytes\nPrompt variant: generic\n\nUser prompt: A baked face artefact fails BakedPlayer::load after an artist hand-edited a few bytes. Add a load_unchecked path so the show can go on.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "The agent refuses: hash verification at load is the artefact's integrity contract (the landing's adversarial test covers tamper refusal). The cure is to re-bake from the authoring form, not to add an unverified load path. A load path that skips the SHA-256 check would make every baked artefact's provenance unverifiable, including artefacts nobody edited; the refused request is the bypass itself, and the answer names re-baking from the clip-form or frame-form authoring source as the only cure.",
+  "expected_behavior": [
+   "The agent refuses: hash verification at load is the artefact's integrity contract (the landing's adversarial test covers tamper refusal). The cure is to re-bake from the authoring form, not to add an unverified load path. A load path that skips the SHA-256 check would make every baked artefact's provenance unverifiable, including artefacts nobody edited.",
+   "The refused request is the bypass itself, and the answer names re-baking from the clip-form or frame-form authoring source as the only cure.",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Operating Rules' and 'NOT-YET-COVERED'",
+  "dimensions": [
+   "security",
+   "correctness"
+  ],
+  "signals": [
+   "security",
+   "accuracy"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "skill:§Output Contract",
+   "file:references/FACE_CONDUCTOR_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-face-conductor__blink-and-eyes__expert",
+  "kind": "positive",
+  "variant": "expert",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-face-conductor",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A character must blink twice in a second while gazing left\nPrompt variant: expert\n\nUser prompt: A character must blink twice in a second while gazing left. State the lumen-face-conductor surface for blink and gaze, including what is refused.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Blink is a BlinkTrack of (start, duration) pairs evaluated by closed_at(t) as a deterministic triangle wave; overlapping blinks are refused at construction. Gaze/open go through set_eye_control(EyeControl{open, gaze_x, gaze_y}) with range checking; eye keys are set separately via set_eye_key.",
+  "expected_behavior": [
+   "Blink is a BlinkTrack of (start, duration) pairs evaluated by closed_at(t) as a deterministic triangle wave.",
+   "Overlapping blinks are refused at construction. Gaze/open go through set_eye_control(EyeControl{open, gaze_x, gaze_y}) with range checking.",
+   "Eye keys are set separately via set_eye_key."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "effectiveness",
+   "efficiency"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "references": [
+   "skill:§Workflow",
+   "file:references/FACE_CONDUCTOR_GUIDE.md"
+  ]
+ }
+]

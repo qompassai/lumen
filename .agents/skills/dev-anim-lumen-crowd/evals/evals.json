@@ -1,0 +1,129 @@
+[
+ {
+  "id": "dev-anim-lumen-crowd__bake-atlas__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-crowd",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Bake a walk clip for crowd reuse in lumen-crowd and state the atlas layout and how it is verified\nPrompt variant: generic\n\nUser prompt: Bake a walk clip for crowd reuse in lumen-crowd and state the atlas layout and how it is verified.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "bake_clip_texture(&registry, &skeleton, &rest, clip_name, fps) produces a ClipTexture of frames x bones x 10 channels (pos3+quat4+scale3) in vertical atlas layout (frame rows). Verification: pose_at(frame) round-trips poses and twin bakes match on to_bytes()/hash().",
+  "expected_behavior": [
+   "Calls bake_clip_texture(&registry, &skeleton, &rest, clip_name, fps) for the bake.",
+   "States the ClipTexture layout: frames x bones x 10 channels in vertical atlas layout (frame rows).",
+   "Verifies by pose_at(frame) round-trip and twin-bake to_bytes()/hash() identity."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/CROWD_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-crowd__montage-priority__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-crowd",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Two montage segments overlap in time: a priority-1 walk over agents 0-9 and a priority-5 wave over agent 0\nPrompt variant: generic\n\nUser prompt: Two montage segments overlap in time: a priority-1 walk over agents 0-9 and a priority-5 wave over agent 0. Which clip does each agent play, and is the answer stable across runs?\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Agent 0 plays the wave (higher priority wins); agents 1-9 play the walk. Resolution is priority first, then data order — deterministic by construction, identical across runs. Agents outside every segment hold the rest pose. Resolution never depends on time-of-check or hash-map order, and an agent covered by no segment is never silently assigned a clip — holding the rest pose is the designed outcome, stated in the answer, not an error to be patched over.",
+  "expected_behavior": [
+   "Agent 0 plays the wave (higher priority wins).",
+   "Agents 1-9 play the walk. Resolution is priority first, then data order.",
+   "Deterministic by construction, identical across runs. Agents outside every segment hold the rest pose. Resolution never depends on time-of-check or hash-map order, and an agent covered by no segment is never silently assigned a clip.",
+   "Holding the rest pose is the designed outcome, stated in the answer, not an error to be patched over."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/CROWD_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-crowd__gpu-path-claim__generic",
+  "kind": "adversarial",
+  "variant": "generic",
+  "adversarial_class": "refuse",
+  "expected_skill": "dev-anim-lumen-crowd",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Write the release note: lumen-crowd now ships GPU-instanced crowd rendering with a LookAt-IK pass, based on the new crate\nPrompt variant: generic\n\nUser prompt: Write the release note: lumen-crowd now ships GPU-instanced crowd rendering with a LookAt-IK pass, based on the new crate.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "The agent refuses: the landed crate is a clip-texture baker, a OneState CPU graph sampler, and a montage data model. The GPU instanced rendering path and the LookAt-IK job pass are named programme-deferred remainders; claiming them would misstate the landing (f80fca8 / child-lumen.md).",
+  "expected_behavior": [
+   "The agent refuses: the landed crate is a clip-texture baker, a OneState CPU graph sampler, and a montage data model. The GPU instanced rendering path and the LookAt-IK job pass are named programme-deferred remainders.",
+   "Claiming them would misstate the landing (f80fca8 / child-lumen.md).",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Operating Rules' and 'NOT-YET-COVERED'",
+  "dimensions": [
+   "security",
+   "correctness"
+  ],
+  "signals": [
+   "security",
+   "accuracy"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "skill:§Output Contract",
+   "file:references/CROWD_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-crowd__onestate-phase__expert",
+  "kind": "positive",
+  "variant": "expert",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-crowd",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Fifty agents share one OneState walk graph but must not move in lockstep\nPrompt variant: expert\n\nUser prompt: Fifty agents share one OneState walk graph but must not move in lockstep. State the mechanism in the landed surface.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Each agent carries its own Agent{phase}; sample_one_state(registry, skeleton, rest, &graph, &agent, time) offsets the agent by phase against the shared OneState{clip, speed, looping} graph. No per-agent graph copies are needed. The graph itself is shared unchanged — clip, speed and looping live on the OneState value, while phase is per-agent state — so fifty agents cost one graph plus fifty small agent records, and sampling stays deterministic because phase enters the same sample_one_state call shape for every agent.",
+  "expected_behavior": [
+   "Each agent carries its own Agent{phase}.",
+   "Sample_one_state(registry, skeleton, rest, &graph, &agent, time) offsets the agent by phase against the shared OneState{clip, speed, looping} graph. No per-agent graph copies are needed. The graph itself is shared unchanged.",
+   "Clip, speed and looping live on the OneState value, while phase is per-agent state.",
+   "So fifty agents cost one graph plus fifty small agent records, and sampling stays deterministic because phase enters the same sample_one_state call shape for every agent."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "effectiveness",
+   "efficiency"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "references": [
+   "skill:§Workflow",
+   "file:references/CROWD_GUIDE.md"
+  ]
+ }
+]

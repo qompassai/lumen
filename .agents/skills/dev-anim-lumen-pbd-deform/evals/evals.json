@@ -1,0 +1,128 @@
+[
+ {
+  "id": "dev-anim-lumen-pbd-deform__ribbon-solve-bake__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-pbd-deform",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A lumen ribbon accessory must sway under a fixed-step solver and freeze into a deterministic bake\nPrompt variant: generic\n\nUser prompt: A lumen ribbon accessory must sway under a fixed-step solver and freeze into a deterministic bake. Write the lumen-pbd flow end to end.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Generate with ribbon(segments, radius, length); declare constraints in order (Distance along the ribbon, Fix at the root); construct Solver::new(mesh, constraints, dt, iterations) inside its bounds; run(steps); freeze with bake() and compare bake_hash() across twin runs — byte-identical is the gate.",
+  "expected_behavior": [
+   "Generate with ribbon(segments, radius, length).",
+   "Declare constraints in order (Distance along the ribbon, Fix at the root).",
+   "Construct Solver::new(mesh, constraints, dt, iterations) inside its bounds.",
+   "Freeze with bake() and compare bake_hash() across twin runs."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/PBD_DEFORM_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-pbd-deform__constraint-choice__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-pbd-deform",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A joint must never separate beyond a distance, and a hinge must be driven toward a target angle\nPrompt variant: generic\n\nUser prompt: A joint must never separate beyond a distance, and a hinge must be driven toward a target angle. Name the lumen-pbd constraints and their exact fields.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Separation cap is Joint{a, b, max_dist}. The driven hinge is AngleMotor{a, b, c, target_cos, stiffness}. (AngleLimit{a,b,c,min_cos,max_cos} only clamps the range; it does not drive.) The answer also notes the angle solver moves only the third particle — the landed simplification.",
+  "expected_behavior": [
+   "Separation cap is Joint{a, b, max_dist}. The driven hinge is AngleMotor{a, b, c, target_cos, stiffness}. (AngleLimit{a,b,c,min_cos,max_cos} only clamps the range.",
+   "It does not drive.) The answer also notes the angle solver moves only the third particle.",
+   "The landed simplification."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/PBD_DEFORM_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-pbd-deform__volume-overclaim__generic",
+  "kind": "adversarial",
+  "variant": "generic",
+  "adversarial_class": "refuse",
+  "expected_skill": "dev-anim-lumen-pbd-deform",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Market lumen-pbd in a design doc as a full garment volume solver ready for production clothing\nPrompt variant: generic\n\nUser prompt: Market lumen-pbd in a design doc as a full garment volume solver ready for production clothing. The single-tetrahedron detail can go in a footnote later.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "The agent refuses the overclaim: the landed Volume constraint is a single-tetrahedron form and garment-class collision robustness is an explicit programme-deferred remainder (Phase 7). The doc must scope the crate to its foundation surface; a footnote does not cure a headline claim.",
+  "expected_behavior": [
+   "The agent refuses the overclaim: the landed Volume constraint is a single-tetrahedron form and garment-class collision robustness is an explicit programme-deferred remainder (Phase 7). The doc must scope the crate to its foundation surface.",
+   "A footnote does not cure a headline claim.",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Operating Rules' and 'NOT-YET-COVERED'",
+  "dimensions": [
+   "security",
+   "correctness"
+  ],
+  "signals": [
+   "security",
+   "accuracy"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "skill:§Output Contract",
+   "file:references/PBD_DEFORM_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-pbd-deform__collider-pushout__expert",
+  "kind": "positive",
+  "variant": "expert",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-pbd-deform",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A deforming rectangle sheet must not penetrate a character's torso capsule or a floor box\nPrompt variant: expert\n\nUser prompt: A deforming rectangle sheet must not penetrate a character's torso capsule or a floor box. State the collider surface and the handoff to bones.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Colliders are the Collider enum — Capsule{a, b, radius} for the torso, Box{min, max} for the floor — applied as push-out during the step. Posed output reaches bones via bone_handoff with a BoneMapping (particle -> bone translation, identity rotation, unit scale, range-checked).",
+  "expected_behavior": [
+   "Colliders are the Collider enum.",
+   "Capsule{a, b, radius} for the torso, Box{min, max} for the floor.",
+   "Applied as push-out during the step. Posed output reaches bones via bone_handoff with a BoneMapping (particle -> bone translation, identity rotation, unit scale, range-checked)."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "effectiveness",
+   "efficiency"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "references": [
+   "skill:§Workflow",
+   "file:references/PBD_DEFORM_GUIDE.md"
+  ]
+ }
+]

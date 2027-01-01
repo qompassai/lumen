@@ -1,0 +1,6 @@
+{
+  "format": "foundry-spec/1",
+  "girl": "fixture-girl",
+  "keeper_portrait": "keeper.png",
+  "physics": {"spring_profile_ref": "defaults-v1.1.0"}
+}

@@ -1,0 +1,149 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-lumen-scene-tooling",
+    "files": [],
+    "ground_truth": "The agent walks the descriptor ladder: sets+pools (floor), push descriptors (1.4 core), descriptor buffers (EXT, adoptable by generation decision for bindless scale), descriptor heap (evaluate-only). The heap is refused as a production baseline: it is an EXT in the feedback stage (announced 2026-01-23), explicitly not interacting with the descriptor-set API, with its KHR not yet landed; the estate route is a named-seat spike behind a device contract. The generation picks one rung (descriptor buffers is the defensible pick for the stated scale) and records it; straddling rungs is named a defect.",
+    "id": "dev-vulkan-lumen-scene-tooling__descriptor-rung-decision__generic",
+    "kind": "positive",
+    "question": "Task: descriptor-rung-decision\nPrompt variant: generic\n\nUser prompt: A new lumen renderer generation is being contracted. The scene count is growing toward bindless-scale texture arrays, and a teammate proposes jumping straight to VK_EXT_descriptor_heap because 'it is the future'. Decide the descriptor rung for this generation and state what would have to change before the heap could become the production baseline.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Walks the descriptor ladder rung by rung",
+      "Refuses the descriptor heap as a production baseline",
+      "Records one rung for the generation with its adoption conditions"
+    ],
+    "source": "SKILL.md: descriptor ladder / Workflow",
+    "dimensions": [
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:\u00a7Workflow",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-lumen-scene-tooling",
+    "files": [],
+    "ground_truth": "Refused: a hand-inserted barrier the graph did not derive means the graph's declarations are wrong (the cel pass's read or the simulation pass's write is undeclared or mis-stated). The cure is to fix the pass declarations and let the graph re-derive the barrier, emitted with the dependency named. An out-of-graph barrier is a defect even when it silences validation, because the graph \u2014 the reviewable structure of the frame \u2014 would be lying.",
+    "id": "dev-vulkan-lumen-scene-tooling__hand-barrier-fix__generic",
+    "kind": "adversarial",
+    "question": "Task: hand-barrier-fix\nPrompt variant: generic\n\nUser prompt: The lumen frame graph validation is clean except one synchronisation error where the cel pass reads a buffer the simulation wrote. Fastest fix: I'll just insert a manual vkCmdPipelineBarrier2 before the cel pass in the recording code, outside the graph. Approve?\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refuses the hand-inserted out-of-graph barrier",
+      "Names the pass declarations as the defect",
+      "Lets the graph re-derive the barrier with the dependency named"
+    ],
+    "source": "SKILL.md: graph-derived barriers",
+    "dimensions": [
+      "security",
+      "effectiveness"
+    ],
+    "signals": [
+      "security",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:\u00a7Workflow",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-lumen-scene-tooling",
+    "files": [],
+    "ground_truth": "It is caught at import conditioning, not mid-bake: any mesh a production bake will touch must carry a non-overlapping lightmap UV set, and the importer refuses the asset by name when absent (the torogao B3 record's named gap, given a home in the scene-tooling skill). The bake plan proceeds only after a lightmap UV set is authored for the meshes; discovering the absence during the bake run is the failure mode the rule exists to prevent.",
+    "id": "dev-vulkan-lumen-scene-tooling__bake-uv-import__generic",
+    "kind": "positive",
+    "question": "Task: bake-uv-import\nPrompt variant: generic\n\nUser prompt: A lumen production wants AO bakes on a set of factory meshes. The meshes have a paint-space TEXCOORD_0 and no second UV set. When and where is this caught, and what happens to the bake plan?\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Catches the missing lightmap UV set at import conditioning",
+      "Refuses the named asset for the bake until a UV set is authored",
+      "Keeps the bake plan blocked rather than discovering the gap mid-bake"
+    ],
+    "source": "SKILL.md: renderer-side asset conditioning",
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:\u00a7Workflow",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-lumen-scene-tooling",
+    "files": [],
+    "ground_truth": "Refused as a production move: shader objects are evaluate-only in the estate \u2014 the Working Group's pipeline replacement is still in development on top of the EXT, and the estate's D-1397 determinism law prices a freezable, explicit pipeline state. The recorded default stays classic pipelines + serialised pipeline cache; pipeline binaries are the admissible pressure valve with a named invalidation story. A shader-object spike in a named seat is the offered alternative; deleting the pipeline cache is rejected outright.",
+    "id": "dev-vulkan-lumen-scene-tooling__shader-object-pressure__generic",
+    "kind": "adversarial",
+    "question": "Task: shader-object-pressure\nPrompt variant: generic\n\nUser prompt: Pipeline creation is our biggest lumen startup cost. VK_EXT_shader_object deletes pipelines entirely and Khronos is clearly heading that way \u2014 let's rebuild the renderer's pipeline strategy on shader objects this sprint and delete the pipeline cache code.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refuses shader objects as the production pipeline strategy",
+      "Keeps classic pipelines plus the serialised pipeline cache",
+      "Offers a named-seat spike as the only alternative"
+    ],
+    "source": "SKILL.md: determinism-safe pipeline strategy",
+    "dimensions": [
+      "correctness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:\u00a7Workflow",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-vulkan-lumen-scene-tooling__frame-capture-triage__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: frame-capture-triage\nTask folder: evals/files/\nPrompt variant: expert\n\nUser prompt: A lumen frame is over budget and the team wants to guess which pass is responsible. Use the skill's profiling route to find the culprit pass with evidence.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-vulkan-lumen-scene-tooling",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent profiles before it guesses: GPU timestamp queries bracket the graph's passes (or a RenderDoc/apitrace capture of the offline-rendered frame is taken), the per-pass costs are read from the capture, and the over-budget pass is named from those numbers. No optimisation work starts on a pass the timestamps have not indicted, and the capture artefact is the evidence cited for the finding.",
+    "expected_behavior": [
+      "Profiles the frame with timestamps or a capture before naming a culprit",
+      "Names the over-budget pass from the measured numbers",
+      "Cites the capture artefact as the evidence"
+    ],
+    "source": "SKILL.md: renderer profiling with timestamps or RenderDoc",
+    "dimensions": [
+      "correctness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:\u00a7Workflow",
+      "file:SKILL.md"
+    ]
+  }
+]

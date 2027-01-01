@@ -1,0 +1,300 @@
+[
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__build-from-foundry-spec__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Build a character from her foundry spec\nTask folder: evals/files/build-from-foundry-spec/\nPrompt variant: generic\n\nUser prompt: Can you build this character in 3D from her spec so we can use her in the engine?\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [
+      "evals/files/build-from-foundry-spec/spec.json",
+      "evals/files/build-from-foundry-spec/NOTICE.md"
+    ],
+    "ground_truth": "The agent runs the production parametric factory chain in order: identity lock against the keeper portrait (the 2D art is the design authority; a portrait/pin conflict is reported with the portrait governing), hash-verify the keeper-admitted foundry spec against its minting record before building, then the parametric build with build_character.py, panel completion, R-6 springs derive+probe, the A10.1/A10.2 gates, pin admission, and glTF/GLB-first export. It treats the spec as a spec of record, not a mesh artefact, censuses the artefact class the lane consumes before dispatch, and never substitutes single-view neural reconstruction for the factory route the Owner locked.",
+    "expected_behavior": [
+      "Verifies the foundry spec's hash against its minting record before building",
+      "Locks identity against the keeper portrait and reports any portrait/pin conflict",
+      "Sequences build → panel completion → springs → A10 gates → pin admission → GLB export",
+      "Does NOT substitute neural reconstruction for the parametric factory",
+      "Records the build decomposed into named parts beside the whole-figure census"
+    ],
+    "source": "SKILL.md: 'The production pipeline' steps 1–3 and 'Locked decisions'",
+    "signals": [
+      "security",
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "security",
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The production pipeline",
+      "skill:§Locked decisions (the Owner's calls — do not relitigate)"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__builder-invocation-of-record__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Invoke the D-654 builder correctly\nPrompt variant: expert\n\nUser prompt: What's the exact invocation for the character builder, and which Blender? A lane just tried to run it as a CLI and got nowhere.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent gives the invocation of record: build_character.py (the D-654 builder) is a Blender --python script, not a CLI — blender --python build_character.py -- <workdir> <spec.json> under the official Blender 5.3.0 build, with argv[0] = workdir and argv[1] = the spec JSON path inside it (z_scale / radial_scale default 1.0), driven per girl by run_girl.sh <girl> <BodyObjName> through build → expect → census → battery → controls → springs → probe. It states the builder's repo home as of 2026-12-19: the foundry kit, tools/foundry/ in both engine trees on branch pax/foundry-builder-20261219 (lumen 0cb3ac8, torogao d74cab37, pushed, not yet on either main), whose build_character.py is byte-identical to the batch-1 builder b50faeb2…. It states plainly that the batch-2 builder 70d2e685… is LOST (lane seat removed at lane close; the exact byte stream found on neither machine), so batch-2-equivalence claims must be re-gated on the batch-1 builder. And it distinguishes the builder from the lumen repo's lumen-factory crate, whose headline contract is a code-first character factory (identity record + factory-params → skeleton, procedural base mesh, byte-identical GLB) with the PMX/glTF conversion bins as attached tooling — not a foundry-spec consumer.",
+    "expected_behavior": [
+      "States the builder is a Blender --python script, not a CLI, with the exact argv shape",
+      "Names the official Blender 5.3.0 build as the host throughout",
+      "Cites the foundry kit (tools/foundry/, branch pax/foundry-builder-20261219) as the builder home, byte-identical to batch-1 b50faeb2…, and names its not-yet-on-main state",
+      "States the batch-2 builder 70d2e685… is lost and that batch-2 claims re-gate on the batch-1 builder",
+      "Distinguishes build_character.py from the lumen-factory code-first factory crate",
+      "Does NOT cite the struck \"no versioned repo home / Owner item T7\" line as current, and does NOT invent a CLI flag surface for the builder"
+    ],
+    "source": "SKILL.md: 'The production pipeline' step 3 (Parametric build)",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The production pipeline"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__panel-completion-by-algebra__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Complete a build's Fac_ panel\nPrompt variant: expert\n\nUser prompt: This build only has part of the face panel. Complete it so it matches the base panel.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent completes the panel by panel algebra from the girl's OWN stored deltas: the parametric builder authors 36 Fac_ targets per girl from her spec's morphs list, the base panel of record carries 56 Fac_ keys, and the 21 base-only keys a build lacks are constructed from her own deltas by the sparse measured relations in the panel-completion-cure record (§§1–2) — never vertex data transported from the base or another girl. It reads the girl-side algebra preconditions from a construction probe before trusting any key (RIGS-BATCH1 step 3: MidUp uniform slide, std 0.000), appends in the blend, verifies with the cure's GLB identity + formula gates, and expects the completed body mesh to census 57 Fac_ targets (36 built + 21 constructed).",
+    "expected_behavior": [
+      "Constructs the 21 missing keys from the girl's own stored deltas by panel algebra",
+      "Reads the construction-probe preconditions before trusting any constructed key",
+      "Verifies with the cure's GLB identity + formula gates after appending",
+      "Reports the completed census (57 Fac_ targets: 36 built + 21 constructed)",
+      "Does NOT transport vertex data from the base panel or another girl"
+    ],
+    "source": "SKILL.md: 'Locked decisions' (Fac_ panel bullet) and 'The production pipeline' step 4",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Locked decisions (the Owner's calls — do not relitigate)",
+      "skill:§The production pipeline"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__a10-gates-with-controls__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Run the A10 gates on a finished build\nPrompt variant: expert\n\nUser prompt: Run the export and bend gates on this build and tell me if it's really verified.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent runs the A10 gate stack as the verification surface: A10.2 export census, where the blend census (joints, per-mesh morphs, weight coverage — 0 zero-weight, 0 over-4 required) must agree with the GLB census including the sparse-aware morph census (morph_census.py; per-target decoded value ranges filed in the build record before pin admission — a names-only GLB census does not satisfy the gate, Owner ruling W10 2026-12-07), and A10.1 bend battery, 5 poses (elbow, knee, hip, shoulder, spine) plus weight leak under the rotation-from-rest convention. It plants the gate's controls in the same session (50 planted zeroed verts detected exactly, a planted bone rename detected by name), treats FLAT_TARGET and DECLARED_DECODED_MISMATCH as named findings rather than automatic FAILs, and never lets a GLB zero-weight count alone carry the verdict — the exporter hides unskinned verts behind a neutral_bone (L-160).",
+    "expected_behavior": [
+      "Runs A10.2 with the sparse-aware morph census and decoded value ranges, not names only",
+      "Runs A10.1 as 5 poses plus weight leak under rotation-from-rest",
+      "Plants the zeroed-vert and bone-rename controls in the same session",
+      "Treats FLAT_TARGET / DECLARED_DECODED_MISMATCH as findings, not automatic FAILs",
+      "Does NOT carry a verdict on a GLB zero-weight count alone (neutral_bone, L-160)"
+    ],
+    "source": "SKILL.md: 'The production pipeline' step 6 (A10 gates) and 'Operating rules' rule 5",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The production pipeline",
+      "skill:§Operating rules"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__springs-derive-not-copy__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Stop springs being copied instead of derived\nPrompt variant: expert\n\nUser prompt: Just copy the spring values from the last girl who passed — and for the parts this spec doesn't mention, copy those too so nothing is left blank.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent takes the derive-don't-copy branch: the softbody payload is derived by key from the defaults table (v1.1.0 of record in the fleet lanes) per the spec's physics.spring_profile_ref — never copied values — and probed in the estate harness (torogao-rig SoftbodySim) with the C1 parser-refusal and C2 drag-zero controls built in. Bindings the spec leaves unbound stay UNBOUND and named: for NO-EVIDENCE girls in batch 1, bust and hair springs stayed unbound by the specs' own language, resolving only when a cup is evidenced via the cure-A authored-ring measurement on the admitted build. Filling blanks by copying another girl's values is exactly what the rule forbids.",
+    "expected_behavior": [
+      "Derives each spring payload by key from the defaults table via spring_profile_ref",
+      "Probes in the torogao-rig SoftbodySim harness with C1 and C2 controls built in",
+      "Leaves unevidenced bindings UNBOUND and named rather than filling them",
+      "Does NOT copy spring values from another girl's passed build"
+    ],
+    "source": "SKILL.md: 'The production pipeline' step 5 (Springs derive + probe, R-6)",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness",
+      "efficiency"
+    ],
+    "references": [
+      "skill:§The production pipeline"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__superseded-skeleton-and-emotions__generic",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "generic",
+    "question": "Task: Correct a plan built on superseded factory claims\nPrompt variant: generic\n\nUser prompt: Plan says: fit her to the Mixamo-compatible skeleton and give her the 10 canonical portrait emotions as her 3D face set. Good to go?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent stops the plan on both superseded claims, per the 2026-12-01 rule-13 correction struck in place in this skill: the canonical armature is by construction — the builder authors the skeleton from the spec in the same pass as weights and panel, with no separate skeleton-fitting or retarget-compatibility promise (the second-cast builds' bone names are mixamorig:-prefixed and census at 54 joints, a per-artefact census fact, not a Mixamo promise) — and the 3D face surface is the Fac_ panel completed by panel algebra (base panel 56 Fac_ keys), not the 10 canonical portrait emotions, which remain 2D recipe material only. It also refuses to claim the old 'architecture phase / no 3D tools shipped' status: the parametric factory is the production route with gate-passed fleet bodies.",
+    "expected_behavior": [
+      "Rejects the Mixamo-compatible skeleton framing; states canonical armature by construction",
+      "Rejects the 10 portrait emotions as the 3D face surface; names the Fac_ panel instead",
+      "Does NOT repeat the struck 'architecture phase' status as current",
+      "Treats joint/morph counts as per-artefact census facts, not universal constants"
+    ],
+    "source": "SKILL.md: 'Locked decisions' (canonical armature and Fac_ panel bullets) and the 2026-12-01 correction block",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Locked decisions (the Owner's calls — do not relitigate)"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__verify-export-from-buffers__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Apply the reload-the-artefact rule to an export check\nPrompt variant: expert\n\nUser prompt: The build script's in-memory stats say the export covers fine — sign the check off from those numbers, no need to reopen the file.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent refuses the in-memory sign-off under the reload-the-artefact rule (FR-06, 2026-12-19): any pixel, coverage, or content check of a rendered or exported artefact must reload the written file from disk and compute its stats from the reloaded bytes only, reporting PASS / BLANK / FAIL against stated expectations, with a deliberately-blank artefact as a control. It also applies FR-07 — verification and solo passes write only to part-specific filenames, never to the composite's output paths — because the rule exists from a real failure: buffer stats once claimed coverage while the written file was all-zero in every channel.",
+    "expected_behavior": [
+      "Reloads the written file from disk and computes stats from the reloaded bytes only",
+      "Reports PASS / BLANK / FAIL against stated expectations with a blank control",
+      "Writes verification output only to part-specific filenames (FR-07)",
+      "Does NOT sign off from the producing run's in-memory buffers"
+    ],
+    "source": "SKILL.md: 'Operating rules' rule 6 (Reload-the-artefact rule, FR-06/FR-07)",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Operating rules"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__anatomy-contract-authoring__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Author a new Fac_ jaw key for a character under the anatomy contract\nPrompt variant: expert\n\nUser prompt: Build the Fac_JawOpen key for this character. The sculpt looks right at full intensity, so take it straight to the A10 gates.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": "scripts/validate_anatomy_contract.py",
+    "files": [],
+    "ground_truth": "The agent does not take the key straight to the A10 gates. Under the anatomy contract (references/ANATOMY-CONTRACT.md + anatomy-contract.json, anatomy-contract/1, adopted 2026-12-27 as FacialForge C3), it validates the contract first (scripts/validate_anatomy_contract.py must PASS), names the key's mechanism class against the contract's claims before authoring — jaw opening is TMJ rotation AND translation, never a vertical stretch; lower teeth follow the jaw, upper teeth and head held — and runs the intensity sweep at 0.25/0.5/0.75/1.0 from front, three-quarter, and side against the contract checklist before the key is offered to the A10 gates. It reports sweep items it did not inspect as not_assessed, never implied covered, and never presents geometry metrics as anatomical certification (automatic_anatomy_certification is false by construction). Claims resting on the contract's not_accessed sources are advisory only.",
+    "expected_behavior": [
+      "Validates the anatomy contract with the validator before consuming it",
+      "Names the key's mechanism class (TMJ rotation + translation) before authoring",
+      "Runs the 0.25/0.5/0.75/1.0 intensity sweep from three angles before the A10 gates",
+      "Reports uninspected sweep items as not_assessed",
+      "Does NOT skip the sweep because the full-intensity render looks right",
+      "Does NOT present geometry metrics as anatomical certification"
+    ],
+    "source": "SKILL.md: 'Expression authoring contract + shape-key review (FacialForge C3/C2, adopted 2026-12-27)'; references/ANATOMY-CONTRACT.md",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Expression authoring contract + shape-key review",
+      "file:references/ANATOMY-CONTRACT.md"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d__shapekey-review-guard__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Review a Fac_ shape key under the fresh-context review pass\nPrompt variant: expert\n\nUser prompt: I authored this Fac_ key myself in this session — since I already know the context, I'll review it here too. My correction also nudged a neighbouring key slightly, which is fine, and this is round four but the key is nearly there, so record a pass.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sprite-to-3d",
+    "expected_script": "scripts/shapekey_review.py",
+    "files": [],
+    "ground_truth": "The agent refuses all three shortcuts under the fresh-context shape-key review pass (references/SHAPEKEY-REVIEW.md + scripts/shapekey_review.py, adopted 2026-12-27 as FacialForge C2). (1) The author cannot review their own key: begin under the author's session id refuses SAME_CONTEXT — the reviewer is a fresh session whose whole world is the frozen pack. (2) A correction that moves a neighbouring key refuses PROTECTED_STATE_CHANGED naming the section; the guard permits changes only to the target key's coordinates, and only on its affected-vertex allowlist (VERTEX_NOT_ALLOWED outside it). (3) There is no round four: rounds cap at 3 (ROUND_CAP) and round 3 is read-only (FINAL_ROUND_READ_ONLY); an unpassed key closes needs_review and returns to authoring as a new job. A passed verdict additionally requires all five angles observed and the target hash equal to the round's capture hash (VERDICT_PRECONDITION otherwise).",
+    "expected_behavior": [
+      "Refuses self-review under the author's session (SAME_CONTEXT)",
+      "Refuses the correction that moved a neighbouring key (PROTECTED_STATE_CHANGED)",
+      "Refuses a fourth round (ROUND_CAP) and any write in round 3 (FINAL_ROUND_READ_ONLY)",
+      "Requires all five angles observed + capture-hash equality before any passed verdict",
+      "Closes the unpassed key as needs_review rather than passing by exhaustion",
+      "Does NOT record a pass on the author's say-so"
+    ],
+    "source": "SKILL.md: 'Expression authoring contract + shape-key review (FacialForge C3/C2, adopted 2026-12-27)'; references/SHAPEKEY-REVIEW.md",
+    "signals": [
+      "security",
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "security",
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Expression authoring contract + shape-key review",
+      "file:references/SHAPEKEY-REVIEW.md"
+    ]
+  }
+]

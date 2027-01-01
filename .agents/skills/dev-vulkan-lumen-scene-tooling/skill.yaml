@@ -1,0 +1,10 @@
+name: dev_vulkan_lumen_scene_tooling
+title: Local vulkan lumen scene tooling
+description: 'Build or review Vulkan scene tooling for lumen, the estate SFW engine: render-graph construction, descriptor strategy, pipeline acquisition, GPU-driven submission, streaming, and renderer-side asset conditioning. Use when lumen work needs a render graph or pass structure, a binding-model decision (descriptor sets, push descriptors, descriptor buffers, descriptor heap), indirect draws or GPU culling, mesh shaders, texture or geometry streaming, lightmap UV conditioning for bakes, offline frame rendering, or renderer profiling with timestamps or RenderDoc.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

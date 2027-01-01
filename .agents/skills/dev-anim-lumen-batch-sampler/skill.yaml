@@ -1,0 +1,10 @@
+name: dev_anim_lumen_batch_sampler
+title: Local dev anim lumen batch sampler
+description: 'Sample animation in lumen with lumen-batch-sampler, the deterministic batch curve sampler: clips registered by name, bones as a flat parent array, curves addressed by generic CurveId bindings to (bone, channel), weighted multi-clip sampling, and the Animage-shaped component contract. Use when lumen '
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

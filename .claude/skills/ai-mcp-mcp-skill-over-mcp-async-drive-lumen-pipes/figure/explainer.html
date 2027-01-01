@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Five-Station Spine — lumen SFW pipes</title>
+<style>
+:root, :root[data-theme="light"] {
+  --paper: #f7f4ec; --panel: #fffdf6; --ink: #23201a;
+  --t0: #f3ead8; --t1: #d9c9a8; --t2: #b3a284; --t3: #7d7261;
+  --accent: #a33b1f; --accent2: #1f5fa3; --good: #2e7d32; --bad: #b3261e;
+  --line: #23201a;
+}
+:root[data-theme="dark"] {
+  --paper: #16181d; --panel: #1e2126; --ink: #e8e2d4;
+  --t0: #4a4f58; --t1: #3a3f47; --t2: #2c3037; --t3: #212429;
+  --accent: #e07a4a; --accent2: #6aa6e8; --good: #7bc47f; --bad: #e88a84;
+  --line: #e8e2d4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --paper: #16181d; --panel: #1e2126; --ink: #e8e2d4;
+    --t0: #4a4f58; --t1: #3a3f47; --t2: #2c3037; --t3: #212429;
+    --accent: #e07a4a; --accent2: #6aa6e8; --good: #7bc47f; --bad: #e88a84;
+    --line: #e8e2d4;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  padding: 28px 20px 40px; }
+main { max-width: 1220px; margin: 0 auto; }
+h1 { font-size: 27px; margin: 0 0 4px; letter-spacing: .01em; }
+.sub { font-size: 15.5px; opacity: .82; margin: 0 0 18px; max-width: 72ch; }
+.plate { background: var(--panel); border: 1.5px solid var(--line);
+  border-radius: 6px; padding: 10px; }
+svg { display: block; width: 100%; height: auto; }
+.face { stroke: var(--line); stroke-width: 1.1; stroke-linejoin: round; }
+.tone0 { fill: var(--t0); } .tone1 { fill: var(--t1); }
+.tone2 { fill: var(--t2); } .tone3 { fill: var(--t3); }
+.solid { stroke: var(--line); stroke-width: 1.1; }
+.dot { fill: var(--accent); stroke: none; }
+.leader { stroke: var(--accent); stroke-width: 1.2; }
+.ftext { fill: var(--ink); font-family: inherit; font-weight: 600; }
+svg text.lbl { fill: var(--ink); font-size: 15px; font-weight: 600; }
+svg text.lblsmall { fill: var(--ink); font-size: 12.5px; opacity: .85; }
+.lampgood { fill: var(--good) !important; }
+.lampbad { fill: var(--bad) !important; }
+.lampaccent { fill: var(--accent) !important; }
+.lampaccent2 { fill: var(--accent2) !important; }
+.panel { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; }
+.controls { flex: 1 1 340px; background: var(--panel);
+  border: 1.5px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.readouts { flex: 1 1 340px; background: var(--panel);
+  border: 1.5px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.controls label { display: block; font-size: 14px; margin: 10px 0 4px; }
+.controls input[type="range"] { width: 100%; }
+.controls .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+button { font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer;
+  background: var(--t0); color: var(--ink); border: 1.5px solid var(--line);
+  border-radius: 5px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
+.readouts table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.readouts td { padding: 3px 6px 3px 0; vertical-align: top; }
+.readouts td.v { text-align: right; font-variant-numeric: tabular-nums;
+  font-weight: 600; white-space: nowrap; }
+.note { font-size: 13px; opacity: .75; margin-top: 10px; max-width: 78ch; }
+.themebar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+.mv { transition: transform .45s cubic-bezier(.3,.7,.3,1); }
+@media print {
+  :root { --paper: #fff; --panel: #fff; --ink: #000; --line: #000;
+    --t0: #f5f5f5; --t1: #ddd; --t2: #bbb; --t3: #999; }
+  .controls, .themebar, button { display: none; }
+  body { padding: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<div class="themebar"><button id="themetoggle" type="button">Theme: light / dark</button></div>
+<h1>The Five-Station Spine — lumen SFW pipes</h1>
+<p class="sub">SK-0026 · ai-mcp-mcp-skill-over-mcp-async-drive-lumen-sfw-pipes — Describe, Propose, Freeze, Emit, Prove, behind a lane gate that refuses before it mutates.</p>
+<div class="plate"><svg viewBox="0 0 1180 760" role="img" aria-label="The Five-Station Spine — lumen SFW pipes"><polygon class="tone0 face" data-f="22" points="446.2,132.4 489.4,154.0 446.2,175.5 403.1,154.0"/>
+<polygon class="tone0 face" data-f="23" points="446.2,175.5 403.1,197.1 360.0,175.5 403.1,154.0"/>
+<polygon class="tone0 face" data-f="30" points="489.4,154.0 532.5,175.5 489.4,197.1 446.2,175.5"/>
+<polygon class="tone0 face" data-f="24" points="403.1,197.1 360.0,218.6 316.9,197.1 360.0,175.5"/>
+<polygon class="tone0 face" data-f="31" points="489.4,197.1 446.2,218.6 403.1,197.1 446.2,175.5"/>
+<polygon class="tone0 face" data-f="153" points="439.1,163.1 482.2,184.7 439.1,206.2 395.9,184.7"/>
+<polygon class="tone0 face" data-f="38" points="532.5,175.5 575.6,197.1 532.5,218.6 489.4,197.1"/>
+<polygon class="tone0 face" data-f="25" points="360.0,218.6 316.9,240.2 273.7,218.6 316.9,197.1"/>
+<polygon class="tone0 face" data-f="32" points="446.2,218.6 403.1,240.2 360.0,218.6 403.1,197.1"/>
+<polygon class="tone0 face" data-f="154" points="439.1,206.2 395.9,227.8 352.8,206.2 395.9,184.7"/>
+<polygon class="tone0 face" data-f="39" points="532.5,218.6 489.4,240.2 446.2,218.6 489.4,197.1"/>
+<polygon class="tone0 face" data-f="159" points="482.2,184.7 525.3,206.2 482.2,227.8 439.1,206.2"/>
+<polygon class="tone0 face" data-f="46" points="575.6,197.1 618.8,218.6 575.6,240.2 532.5,218.6"/>
+<polygon class="tone0 face" data-f="273" points="424.7,151.1 467.8,172.7 424.7,194.2 381.6,172.7"/>
+<polygon class="tone3 face" data-f="272" points="410.3,220.6 374.4,202.7 374.4,176.2 410.3,194.2"/>
+<polygon class="tone0 face" data-f="274" points="424.7,194.2 417.5,197.8 374.4,176.2 381.6,172.7"/>
+<polygon class="tone0 face" data-f="275" points="467.8,172.7 496.6,187.0 453.4,208.6 424.7,194.2"/>
+<polygon class="tone0 face" data-f="26" points="316.9,240.2 273.8,261.8 230.6,240.2 273.7,218.6"/>
+<polygon class="tone0 face" data-f="33" points="403.1,240.2 360.0,261.8 316.9,240.2 360.0,218.6"/>
+<polygon class="tone0 face" data-f="155" points="395.9,227.8 352.8,249.4 309.7,227.8 352.8,206.2"/>
+<polygon class="tone0 face" data-f="40" points="489.4,240.2 446.2,261.8 403.1,240.2 446.2,218.6"/>
+<polygon class="tone0 face" data-f="160" points="482.2,227.8 439.1,249.4 395.9,227.8 439.1,206.2"/>
+<polygon class="tone3 face" data-f="269" points="496.6,213.4 471.4,226.0 471.4,199.6 496.6,187.0"/>
+<polygon class="tone0 face" data-f="47" points="575.6,240.2 532.5,261.8 489.4,240.2 532.5,218.6"/>
+<polygon class="tone0 face" data-f="165" points="525.3,206.2 568.4,227.8 525.3,249.4 482.2,227.8"/>
+<polygon class="tone0 face" data-f="54" points="618.8,218.6 661.9,240.2 618.8,261.8 575.6,240.2"/>
+<polygon class="tone3 face" data-f="271" points="446.2,238.6 410.3,220.6 410.3,194.2 446.2,212.2"/>
+<polygon class="tone3 face" data-f="270" points="471.4,226.0 446.2,238.6 446.2,212.2 471.4,199.6"/>
+<polygon class="tone0 face" data-f="276" points="453.4,208.6 446.2,212.2 417.5,197.8 424.7,194.2"/>
+<polygon class="tone0 face" data-f="245" points="352.8,200.2 395.9,221.8 352.8,243.4 309.7,221.8"/>
+<polygon class="tone0 face" data-f="27" points="273.8,261.8 230.6,283.3 187.5,261.8 230.6,240.2"/>
+<polygon class="tone0 face" data-f="34" points="360.0,261.8 316.9,283.3 273.8,261.8 316.9,240.2"/>
+<polygon class="tone0 face" data-f="156" points="352.8,249.4 309.7,270.9 266.6,249.4 309.7,227.8"/>
+<polygon class="tone0 face" data-f="41" points="446.2,261.8 403.1,283.3 360.0,261.8 403.1,240.2"/>
+<polygon class="tone0 face" data-f="161" points="439.1,249.4 395.9,270.9 352.8,249.4 395.9,227.8"/>
+<polygon class="tone0 face" data-f="48" points="532.5,261.8 489.4,283.3 446.2,261.8 489.4,240.2"/>
+<polygon class="tone0 face" data-f="166" points="525.3,249.4 482.2,270.9 439.1,249.4 482.2,227.8"/>
+<polygon class="tone0 face" data-f="55" points="618.8,261.8 575.6,283.3 532.5,261.8 575.6,240.2"/>
+<polygon class="tone0 face" data-f="171" points="568.4,227.8 611.6,249.4 568.4,270.9 525.3,249.4"/>
+<polygon class="tone0 face" data-f="62" points="661.9,240.2 705.0,261.8 661.9,283.3 618.8,261.8"/>
+<g class="mv" data-group="stage0" data-stage="0">
+<polygon class="tone0 face" data-f="360" points="349.2,196.9 392.3,218.5 349.2,240.0 306.1,218.5"/>
+</g>
+<polygon class="tone0 face" data-f="246" points="352.8,243.4 331.2,254.1 288.1,232.6 309.7,221.8"/>
+<g class="mv" data-group="stage0" data-stage="0">
+<polygon class="tone3 face" data-f="359" points="334.8,245.2 306.1,230.8 306.1,218.5 334.8,232.8"/>
+</g>
+<polygon class="tone0 face" data-f="247" points="395.9,221.8 439.1,243.4 395.9,264.9 352.8,243.4"/>
+<polygon class="tone0 face" data-f="281" points="525.3,192.6 568.4,214.2 525.3,235.7 482.2,214.2"/>
+<g class="mv" data-group="stage0" data-stage="0">
+<polygon class="tone0 face" data-f="361" points="392.3,218.5 406.7,225.6 363.6,247.2 349.2,240.0"/>
+</g>
+<polygon class="tone0 face" data-f="28" points="230.6,283.3 187.5,304.9 144.4,283.3 187.5,261.8"/>
+<polygon class="tone0 face" data-f="35" points="316.9,283.3 273.7,304.9 230.6,283.3 273.8,261.8"/>
+<polygon class="tone0 face" data-f="157" points="309.7,270.9 266.6,292.5 223.4,270.9 266.6,249.4"/>
+<polygon class="tone0 face" data-f="42" points="403.1,283.3 360.0,304.9 316.9,283.3 360.0,261.8"/>
+<polygon class="tone0 face" data-f="162" points="395.9,270.9 352.8,292.5 309.7,270.9 352.8,249.4"/>
+<polygon class="tone3 face" data-f="244" points="331.2,267.3 288.1,245.8 288.1,232.6 331.2,254.1"/>
+<polygon class="tone0 face" data-f="49" points="489.4,283.3 446.2,304.9 403.1,283.3 446.2,261.8"/>
+<polygon class="tone0 face" data-f="167" points="482.2,270.9 439.1,292.5 395.9,270.9 439.1,249.4"/>
+<polygon class="tone0 face" data-f="56" points="575.6,283.3 532.5,304.9 489.4,283.3 532.5,261.8"/>
+<polygon class="tone0 face" data-f="172" points="568.4,270.9 525.3,292.5 482.2,270.9 525.3,249.4"/>
+<polygon class="tone3 face" data-f="280" points="510.9,270.9 475.0,253.0 475.0,217.8 510.9,235.7"/>
+<polygon class="tone0 face" data-f="63" points="661.9,283.3 618.8,304.9 575.6,283.3 618.8,261.8"/>
+<polygon class="tone0 face" data-f="177" points="611.6,249.4 654.7,270.9 611.6,292.5 568.4,270.9"/>
+<polygon class="tone0 face" data-f="70" points="705.0,261.8 748.1,283.3 705.0,304.9 661.9,283.3"/>
+<polygon class="tone0 face" data-f="282" points="525.3,235.7 518.1,239.3 475.0,217.8 482.2,214.2"/>
+<polygon class="tone0 face" data-f="248" points="395.9,264.9 374.4,275.7 331.2,254.1 352.8,243.4"/>
+<g class="mv" data-group="stage0" data-stage="0">
+<polygon class="tone3 face" data-f="357" points="406.7,238.0 363.6,259.5 363.6,247.2 406.7,225.6"/>
+</g>
+<g class="mv" data-group="stage0" data-stage="0">
+<polygon class="tone3 face" data-f="358" points="363.6,259.5 334.8,245.2 334.8,232.8 363.6,247.2"/>
+</g>
+<polygon class="tone0 face" data-f="283" points="568.4,214.2 597.2,228.5 554.1,250.1 525.3,235.7"/>
+<polygon class="tone0 face" data-f="249" points="439.1,243.4 482.2,264.9 439.1,286.5 395.9,264.9"/>
+<polygon class="tone3 face" data-f="21" points="173.1,347.3 130.0,325.7 130.0,290.5 173.1,312.1"/>
+<polygon class="tone0 face" data-f="29" points="187.5,304.9 173.1,312.1 130.0,290.5 144.4,283.3"/>
+<polygon class="tone3 face" data-f="337" points="277.3,276.3 259.4,285.3 259.4,241.3 277.3,232.3"/>
+<polygon class="tone3 face" data-f="339" points="259.4,285.3 241.4,276.3 241.4,232.3 259.4,241.3"/>
+<polygon class="tone0 face" data-f="284" points="554.1,250.1 546.9,253.7 518.1,239.3 525.3,235.7"/>
+<polygon class="tone0 face" data-f="36" points="273.7,304.9 230.6,326.5 187.5,304.9 230.6,283.3"/>
+<polygon class="tone0 face" data-f="158" points="266.6,292.5 237.8,306.9 194.7,285.3 223.4,270.9"/>
+<polygon class="tone0 face" data-f="43" points="360.0,304.9 316.9,326.5 273.7,304.9 316.9,283.3"/>
+<polygon class="tone0 face" data-f="163" points="352.8,292.5 309.7,314.1 266.6,292.5 309.7,270.9"/>
+<polygon class="tone0 face" data-f="50" points="446.2,304.9 403.1,326.5 360.0,304.9 403.1,283.3"/>
+<polygon class="tone0 face" data-f="168" points="439.1,292.5 395.9,314.1 352.8,292.5 395.9,270.9"/>
+<polygon class="tone3 face" data-f="243" points="374.4,288.9 331.2,267.3 331.2,254.1 374.4,275.7"/>
+<polygon class="tone0 face" data-f="57" points="532.5,304.9 489.4,326.5 446.2,304.9 489.4,283.3"/>
+<polygon class="tone0 face" data-f="173" points="525.3,292.5 482.2,314.1 439.1,292.5 482.2,270.9"/>
+<polygon class="tone0 face" data-f="64" points="618.8,304.9 575.6,326.5 532.5,304.9 575.6,283.3"/>
+<polygon class="tone0 face" data-f="178" points="611.6,292.5 568.4,314.1 525.3,292.5 568.4,270.9"/>
+<polygon class="tone3 face" data-f="277" points="597.2,263.7 572.0,276.3 572.0,241.1 597.2,228.5"/>
+<polygon class="tone3 face" data-f="279" points="546.9,288.9 510.9,270.9 510.9,235.7 546.9,253.7"/>
+<polygon class="tone3 face" data-f="278" points="572.0,276.3 546.9,288.9 546.9,253.7 572.0,241.1"/>
+<polygon class="tone0 face" data-f="78" points="748.1,283.3 791.2,304.9 748.1,326.5 705.0,304.9"/>
+<polygon class="tone0 face" data-f="71" points="705.0,304.9 661.9,326.5 618.8,304.9 661.9,283.3"/>
+<polygon class="tone0 face" data-f="183" points="654.7,270.9 697.8,292.5 654.7,314.1 611.6,292.5"/>
+<polygon class="tone3 face" data-f="152" points="235.6,314.6 194.7,294.1 194.7,285.3 235.6,305.8"/>
+<polygon class="tone0 face" data-f="250" points="439.1,286.5 417.5,297.3 374.4,275.7 395.9,264.9"/>
+<polygon class="tone3 face" data-f="338" points="277.3,232.3 259.4,241.3 259.4,197.3 277.3,188.3"/>
+<polygon class="tone3 face" data-f="340" points="259.4,241.3 241.4,232.3 241.4,188.3 259.4,197.3"/>
+<polygon class="tone0 face" data-f="251" points="482.2,264.9 525.3,286.5 482.2,308.0 439.1,286.5"/>
+<g class="mv" data-group="stage1" data-stage="1">
+<polygon class="tone0 face" data-f="365" points="449.8,247.2 493.0,268.8 449.8,290.3 406.7,268.8"/>
+</g>
+<polygon class="tone3 face" data-f="20" points="216.2,368.9 173.1,347.3 173.1,312.1 216.2,333.6"/>
+<polygon class="tone0 face" data-f="341" points="259.4,179.3 277.3,188.3 259.4,197.3 241.4,188.3"/>
+<polygon class="tone0 face" data-f="37" points="230.6,326.5 216.2,333.6 173.1,312.1 187.5,304.9"/>
+<polygon class="tone3 face" data-f="342" points="234.2,297.9 216.2,306.9 216.2,262.9 234.2,253.9"/>
+<polygon class="tone3 face" data-f="344" points="216.2,306.9 198.3,297.9 198.3,253.9 216.2,262.9"/>
+<polygon class="tone0 face" data-f="289" points="625.9,234.1 669.1,255.7 625.9,277.2 582.8,255.7"/>
+<polygon class="tone0 face" data-f="44" points="316.9,326.5 273.8,348.0 230.6,326.5 273.7,304.9"/>
+<polygon class="tone0 face" data-f="164" points="309.7,314.1 280.9,328.4 237.8,306.9 266.6,292.5"/>
+<polygon class="tone3 face" data-f="151" points="276.5,335.0 235.6,314.6 235.6,305.8 276.5,326.2"/>
+<polygon class="tone0 face" data-f="51" points="403.1,326.5 360.0,348.0 316.9,326.5 360.0,304.9"/>
+<polygon class="tone0 face" data-f="169" points="395.9,314.1 352.8,335.6 309.7,314.1 352.8,292.5"/>
+<polygon class="tone0 face" data-f="58" points="489.4,326.5 446.2,348.0 403.1,326.5 446.2,304.9"/>
+<polygon class="tone0 face" data-f="174" points="482.2,314.1 439.1,335.6 395.9,314.1 439.1,292.5"/>
+<polygon class="tone3 face" data-f="242" points="417.5,310.5 374.4,288.9 374.4,275.7 417.5,297.3"/>
+<polygon class="tone0 face" data-f="65" points="575.6,326.5 532.5,348.0 489.4,326.5 532.5,304.9"/>
+<polygon class="tone0 face" data-f="179" points="568.4,314.1 525.3,335.6 482.2,314.1 525.3,292.5"/>
+<polygon class="tone0 face" data-f="72" points="661.9,326.5 618.8,348.0 575.6,326.5 618.8,304.9"/>
+<polygon class="tone0 face" data-f="184" points="654.7,314.1 611.6,335.6 568.4,314.1 611.6,292.5"/>
+<polygon class="tone0 face" data-f="79" points="748.1,326.5 705.0,348.0 661.9,326.5 705.0,304.9"/>
+<polygon class="tone0 face" data-f="189" points="697.8,292.5 740.9,314.1 697.8,335.6 654.7,314.1"/>
+<polygon class="tone0 face" data-f="86" points="791.2,304.9 834.4,326.5 791.2,348.0 748.1,326.5"/>
+<polygon class="tone0 face" data-f="350" points="259.4,158.1 284.5,170.7 241.4,192.3 216.2,179.7"/>
+<polygon class="tone0 face" data-f="355" points="288.1,271.3 331.2,292.9 288.1,314.4 245.0,292.9"/>
+<polygon class="tone3 face" data-f="347" points="284.5,188.3 250.4,205.4 250.4,187.8 284.5,170.7"/>
+<g class="mv" data-group="stage1" data-stage="1">
+<polygon class="tone0 face" data-f="366" points="493.0,268.8 507.3,276.0 464.2,297.5 449.8,290.3"/>
+</g>
+<polygon class="tone3 face" data-f="288" points="611.6,321.2 575.6,303.3 575.6,259.3 611.6,277.2"/>
+<polygon class="tone0 face" data-f="252" points="482.2,308.0 460.6,318.8 417.5,297.3 439.1,286.5"/>
+<g class="mv" data-group="stage1" data-stage="1">
+<polygon class="tone3 face" data-f="364" points="435.5,295.5 406.7,281.1 406.7,268.8 435.5,283.1"/>
+</g>
+<g class="mv" data-group="stage1" data-stage="1">
+<polygon class="tone3 face" data-f="362" points="507.3,288.3 464.2,309.8 464.2,297.5 507.3,276.0"/>
+</g>
+<polygon class="tone3 face" data-f="354" points="273.8,324.8 245.0,310.5 245.0,292.9 273.8,307.2"/>
+<g class="mv" data-group="stage1" data-stage="1">
+<polygon class="tone3 face" data-f="363" points="464.2,309.8 435.5,295.5 435.5,283.1 464.2,297.5"/>
+</g>
+<polygon class="tone3 face" data-f="343" points="234.2,253.9 216.2,262.9 216.2,218.8 234.2,209.9"/>
+<polygon class="tone3 face" data-f="345" points="216.2,262.9 198.3,253.9 198.3,209.9 216.2,218.8"/>
+<polygon class="tone3 face" data-f="19" points="259.4,390.4 216.2,368.9 216.2,333.6 259.4,355.2"/>
+<polygon class="tone0 face" data-f="290" points="625.9,277.2 618.8,280.8 575.6,259.3 582.8,255.7"/>
+<polygon class="tone0 face" data-f="346" points="216.2,200.9 234.2,209.9 216.2,218.8 198.3,209.9"/>
+<polygon class="tone0 face" data-f="45" points="273.8,348.0 259.4,355.2 216.2,333.6 230.6,326.5"/>
+<polygon class="tone0 face" data-f="291" points="669.1,255.7 697.8,270.0 654.7,291.6 625.9,277.2"/>
+<polygon class="tone0 face" data-f="351" points="241.4,192.3 216.2,204.8 191.1,192.3 216.2,179.7"/>
+<polygon class="tone3 face" data-f="348" points="250.4,205.4 216.2,222.4 216.2,204.8 250.4,187.8"/>
+<polygon class="tone0 face" data-f="52" points="360.0,348.0 316.9,369.6 273.8,348.0 316.9,326.5"/>
+<polygon class="tone0 face" data-f="170" points="352.8,335.6 324.1,350.0 280.9,328.4 309.7,314.1"/>
+<polygon class="tone0 face" data-f="356" points="331.2,292.9 345.6,300.0 302.5,321.6 288.1,314.4"/>
+<polygon class="tone3 face" data-f="352" points="345.6,317.7 302.5,339.2 302.5,321.6 345.6,300.0"/>
+<polygon class="tone3 face" data-f="353" points="302.5,339.2 273.8,324.8 273.8,307.2 302.5,321.6"/>
+<polygon class="tone3 face" data-f="150" points="317.4,355.5 276.5,335.0 276.5,326.2 317.4,346.7"/>
+<polygon class="tone0 face" data-f="59" points="446.2,348.0 403.1,369.6 360.0,348.0 403.1,326.5"/>
+<polygon class="tone0 face" data-f="175" points="439.1,335.6 395.9,357.2 352.8,335.6 395.9,314.1"/>
+<polygon class="tone0 face" data-f="66" points="532.5,348.0 489.4,369.6 446.2,348.0 489.4,326.5"/>
+<polygon class="tone0 face" data-f="180" points="525.3,335.6 482.2,357.2 439.1,335.6 482.2,314.1"/>
+<polygon class="tone3 face" data-f="241" points="460.6,332.0 417.5,310.5 417.5,297.3 460.6,318.8"/>
+<polygon class="tone0 face" data-f="73" points="618.8,348.0 575.6,369.6 532.5,348.0 575.6,326.5"/>
+<polygon class="tone0 face" data-f="185" points="611.6,335.6 568.4,357.2 525.3,335.6 568.4,314.1"/>
+<polygon class="tone3 face" data-f="309" points="590.0,317.7 575.6,324.8 575.6,280.8 590.0,273.6"/>
+<polygon class="tone3 face" data-f="311" points="575.6,324.8 561.2,317.7 561.2,273.6 575.6,280.8"/>
+<polygon class="tone0 face" data-f="253" points="525.3,286.5 568.4,308.0 525.3,329.6 482.2,308.0"/>
+<polygon class="tone0 face" data-f="80" points="705.0,348.0 661.9,369.6 618.8,348.0 661.9,326.5"/>
+<polygon class="tone0 face" data-f="190" points="697.8,335.6 654.7,357.2 611.6,335.6 654.7,314.1"/>
+<polygon class="tone3 face" data-f="285" points="697.8,314.1 672.7,326.6 672.7,282.6 697.8,270.0"/>
+<polygon class="tone0 face" data-f="87" points="791.2,348.0 748.1,369.6 705.0,348.0 748.1,326.5"/>
+<polygon class="tone0 face" data-f="195" points="740.9,314.1 784.1,335.6 740.9,357.2 697.8,335.6"/>
+<polygon class="tone0 face" data-f="94" points="834.4,326.5 877.5,348.0 834.4,369.6 791.2,348.0"/>
+<polygon class="tone3 face" data-f="349" points="216.2,222.4 191.1,209.9 191.1,192.3 216.2,204.8"/>
+<polygon class="tone3 face" data-f="287" points="647.5,339.2 611.6,321.2 611.6,277.2 647.5,295.2"/>
+<polygon class="tone3 face" data-f="286" points="672.7,326.6 647.5,339.2 647.5,295.2 672.7,282.6"/>
+<polygon class="tone3 face" data-f="310" points="590.0,273.6 575.6,280.8 575.6,245.6 590.0,238.4"/>
+<polygon class="tone3 face" data-f="312" points="575.6,280.8 561.2,273.6 561.2,238.4 575.6,245.6"/>
+<polygon class="tone0 face" data-f="254" points="525.3,329.6 503.8,340.4 460.6,318.8 482.2,308.0"/>
+<polygon class="tone0 face" data-f="313" points="575.6,231.2 590.0,238.4 575.6,245.6 561.2,238.4"/>
+<polygon class="tone0 face" data-f="292" points="654.7,291.6 647.5,295.2 618.8,280.8 625.9,277.2"/>
+<polygon class="tone3 face" data-f="18" points="302.5,412.0 259.4,390.4 259.4,355.2 302.5,376.8"/>
+<polygon class="tone0 face" data-f="53" points="316.9,369.6 302.5,376.8 259.4,355.2 273.8,348.0"/>
+<polygon class="tone3 face" data-f="321" points="586.4,254.6 554.1,238.4 554.1,220.8 586.4,237.0"/>
+<polygon class="tone0 face" data-f="322" points="575.6,210.0 618.8,231.6 597.2,242.4 554.1,220.8"/>
+<polygon class="tone0 face" data-f="60" points="403.1,369.6 360.0,391.1 316.9,369.6 360.0,348.0"/>
+<polygon class="tone0 face" data-f="176" points="395.9,357.2 367.2,371.6 324.1,350.0 352.8,335.6"/>
+<polygon class="tone3 face" data-f="149" points="358.3,375.9 317.4,355.5 317.4,346.7 358.3,367.1"/>
+<polygon class="tone0 face" data-f="67" points="489.4,369.6 446.2,391.1 403.1,369.6 446.2,348.0"/>
+<polygon class="tone0 face" data-f="181" points="482.2,357.2 439.1,378.7 395.9,357.2 439.1,335.6"/>
+<polygon class="tone0 face" data-f="74" points="575.6,369.6 532.5,391.1 489.4,369.6 532.5,348.0"/>
+<polygon class="tone0 face" data-f="186" points="568.4,357.2 525.3,378.7 482.2,357.2 525.3,335.6"/>
+<polygon class="tone3 face" data-f="240" points="503.8,353.6 460.6,332.0 460.6,318.8 503.8,340.4"/>
+<polygon class="tone0 face" data-f="81" points="661.9,369.6 618.8,391.1 575.6,369.6 618.8,348.0"/>
+<polygon class="tone0 face" data-f="191" points="654.7,357.2 611.6,378.7 568.4,357.2 611.6,335.6"/>
+<polygon class="tone3 face" data-f="314" points="633.1,339.2 618.8,346.4 618.8,302.4 633.1,295.2"/>
+<polygon class="tone3 face" data-f="316" points="618.8,346.4 604.4,339.2 604.4,295.2 618.8,302.4"/>
+<polygon class="tone0 face" data-f="255" points="568.4,308.0 611.6,329.6 568.4,351.2 525.3,329.6"/>
+<g class="mv" data-group="stage2" data-stage="2">
+<polygon class="tone0 face" data-f="370" points="550.5,297.5 593.6,319.1 550.5,340.6 507.3,319.1"/>
+</g>
+<polygon class="tone0 face" data-f="88" points="748.1,369.6 705.0,391.1 661.9,369.6 705.0,348.0"/>
+<polygon class="tone0 face" data-f="196" points="740.9,357.2 697.8,378.7 654.7,357.2 697.8,335.6"/>
+<polygon class="tone0 face" data-f="95" points="834.4,369.6 791.2,391.1 748.1,369.6 791.2,348.0"/>
+<polygon class="tone0 face" data-f="201" points="784.1,335.6 827.2,357.2 784.1,378.7 740.9,357.2"/>
+<polygon class="tone0 face" data-f="102" points="877.5,348.0 920.6,369.6 877.5,391.1 834.4,369.6"/>
+<polygon class="tone0 face" data-f="297" points="726.6,302.0 769.7,323.6 726.6,345.2 683.4,323.6"/>
+<polygon class="tone3 face" data-f="315" points="633.1,295.2 618.8,302.4 618.8,267.2 633.1,260.0"/>
+<polygon class="tone3 face" data-f="317" points="618.8,302.4 604.4,295.2 604.4,260.0 618.8,267.2"/>
+<polygon class="tone0 face" data-f="256" points="568.4,351.2 546.9,361.9 503.8,340.4 525.3,329.6"/>
+<g class="mv" data-group="stage2" data-stage="2">
+<polygon class="tone3 face" data-f="369" points="536.1,345.8 507.3,331.4 507.3,319.1 536.1,333.5"/>
+</g>
+<polygon class="tone0 face" data-f="318" points="618.8,252.8 633.1,260.0 618.8,267.2 604.4,260.0"/>
+<polygon class="tone3 face" data-f="296" points="712.2,371.6 676.2,353.6 676.2,327.2 712.2,345.2"/>
+<g class="mv" data-group="stage2" data-stage="2">
+<polygon class="tone0 face" data-f="371" points="593.6,319.1 608.0,326.3 564.8,347.8 550.5,340.6"/>
+</g>
+<polygon class="tone0 face" data-f="257" points="611.6,329.6 654.7,351.2 611.6,372.7 568.4,351.2"/>
+<polygon class="tone3 face" data-f="17" points="345.6,433.5 302.5,412.0 302.5,376.8 345.6,398.3"/>
+<polygon class="tone3 face" data-f="320" points="618.8,270.8 586.4,254.6 586.4,237.0 618.8,253.2"/>
+<polygon class="tone0 face" data-f="298" points="726.6,345.2 719.4,348.7 676.2,327.2 683.4,323.6"/>
+<polygon class="tone0 face" data-f="323" points="618.8,231.6 640.3,242.4 618.8,253.2 597.2,242.4"/>
+<polygon class="tone0 face" data-f="61" points="360.0,391.1 345.6,398.3 302.5,376.8 316.9,369.6"/>
+<polygon class="tone3 face" data-f="319" points="640.3,260.0 618.8,270.8 618.8,253.2 640.3,242.4"/>
+<polygon class="tone0 face" data-f="299" points="769.7,323.6 798.4,338.0 755.3,359.5 726.6,345.2"/>
+<polygon class="tone0 face" data-f="68" points="446.2,391.1 403.1,412.7 360.0,391.1 403.1,369.6"/>
+<polygon class="tone0 face" data-f="182" points="439.1,378.7 410.3,393.1 367.2,371.6 395.9,357.2"/>
+<polygon class="tone3 face" data-f="148" points="399.3,396.4 358.3,375.9 358.3,367.1 399.3,387.6"/>
+<polygon class="tone0 face" data-f="75" points="532.5,391.1 489.4,412.7 446.2,391.1 489.4,369.6"/>
+<polygon class="tone0 face" data-f="187" points="525.3,378.7 482.2,400.3 439.1,378.7 482.2,357.2"/>
+<polygon class="tone0 face" data-f="82" points="618.8,391.1 575.6,412.7 532.5,391.1 575.6,369.6"/>
+<polygon class="tone0 face" data-f="192" points="611.6,378.7 568.4,400.3 525.3,378.7 568.4,357.2"/>
+<polygon class="tone3 face" data-f="239" points="546.9,375.2 503.8,353.6 503.8,340.4 546.9,361.9"/>
+<polygon class="tone0 face" data-f="89" points="705.0,391.1 661.9,412.7 618.8,391.1 661.9,369.6"/>
+<polygon class="tone0 face" data-f="197" points="697.8,378.7 654.7,400.3 611.6,378.7 654.7,357.2"/>
+<polygon class="tone0 face" data-f="103" points="877.5,391.1 834.4,412.7 791.2,391.1 834.4,369.6"/>
+<polygon class="tone0 face" data-f="207" points="827.2,357.2 870.3,378.7 827.2,400.3 784.1,378.7"/>
+<polygon class="tone0 face" data-f="110" points="920.6,369.6 963.8,391.1 920.6,412.7 877.5,391.1"/>
+<polygon class="tone0 face" data-f="96" points="791.2,391.1 748.1,412.7 705.0,391.1 748.1,369.6"/>
+<polygon class="tone0 face" data-f="202" points="784.1,378.7 740.9,400.3 697.8,378.7 740.9,357.2"/>
+<polygon class="tone3 face" data-f="293" points="798.4,364.4 773.3,377.0 773.3,350.5 798.4,338.0"/>
+<polygon class="tone0 face" data-f="326" points="733.8,284.8 762.5,299.2 733.8,313.5 705.0,299.2"/>
+<polygon class="tone3 face" data-f="324" points="762.5,334.4 733.8,348.7 733.8,313.5 762.5,299.2"/>
+<polygon class="tone3 face" data-f="325" points="733.8,348.7 705.0,334.4 705.0,299.2 733.8,313.5"/>
+<polygon class="tone0 face" data-f="258" points="611.6,372.7 590.0,383.5 546.9,361.9 568.4,351.2"/>
+<g class="mv" data-group="stage2" data-stage="2">
+<polygon class="tone3 face" data-f="367" points="608.0,338.6 564.8,360.2 564.8,347.8 608.0,326.3"/>
+</g>
+<g class="mv" data-group="stage2" data-stage="2">
+<polygon class="tone3 face" data-f="368" points="564.8,360.2 536.1,345.8 536.1,333.5 564.8,347.8"/>
+</g>
+<polygon class="tone3 face" data-f="295" points="748.1,389.5 712.2,371.6 712.2,345.2 748.1,363.1"/>
+<polygon class="tone3 face" data-f="294" points="773.3,377.0 748.1,389.5 748.1,363.1 773.3,350.5"/>
+<polygon class="tone0 face" data-f="300" points="755.3,359.5 748.1,363.1 719.4,348.7 726.6,345.2"/>
+<polygon class="tone0 face" data-f="259" points="654.7,351.2 697.8,372.7 654.7,394.3 611.6,372.7"/>
+<polygon class="tone3 face" data-f="16" points="388.8,455.1 345.6,433.5 345.6,398.3 388.8,419.9"/>
+<polygon class="tone0 face" data-f="69" points="403.1,412.7 388.8,419.9 345.6,398.3 360.0,391.1"/>
+<polygon class="tone0 face" data-f="76" points="489.4,412.7 446.2,434.3 403.1,412.7 446.2,391.1"/>
+<polygon class="tone3 face" data-f="147" points="440.2,416.9 399.3,396.4 399.3,387.6 440.2,408.1"/>
+<polygon class="tone0 face" data-f="188" points="482.2,400.3 453.4,414.7 410.3,393.1 439.1,378.7"/>
+<polygon class="tone0 face" data-f="83" points="575.6,412.7 532.5,434.3 489.4,412.7 532.5,391.1"/>
+<polygon class="tone0 face" data-f="193" points="568.4,400.3 525.3,421.9 482.2,400.3 525.3,378.7"/>
+<polygon class="tone0 face" data-f="90" points="661.9,412.7 618.8,434.3 575.6,412.7 618.8,391.1"/>
+<polygon class="tone0 face" data-f="198" points="654.7,400.3 611.6,421.9 568.4,400.3 611.6,378.7"/>
+<polygon class="tone3 face" data-f="238" points="590.0,396.7 546.9,375.2 546.9,361.9 590.0,383.5"/>
+<polygon class="tone0 face" data-f="97" points="748.1,412.7 705.0,434.3 661.9,412.7 705.0,391.1"/>
+<polygon class="tone0 face" data-f="203" points="740.9,400.3 697.8,421.9 654.7,400.3 697.8,378.7"/>
+<polygon class="tone0 face" data-f="104" points="834.4,412.7 791.2,434.3 748.1,412.7 791.2,391.1"/>
+<polygon class="tone0 face" data-f="208" points="827.2,400.3 784.1,421.9 740.9,400.3 784.1,378.7"/>
+<polygon class="tone0 face" data-f="111" points="920.6,412.7 877.5,434.3 834.4,412.7 877.5,391.1"/>
+<polygon class="tone0 face" data-f="213" points="870.3,378.7 913.4,400.3 870.3,421.9 827.2,400.3"/>
+<polygon class="tone0 face" data-f="118" points="963.8,391.1 1006.9,412.7 963.8,434.3 920.6,412.7"/>
+<g class="mv" data-group="stage3" data-stage="3">
+<polygon class="tone0 face" data-f="375" points="651.1,347.8 694.2,369.4 651.1,391.0 608.0,369.4"/>
+</g>
+<polygon class="tone0 face" data-f="260" points="654.7,394.3 633.1,405.1 590.0,383.5 611.6,372.7"/>
+<g class="mv" data-group="stage3" data-stage="3">
+<polygon class="tone3 face" data-f="374" points="636.7,396.1 608.0,381.7 608.0,369.4 636.7,383.8"/>
+</g>
+<polygon class="tone0 face" data-f="261" points="697.8,372.7 740.9,394.3 697.8,415.9 654.7,394.3"/>
+<polygon class="tone0 face" data-f="305" points="827.2,343.5 870.3,365.1 827.2,386.7 784.1,365.1"/>
+<polygon class="tone3 face" data-f="15" points="431.9,476.7 388.8,455.1 388.8,419.9 431.9,441.5"/>
+<polygon class="tone0 face" data-f="77" points="446.2,434.3 431.9,441.5 388.8,419.9 403.1,412.7"/>
+<g class="mv" data-group="stage3" data-stage="3">
+<polygon class="tone0 face" data-f="376" points="694.2,369.4 708.6,376.6 665.5,398.1 651.1,391.0"/>
+</g>
+<polygon class="tone0 face" data-f="84" points="532.5,434.3 489.4,455.8 446.2,434.3 489.4,412.7"/>
+<polygon class="tone3 face" data-f="146" points="481.1,437.3 440.2,416.9 440.2,408.1 481.1,428.5"/>
+<polygon class="tone0 face" data-f="194" points="525.3,421.9 496.6,436.2 453.4,414.7 482.2,400.3"/>
+<polygon class="tone0 face" data-f="91" points="618.8,434.3 575.6,455.8 532.5,434.3 575.6,412.7"/>
+<polygon class="tone0 face" data-f="199" points="611.6,421.9 568.4,443.4 525.3,421.9 568.4,400.3"/>
+<polygon class="tone0 face" data-f="105" points="791.2,434.3 748.1,455.8 705.0,434.3 748.1,412.7"/>
+<polygon class="tone0 face" data-f="209" points="784.1,421.9 740.9,443.4 697.8,421.9 740.9,400.3"/>
+<polygon class="tone0 face" data-f="98" points="705.0,434.3 661.9,455.8 618.8,434.3 661.9,412.7"/>
+<polygon class="tone0 face" data-f="204" points="697.8,421.9 654.7,443.4 611.6,421.9 654.7,400.3"/>
+<polygon class="tone3 face" data-f="237" points="633.1,418.3 590.0,396.7 590.0,383.5 633.1,405.1"/>
+<polygon class="tone0 face" data-f="112" points="877.5,434.3 834.4,455.8 791.2,434.3 834.4,412.7"/>
+<polygon class="tone0 face" data-f="214" points="870.3,421.9 827.2,443.4 784.1,421.9 827.2,400.3"/>
+<polygon class="tone3 face" data-f="304" points="812.8,421.9 776.9,403.9 776.9,368.7 812.8,386.7"/>
+<polygon class="tone0 face" data-f="119" points="963.8,434.3 920.6,455.8 877.5,434.3 920.6,412.7"/>
+<polygon class="tone0 face" data-f="219" points="913.4,400.3 956.6,421.9 913.4,443.4 870.3,421.9"/>
+<polygon class="tone0 face" data-f="126" points="1006.9,412.7 1050.0,434.3 1006.9,455.8 963.8,434.3"/>
+<polygon class="tone0 face" data-f="306" points="827.2,386.7 820.0,390.3 776.9,368.7 784.1,365.1"/>
+<polygon class="tone3 face" data-f="0" points="1050.0,469.5 1010.5,489.2 1010.5,454.0 1050.0,434.3"/>
+<polygon class="tone0 face" data-f="262" points="697.8,415.9 676.2,426.6 633.1,405.1 654.7,394.3"/>
+<g class="mv" data-group="stage3" data-stage="3">
+<polygon class="tone3 face" data-f="372" points="708.6,388.9 665.5,410.5 665.5,398.1 708.6,376.6"/>
+</g>
+<g class="mv" data-group="stage3" data-stage="3">
+<polygon class="tone3 face" data-f="373" points="665.5,410.5 636.7,396.1 636.7,383.8 665.5,398.1"/>
+</g>
+<polygon class="tone0 face" data-f="307" points="870.3,365.1 899.1,379.5 855.9,401.0 827.2,386.7"/>
+<polygon class="tone0 face" data-f="263" points="740.9,394.3 784.1,415.9 740.9,437.4 697.8,415.9"/>
+<polygon class="tone3 face" data-f="14" points="475.0,498.2 431.9,476.7 431.9,441.5 475.0,463.0"/>
+<polygon class="tone0 face" data-f="225" points="956.6,421.9 970.9,429.1 927.8,450.6 913.4,443.4"/>
+<polygon class="tone0 face" data-f="85" points="489.4,455.8 475.0,463.0 431.9,441.5 446.2,434.3"/>
+<polygon class="tone0 face" data-f="308" points="855.9,401.0 848.8,404.6 820.0,390.3 827.2,386.7"/>
+<polygon class="tone0 face" data-f="92" points="575.6,455.8 532.5,477.4 489.4,455.8 532.5,434.3"/>
+<polygon class="tone3 face" data-f="145" points="522.0,457.8 481.1,437.3 481.1,428.5 522.0,449.0"/>
+<polygon class="tone0 face" data-f="200" points="568.4,443.4 539.7,457.8 496.6,436.2 525.3,421.9"/>
+<polygon class="tone0 face" data-f="99" points="661.9,455.8 618.8,477.4 575.6,455.8 618.8,434.3"/>
+<polygon class="tone0 face" data-f="205" points="654.7,443.4 611.6,465.0 568.4,443.4 611.6,421.9"/>
+<polygon class="tone0 face" data-f="106" points="748.1,455.8 705.0,477.4 661.9,455.8 705.0,434.3"/>
+<polygon class="tone0 face" data-f="210" points="740.9,443.4 697.8,465.0 654.7,443.4 697.8,421.9"/>
+<polygon class="tone3 face" data-f="236" points="676.2,439.8 633.1,418.3 633.1,405.1 676.2,426.6"/>
+<polygon class="tone0 face" data-f="113" points="834.4,455.8 791.2,477.4 748.1,455.8 791.2,434.3"/>
+<polygon class="tone0 face" data-f="215" points="827.2,443.4 784.1,465.0 740.9,443.4 784.1,421.9"/>
+<polygon class="tone0 face" data-f="120" points="920.6,455.8 877.5,477.4 834.4,455.8 877.5,434.3"/>
+<polygon class="tone0 face" data-f="220" points="913.4,443.4 870.3,465.0 827.2,443.4 870.3,421.9"/>
+<polygon class="tone3 face" data-f="301" points="899.1,414.7 873.9,427.3 873.9,392.1 899.1,379.5"/>
+<polygon class="tone3 face" data-f="303" points="848.8,439.8 812.8,421.9 812.8,386.7 848.8,404.6"/>
+<polygon class="tone3 face" data-f="302" points="873.9,427.3 848.8,439.8 848.8,404.6 873.9,392.1"/>
+<polygon class="tone0 face" data-f="127" points="1006.9,455.8 963.8,477.4 920.6,455.8 963.8,434.3"/>
+<polygon class="tone3 face" data-f="134" points="970.9,437.9 930.2,458.2 930.2,449.4 970.9,429.1"/>
+<polygon class="tone3 face" data-f="1" points="1010.5,489.2 970.9,509.0 970.9,473.8 1010.5,454.0"/>
+<polygon class="tone0 face" data-f="264" points="740.9,437.4 719.4,448.2 676.2,426.6 697.8,415.9"/>
+<polygon class="tone0 face" data-f="265" points="784.1,415.9 827.2,437.4 784.1,459.0 740.9,437.4"/>
+<g class="mv" data-group="stage4" data-stage="4">
+<polygon class="tone0 face" data-f="380" points="751.7,398.1 794.8,419.7 751.7,441.3 708.6,419.7"/>
+</g>
+<polygon class="tone3 face" data-f="13" points="518.1,519.8 475.0,498.2 475.0,463.0 518.1,484.6"/>
+<polygon class="tone0 face" data-f="226" points="927.8,450.6 884.7,472.2 870.3,465.0 913.4,443.4"/>
+<polygon class="tone0 face" data-f="93" points="532.5,477.4 518.1,484.6 475.0,463.0 489.4,455.8"/>
+<polygon class="tone0 face" data-f="100" points="618.8,477.4 575.6,499.0 532.5,477.4 575.6,455.8"/>
+<polygon class="tone3 face" data-f="144" points="562.9,478.2 522.0,457.8 522.0,449.0 562.9,469.4"/>
+<polygon class="tone0 face" data-f="206" points="611.6,465.0 582.8,479.4 539.7,457.8 568.4,443.4"/>
+<polygon class="tone0 face" data-f="107" points="705.0,477.4 661.9,499.0 618.8,477.4 661.9,455.8"/>
+<polygon class="tone0 face" data-f="211" points="697.8,465.0 654.7,486.6 611.6,465.0 654.7,443.4"/>
+<polygon class="tone0 face" data-f="114" points="791.2,477.4 748.1,499.0 705.0,477.4 748.1,455.8"/>
+<polygon class="tone0 face" data-f="216" points="784.1,465.0 740.9,486.6 697.8,465.0 740.9,443.4"/>
+<polygon class="tone3 face" data-f="235" points="719.4,461.4 676.2,439.8 676.2,426.6 719.4,448.2"/>
+<polygon class="tone0 face" data-f="121" points="877.5,477.4 834.4,499.0 791.2,477.4 834.4,455.8"/>
+<polygon class="tone0 face" data-f="221" points="870.3,465.0 827.2,486.6 784.1,465.0 827.2,443.4"/>
+<polygon class="tone0 face" data-f="128" points="963.8,477.4 920.6,499.0 877.5,477.4 920.6,455.8"/>
+<polygon class="tone3 face" data-f="135" points="930.2,458.2 889.5,478.6 889.5,469.8 930.2,449.4"/>
+<polygon class="tone3 face" data-f="2" points="970.9,509.0 931.4,528.8 931.4,493.6 970.9,473.8"/>
+<g class="mv" data-group="stage4" data-stage="4">
+<polygon class="tone0 face" data-f="381" points="794.8,419.7 809.2,426.9 766.1,448.5 751.7,441.3"/>
+</g>
+<polygon class="tone0 face" data-f="266" points="784.1,459.0 762.5,469.8 719.4,448.2 740.9,437.4"/>
+<g class="mv" data-group="stage4" data-stage="4">
+<polygon class="tone3 face" data-f="379" points="737.3,446.4 708.6,432.0 708.6,419.7 737.3,434.1"/>
+</g>
+<g class="mv" data-group="stage4" data-stage="4">
+<polygon class="tone3 face" data-f="377" points="809.2,439.2 766.1,460.8 766.1,448.5 809.2,426.9"/>
+</g>
+<g class="mv" data-group="stage4" data-stage="4">
+<polygon class="tone3 face" data-f="378" points="766.1,460.8 737.3,446.4 737.3,434.1 766.1,448.5"/>
+</g>
+<polygon class="tone0 face" data-f="267" points="827.2,437.4 870.3,459.0 827.2,480.5 784.1,459.0"/>
+<polygon class="tone3 face" data-f="12" points="561.2,541.4 518.1,519.8 518.1,484.6 561.2,506.1"/>
+<polygon class="tone0 face" data-f="227" points="884.7,472.2 841.6,493.7 827.2,486.6 870.3,465.0"/>
+<polygon class="tone0 face" data-f="101" points="575.6,499.0 561.2,506.1 518.1,484.6 532.5,477.4"/>
+<polygon class="tone3 face" data-f="231" points="870.3,472.2 838.0,488.4 838.0,475.2 870.3,459.0"/>
+<polygon class="tone3 face" data-f="3" points="931.4,528.8 891.9,548.5 891.9,513.3 931.4,493.6"/>
+<polygon class="tone0 face" data-f="108" points="661.9,499.0 618.8,520.5 575.6,499.0 618.8,477.4"/>
+<polygon class="tone3 face" data-f="143" points="603.8,498.7 562.9,478.2 562.9,469.4 603.8,489.9"/>
+<polygon class="tone0 face" data-f="212" points="654.7,486.6 625.9,500.9 582.8,479.4 611.6,465.0"/>
+<polygon class="tone0 face" data-f="115" points="748.1,499.0 705.0,520.5 661.9,499.0 705.0,477.4"/>
+<polygon class="tone0 face" data-f="217" points="740.9,486.6 697.8,508.1 654.7,486.6 697.8,465.0"/>
+<polygon class="tone0 face" data-f="122" points="834.4,499.0 791.2,520.5 748.1,499.0 791.2,477.4"/>
+<polygon class="tone0 face" data-f="222" points="827.2,486.6 784.1,508.1 740.9,486.6 784.1,465.0"/>
+<polygon class="tone3 face" data-f="234" points="762.5,483.0 719.4,461.4 719.4,448.2 762.5,469.8"/>
+<polygon class="tone0 face" data-f="129" points="920.6,499.0 877.5,520.5 834.4,499.0 877.5,477.4"/>
+<polygon class="tone3 face" data-f="136" points="889.5,478.6 848.8,499.0 848.8,490.2 889.5,469.8"/>
+<polygon class="tone3 face" data-f="330" points="697.8,486.6 676.2,475.8 676.2,431.8 697.8,442.5"/>
+<polygon class="tone3 face" data-f="327" points="719.4,475.8 697.8,486.6 697.8,442.5 719.4,431.8"/>
+<polygon class="tone0 face" data-f="268" points="827.2,480.5 805.6,491.3 762.5,469.8 784.1,459.0"/>
+<polygon class="tone3 face" data-f="11" points="604.4,562.9 561.2,541.4 561.2,506.1 604.4,527.7"/>
+<polygon class="tone0 face" data-f="228" points="841.6,493.7 798.4,515.3 784.1,508.1 827.2,486.6"/>
+<polygon class="tone3 face" data-f="233" points="805.6,504.5 762.5,483.0 762.5,469.8 805.6,491.3"/>
+<polygon class="tone3 face" data-f="232" points="838.0,488.4 805.6,504.5 805.6,491.3 838.0,475.2"/>
+<polygon class="tone0 face" data-f="109" points="618.8,520.5 604.4,527.7 561.2,506.1 575.6,499.0"/>
+<polygon class="tone3 face" data-f="331" points="697.8,442.5 676.2,431.8 676.2,387.8 697.8,398.5"/>
+<polygon class="tone3 face" data-f="328" points="719.4,431.8 697.8,442.5 697.8,398.5 719.4,387.8"/>
+<polygon class="tone3 face" data-f="4" points="891.9,548.5 852.3,568.3 852.3,533.1 891.9,513.3"/>
+<polygon class="tone0 face" data-f="116" points="705.0,520.5 661.9,542.1 618.8,520.5 661.9,499.0"/>
+<polygon class="tone3 face" data-f="142" points="644.7,519.1 603.8,498.7 603.8,489.9 644.7,510.3"/>
+<polygon class="tone0 face" data-f="218" points="697.8,508.1 669.1,522.5 625.9,500.9 654.7,486.6"/>
+<polygon class="tone0 face" data-f="123" points="791.2,520.5 748.1,542.1 705.0,520.5 748.1,499.0"/>
+<polygon class="tone0 face" data-f="223" points="784.1,508.1 740.9,529.7 697.8,508.1 740.9,486.6"/>
+<polygon class="tone0 face" data-f="130" points="877.5,520.5 834.4,542.1 791.2,520.5 834.4,499.0"/>
+<polygon class="tone3 face" data-f="137" points="848.8,499.0 808.0,519.3 808.0,510.5 848.8,490.2"/>
+<polygon class="tone0 face" data-f="333" points="697.8,359.4 719.4,370.1 697.8,380.9 676.2,370.1"/>
+<polygon class="tone3 face" data-f="329" points="719.4,387.8 697.8,398.5 697.8,380.9 719.4,370.1"/>
+<polygon class="tone3 face" data-f="332" points="697.8,398.5 676.2,387.8 676.2,370.1 697.8,380.9"/>
+<polygon class="tone0 face" data-f="336" points="697.8,338.2 726.6,352.5 697.8,366.9 669.1,352.5"/>
+<polygon class="tone3 face" data-f="10" points="647.5,584.5 604.4,562.9 604.4,527.7 647.5,549.3"/>
+<polygon class="tone3 face" data-f="334" points="726.6,370.1 697.8,384.5 697.8,366.9 726.6,352.5"/>
+<polygon class="tone3 face" data-f="335" points="697.8,384.5 669.1,370.1 669.1,352.5 697.8,366.9"/>
+<polygon class="tone0 face" data-f="229" points="798.4,515.3 755.3,536.9 740.9,529.7 784.1,508.1"/>
+<polygon class="tone0 face" data-f="117" points="661.9,542.1 647.5,549.3 604.4,527.7 618.8,520.5"/>
+<polygon class="tone3 face" data-f="5" points="852.3,568.3 812.8,588.1 812.8,552.9 852.3,533.1"/>
+<polygon class="tone0 face" data-f="124" points="748.1,542.1 705.0,563.6 661.9,542.1 705.0,520.5"/>
+<polygon class="tone3 face" data-f="141" points="685.6,539.6 644.7,519.1 644.7,510.3 685.6,530.8"/>
+<polygon class="tone0 face" data-f="224" points="740.9,529.7 712.2,544.1 669.1,522.5 697.8,508.1"/>
+<polygon class="tone0 face" data-f="131" points="834.4,542.1 791.2,563.6 748.1,542.1 791.2,520.5"/>
+<polygon class="tone3 face" data-f="138" points="808.0,519.3 767.3,539.7 767.3,530.9 808.0,510.5"/>
+<polygon class="tone0 face" data-f="230" points="755.3,536.9 726.6,551.2 712.2,544.1 740.9,529.7"/>
+<polygon class="tone3 face" data-f="9" points="690.6,606.0 647.5,584.5 647.5,549.3 690.6,570.8"/>
+<polygon class="tone0 face" data-f="125" points="705.0,563.6 690.6,570.8 647.5,549.3 661.9,542.1"/>
+<polygon class="tone3 face" data-f="6" points="812.8,588.1 773.3,607.8 773.3,572.6 812.8,552.9"/>
+<polygon class="tone0 face" data-f="132" points="791.2,563.6 748.1,585.2 705.0,563.6 748.1,542.1"/>
+<polygon class="tone3 face" data-f="140" points="726.6,560.1 685.6,539.6 685.6,530.8 726.6,551.2"/>
+<polygon class="tone3 face" data-f="139" points="767.3,539.7 726.6,560.1 726.6,551.2 767.3,530.9"/>
+<polygon class="tone3 face" data-f="8" points="733.8,627.6 690.6,606.0 690.6,570.8 733.8,592.4"/>
+<polygon class="tone3 face" data-f="7" points="773.3,607.8 733.8,627.6 733.8,592.4 773.3,572.6"/>
+<polygon class="tone0 face" data-f="133" points="748.1,585.2 733.8,592.4 690.6,570.8 705.0,563.6"/>
+<line class="leader" x1="138.4" y1="73.3" x2="246.4" y2="176.8"/>
+<circle class="dot" cx="246.4" cy="176.8" r="2.2"/>
+<circle class="dot" cx="138.4" cy="73.3" r="2.2"/>
+<line class="leader" x1="1041.6" y1="237.9" x2="697.8" y2="348.9"/>
+<circle class="dot" cx="697.8" cy="348.9" r="2.2"/>
+<circle class="dot" cx="1041.6" cy="237.9" r="2.2"/>
+<text class="lbl" x="138.4" y="53.0" text-anchor="start">lane gate: sfw only — typed, pre-mutation refusals</text>
+<text class="lbl" x="1041.6" y="217.6" text-anchor="end">prove: a stage with no run record did not happen</text>
+<text class="ftext " font-size="2.8" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 554.1 481.0)">SPINE LINE · SK-0026</text>
+<text class="ftext " font-size="1.6" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 298.9 276.3)">DESCRIBE</text>
+<text class="ftext " font-size="1.6" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 399.5 326.6)">PROPOSE</text>
+<text class="ftext " font-size="1.6" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 500.2 377.0)">FREEZE</text>
+<text class="ftext " font-size="1.6" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 600.8 427.3)">EMIT</text>
+<text class="ftext " font-size="1.6" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 701.4 477.6)">PROVE</text>
+<text class="ftext " font-size="1.4" text-anchor="middle" transform="matrix(7.1875 3.5938 -7.1875 3.5937 295.3 296.5)">LANE STAMP</text>
+<circle id="gateDot" cx="246.4" cy="194.4" r="5" style="fill:var(--good)"/></svg></div>
+<div class="panel">
+<div class="controls">
+<label>Walk the spine</label>
+<div class="btnrow" role="group" aria-label="stage">
+<button type="button" data-stage="0">1 · Describe</button>
+<button type="button" data-stage="1">2 · Propose</button>
+<button type="button" data-stage="2">3 · Freeze</button>
+<button type="button" data-stage="3">4 · Emit</button>
+<button type="button" data-stage="4">5 · Prove</button>
+</div>
+<label>Feed the lane gate</label>
+<div class="btnrow" role="group" aria-label="lane">
+<button type="button" data-lane="0">content_label: sfw</button>
+<button type="button" data-lane="1">content_label: nsfw</button>
+<button type="button" data-lane="2">label missing</button>
+</div>
+<p class="note">Every run stamps lane: qompass, origin_lane:
+qompass, content_label: sfw. Unclassified defaults to the NSFW
+side — fail closed.</p></div>
+<div class="readouts" id="readouts"></div>
+</div>
+<p class="note">Exit codes are the skill&#x27;s own: lane gate 0 accepted / 3 refused; conformance 0 CONFORMS / 4 REVIEW. The sweep&#x27;s own gate passed 5/5 parameters with the rest-frame double-bake byte-identical.</p>
+</main>
+<script>
+"use strict";
+const root = document.documentElement;
+document.getElementById("themetoggle").addEventListener("click", () => {
+  const cur = root.getAttribute("data-theme");
+  root.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+});
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let stage = 0, lane = 0;
+const stages = [
+  ["Describe", "the record is written first — generation against an unwritten record is forbidden", "state described, nothing generated yet"],
+  ["Propose", "a proposal is not an asset; canon is adopted or changed only by the Owner's ruling on a numbered D-629 verdict pack", "proposal on the frame, canon untouched"],
+  ["Freeze", "the genesis pin is compared before the variant table is written — a refused freeze leaves no artefact to consume by mistake", "pinned genesis hash, frozen record"],
+  ["Emit", "emitters are named, versioned, deterministic — canon census is lumen-canon-census 1.0", "named emitter output + census"],
+  ["Prove", "run_record.py verify: CONFORMS (exit 0) or REVIEW (exit 4) — REVIEW is unverified, not failed, and downstream treats it as not-yet-run", "conformance run record on file"]];
+function apply() {
+  document.querySelectorAll("[data-stage]").forEach(b =>
+    b.setAttribute("aria-pressed", Number(b.dataset.stage) === stage));
+  document.querySelectorAll("[data-lane]").forEach(b =>
+    b.setAttribute("aria-pressed", Number(b.dataset.lane) === lane));
+  document.querySelectorAll("g[data-stage]").forEach(el =>
+    el.style.display = Number(el.dataset.stage) === stage ? "" : "none");
+  const refused = lane !== 0;
+  document.getElementById("gateDot").style.fill = refused ? "var(--bad)" : "var(--good)";
+  const code = lane === 1 ? "lane_mismatch" : lane === 2 ? "lane_unclassified" : "—";
+  const [name, rule, out] = stages[stage];
+  document.getElementById("readouts").innerHTML =
+    `<table>
+     <tr><td>lane gate (check_lane.py)</td><td class="v">${refused ? "REFUSED — " + code + ", exit 3" : "accepted, exit 0"}</td></tr>
+     <tr><td>run stamps</td><td class="v">${refused ? "none — refused before any mutation" : "lane: qompass · origin_lane: qompass · content_label: sfw"}</td></tr>
+     <tr><td>station</td><td class="v">${refused ? "not reached" : (stage + 1) + " of 5 — " + name}</td></tr>
+     <tr><td>the station's law</td><td class="v">${refused ? "inputs left byte-identical" : rule}</td></tr>
+     <tr><td>leaves the station</td><td class="v">${refused ? "nothing" : out}</td></tr>
+     <tr><td>visual PASS</td><td class="v">never declared by a pipe — measurements are floors, the Owner's eye is the verdict (D-221/D-629)</td></tr>
+     </table>
+     <p class="note">${refused
+        ? "Content questions that arrive unclassified are refused, never investigated by processing them. Nothing NSFW is authored, stored or processed in a Qompass tree."
+        : "Malformed input is a typed refusal, never a traceback; bounded work is part of the format — oversized is refused (fx_unbounded), never run."}</p>`;
+}
+document.querySelectorAll("[data-stage]").forEach(b =>
+  b.addEventListener("click", () => { stage = Number(b.dataset.stage); apply(); }));
+document.querySelectorAll("[data-lane]").forEach(b =>
+  b.addEventListener("click", () => { lane = Number(b.dataset.lane); apply(); }));
+apply();
+
+</script>
+</body>
+</html>

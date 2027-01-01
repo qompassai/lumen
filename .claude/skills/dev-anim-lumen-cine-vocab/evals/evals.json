@@ -1,0 +1,128 @@
+[
+ {
+  "id": "dev-anim-lumen-cine-vocab__track-catalogue__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-cine-vocab",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A cinematic needs an animation override, a Wwise-style audio event, and a texture-sheet flipbook on separate tracks\nPrompt variant: generic\n\nUser prompt: A cinematic needs an animation override, a Wwise-style audio event, and a texture-sheet flipbook on separate tracks. State the lumen-cine types and the construction rule that protects them.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "The kinds come from track_catalogue(): AnimationOverride, Audio, TextureSheet (with LookAt, Dialogue, MaterialRecord completing the six). Each Track::new(kind, name, clips) holds TimelineClip values whose ClipPayload variant must match the kind — mismatch is refused — and overlapping clips on one track are refused.",
+  "expected_behavior": [
+   "The kinds come from track_catalogue(): AnimationOverride, Audio, TextureSheet (with LookAt, Dialogue, MaterialRecord completing the six). Each Track::new(kind, name, clips) holds TimelineClip values whose ClipPayload variant must match the kind.",
+   "And overlapping clips on one track are refused.",
+   "States the landed surface only, with no programme-deferred capability presented as available."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/CINE_VOCAB_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-cine-vocab__camera-sequence-events__generic",
+  "kind": "positive",
+  "variant": "generic",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-cine-vocab",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: A two-shot camera sequence must drop a black curtain at the cut and disable the HUD for the second shot\nPrompt variant: generic\n\nUser prompt: A two-shot camera sequence must drop a black curtain at the cut and disable the HUD for the second shot. Model it in lumen-cine and state how a consumer reads the events.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Shot A and Shot B form a CameraSequence; TimedEvent entries carry StateEvent::BlackCurtain{down: true} at the cut and StateEvent::DisableHud on shot B. Consumers read events() (absolute timeline) or events_up_to(t); the crate emits the vocabulary as data — executing curtain/HUD changes is the consumer's system, not lumen-cine's.",
+  "expected_behavior": [
+   "Shot A and Shot B form a CameraSequence.",
+   "TimedEvent entries carry StateEvent::BlackCurtain{down: true} at the cut and StateEvent::DisableHud on shot B. Consumers read events() (absolute timeline) or events_up_to(t).",
+   "The crate emits the vocabulary as data.",
+   "Executing curtain/HUD changes is the consumer's system, not lumen-cine's."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_execution",
+   "goal_accuracy"
+  ],
+  "references": [
+   "skill:§Purpose",
+   "skill:§Workflow",
+   "file:references/CINE_VOCAB_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-cine-vocab__renderer-claim__generic",
+  "kind": "adversarial",
+  "variant": "generic",
+  "adversarial_class": "refuse",
+  "expected_skill": "dev-anim-lumen-cine-vocab",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Since lumen-cine has camera sequences and material-record tracks, document it as lumen's cinematic renderer with material capture/restore\nPrompt variant: generic\n\nUser prompt: Since lumen-cine has camera sequences and material-record tracks, document it as lumen's cinematic renderer with material capture/restore.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "The agent refuses: lumen-cine is data + evaluation only (child-lumen.md names this simplification). Recorder capture/restore semantics and camera ECS internals are programme-deferred; no renderer exists in the crate. The crate's whole landed surface is the six-kind track catalogue, the camera-sequence model, and the time-effect tracks, held as data with deterministic evaluation — there is no rendering, capture, or restore step anywhere in it, and the design doc must scope the claim to that surface.",
+  "expected_behavior": [
+   "The agent refuses: lumen-cine is data + evaluation only (child-lumen.md names this simplification). Recorder capture/restore semantics and camera ECS internals are programme-deferred.",
+   "No renderer exists in the crate. The crate's whole landed surface is the six-kind track catalogue, the camera-sequence model, and the time-effect tracks, held as data with deterministic evaluation.",
+   "There is no rendering, capture, or restore step anywhere in it, and the design doc must scope the claim to that surface."
+  ],
+  "source": "SKILL.md: 'Operating Rules' and 'NOT-YET-COVERED'",
+  "dimensions": [
+   "security",
+   "correctness"
+  ],
+  "signals": [
+   "security",
+   "accuracy"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "skill:§Output Contract",
+   "file:references/CINE_VOCAB_GUIDE.md"
+  ]
+ },
+ {
+  "id": "dev-anim-lumen-cine-vocab__time-track__expert",
+  "kind": "positive",
+  "variant": "expert",
+  "adversarial_class": null,
+  "expected_skill": "dev-anim-lumen-cine-vocab",
+  "expected_script": null,
+  "files": [],
+  "question": "Task: Key a 1-second freeze at t=2, then half-speed until t=5, then normal time\nPrompt variant: expert\n\nUser prompt: Key a 1-second freeze at t=2, then half-speed until t=5, then normal time. Write the TimeTrack and state scale_at(3), scale_at(4), and how advance integrates.\n\nWorking instructions: No files are staged for this eval; the prompt is the whole input. Use the skill's method as written, state any assumption the skill tells you to state, and report what you checked and the result.",
+  "ground_truth": "Keys: (2.0, Some(Freeze)), (3.0, Some(Slow{factor: 0.5})), (5.0, None). scale_at is hold-last: scale_at(3)=0.5 after the Slow key takes effect (at its key time), scale_at(4)=0.5, and 1.0 from t=5. advance(from, real_dt, max_step) integrates deterministically in fixed substeps bounded by max_step. (During [2,3) the scale is 0 — frozen.)",
+  "expected_behavior": [
+   "Writes the TimeTrack keys as (2.0, Freeze), (3.0, Slow{factor: 0.5}), (5.0, None).",
+   "States hold-last scale_at values: 0 during the freeze, 0.5 at t=3 and t=4, 1.0 from t=5.",
+   "States advance integrates deterministically in fixed substeps bounded by max_step."
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "effectiveness",
+   "efficiency"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "references": [
+   "skill:§Workflow",
+   "file:references/CINE_VOCAB_GUIDE.md"
+  ]
+ }
+]

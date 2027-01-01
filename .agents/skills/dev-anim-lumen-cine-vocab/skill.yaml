@@ -1,0 +1,10 @@
+name: dev_anim_lumen_cine_vocab
+title: Local dev anim lumen cine vocab
+description: 'Author cinematic vocabulary as data in lumen with lumen-cine: the six-kind track catalogue (AnimationOverride, LookAt, Dialogue, Audio, MaterialRecord, TextureSheet) with typed clip payloads, the camera-sequence model (Shot, CameraSequence, SequenceCollection, Composite) with its full state-event vo'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

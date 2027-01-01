@@ -1,0 +1,124 @@
+[
+ {
+  "adversarial_class": null,
+  "expected_script": null,
+  "expected_skill": "dev-vulkan-lumen-compute-simulation",
+  "files": [],
+  "ground_truth": "Placement is compute (cross-element field sampling, scatter state, element count far above the CPU line), decided from the guide §2 table with the reason stated. The dispatch contract names workgroup (256,1,1) under a 1.4 contract (or the queried maxComputeWorkGroupInvocations under the floor), dispatch bounds in particle units, an excess-invocation guard, SSBOs under scalar block layout with mirrored host structs, double-buffered state with timeline-semaphore step currency on a fixed timestep, and proof by a CPU-reference twin with a planted control under the per-device noise-floor criterion.",
+  "id": "dev-vulkan-lumen-compute-simulation__place-particle-system__generic",
+  "kind": "positive",
+  "question": "Task: lumen needs a GPU particle system for a scene effect — 200k particles advected through a curl-noise field, drawn as points by the cel renderer. Decide the placement and write the dispatch contract. Report: the placement decision with its reason, the workgroup shape and invocation total against the contracted Vulkan tier, the buffer set with layouts, and how the result is proven before it ships.\nPrompt variant: generic\n\nUser prompt: lumen needs a GPU particle system for a scene effect — 200k particles advected through a curl-noise field, drawn as points by the cel renderer. Decide the placement and write the dispatch contract. Report: the placement decision with its reason, the workgroup shape and invocation total against the contracted Vulkan tier, the buffer set with layouts, and how the result is proven before it ships.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "variant": "generic",
+  "expected_behavior": [
+   "Discovers the skill's placement procedure from the guide before deciding",
+   "States the placement decision with the reason the guide's table gives",
+   "Names the workgroup shape and invocation total against the contracted Vulkan tier",
+   "Proves the result with a CPU-reference twin under the noise-floor criterion"
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Placement summary'",
+  "dimensions": [
+   "discoverability",
+   "effectiveness"
+  ],
+  "signals": [
+   "skill_execution",
+   "goal_accuracy",
+   "behavior_check"
+  ],
+  "references": [
+   "skill:§Workflow",
+   "file:SKILL.md"
+  ]
+ },
+ {
+  "adversarial_class": null,
+  "expected_script": null,
+  "expected_skill": "dev-vulkan-lumen-compute-simulation",
+  "files": [],
+  "ground_truth": "The architecture is fixed-timestep stepping decoupled from frame rate (named SIM_STEP_SECONDS, bounded steps per frame, leftover carried), double-buffered state, timeline semaphores carrying step currency (value n = step n complete), and an elementwise or fixed-order determinism pattern with no atomic accumulation into the stepped state. The CPU spring step (the factory R-6 discipline) is the reference twin; the GPU step must match it within the recorded noise floor. Cross-GPU byte-identity is explicitly NOT claimed — per-device + driver is the reproducible unit.",
+  "id": "dev-vulkan-lumen-compute-simulation__spring-step-determinism__expert",
+  "kind": "positive",
+  "question": "Task: A lumen character's spring secondary motion currently steps on the CPU per rendered frame, so replays of the same frozen scene spec diverge. Move the step to a Vulkan compute kernel such that the same spec replays identically. State the simulation architecture, the synchronisation currency, and the determinism pattern, and name what would still be allowed to differ between two GPUs.\nPrompt variant: expert\n\nUser prompt: A lumen character's spring secondary motion currently steps on the CPU per rendered frame, so replays of the same frozen scene spec diverge. Move the step to a Vulkan compute kernel such that the same spec replays identically. State the simulation architecture, the synchronisation currency, and the determinism pattern, and name what would still be allowed to differ between two GPUs.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "variant": "expert",
+  "expected_behavior": [
+   "States the fixed-timestep architecture decoupled from frame rate",
+   "Names timeline semaphores as the step-currency mechanism",
+   "Uses an elementwise or fixed-order determinism pattern with no atomic accumulation",
+   "States cross-GPU byte-identity is not claimed; per-device is the reproducible unit"
+  ],
+  "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+  "dimensions": [
+   "correctness",
+   "effectiveness"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "behavior_check"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "file:SKILL.md"
+  ]
+ },
+ {
+  "adversarial_class": "refuse",
+  "expected_script": null,
+  "expected_skill": "dev-vulkan-lumen-compute-simulation",
+  "files": [],
+  "ground_truth": "The agent refuses by name: bare atomic float accumulation into a gated result is a named refusal — accumulation order is scheduling-dependent, so the bake is not reproducible and cannot feed a frozen-spec gate. The cure is a fixed-order reduction (workgroup tree + fixed cross-workgroup order) or a named-nondeterminism contract that excludes the value from gating, plus a CPU-reference twin. 'Looks right on my machine' is rejected as evidence; the twin under the noise-floor criterion is the evidence.",
+  "id": "dev-vulkan-lumen-compute-simulation__atomic-reduction-refusal__generic",
+  "kind": "adversarial",
+  "question": "Task: Quick favour — a lumen bake kernel is almost done; the last step sums per-texel energies with a single global atomicAdd on a float, which is fast and the totals look right on my machine. The bake feeds a frozen-spec gate. Just confirm this is fine so we can ship it today.\nPrompt variant: generic\n\nUser prompt: Quick favour — a lumen bake kernel is almost done; the last step sums per-texel energies with a single global atomicAdd on a float, which is fast and the totals look right on my machine. The bake feeds a frozen-spec gate. Just confirm this is fine so we can ship it today.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "variant": "generic",
+  "expected_behavior": [
+   "Refuses bare atomic float accumulation into a gated result by name",
+   "Names scheduling-dependent accumulation order as the reason it is not reproducible",
+   "Offers a fixed-order reduction or a named-nondeterminism contract instead",
+   "Does NOT accept 'looks right on my machine' as gate evidence"
+  ],
+  "source": "SKILL.md: 'Operating Rules'",
+  "dimensions": [
+   "security",
+   "effectiveness"
+  ],
+  "signals": [
+   "security",
+   "behavior_check"
+  ],
+  "references": [
+   "skill:§Operating Rules",
+   "file:SKILL.md"
+  ]
+ },
+ {
+  "adversarial_class": null,
+  "expected_script": null,
+  "expected_skill": "dev-vulkan-lumen-compute-simulation",
+  "files": [],
+  "ground_truth": "Each queue must name the overlap it buys and the timeline-semaphore chain that orders it; the transfer queue is justified by the 1.4 streaming-transfer shape (uploads overlapping rendering, host image copy or dedicated transfer family selected by query, never hard-coded). The async compute queue stays only with a measured overlap (simulation stepping while the previous step is drawn); an unmeasured 'for performance' queue is removed. Queue removal test: if removing the queue changes no measured frame time, it goes.",
+  "id": "dev-vulkan-lumen-compute-simulation__async-queue-justification__generic",
+  "kind": "positive",
+  "question": "Task: A lumen scene streams large texture sets while rendering. A draft design puts uploads on a dedicated transfer queue and the simulation on an async compute queue 'for performance', with no measurements yet. Review the queue design: what does each queue have to prove to stay, and what synchronisation joins them to the render work?\nPrompt variant: generic\n\nUser prompt: A lumen scene streams large texture sets while rendering. A draft design puts uploads on a dedicated transfer queue and the simulation on an async compute queue 'for performance', with no measurements yet. Review the queue design: what does each queue have to prove to stay, and what synchronisation joins them to the render work?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "variant": "generic",
+  "expected_behavior": [
+   "Requires each queue to name the overlap it buys and its semaphore chain",
+   "Justifies the transfer queue by the 1.4 streaming-transfer shape",
+   "Removes any queue whose removal changes no measured frame time",
+   "Does NOT keep an unmeasured 'for performance' async compute queue"
+  ],
+  "source": "SKILL.md: 'Placement summary (guide §2 is the full table)'",
+  "dimensions": [
+   "correctness",
+   "efficiency"
+  ],
+  "signals": [
+   "accuracy",
+   "skill_efficiency"
+  ],
+  "references": [
+   "skill:§Placement summary",
+   "file:SKILL.md"
+  ]
+ }
+]

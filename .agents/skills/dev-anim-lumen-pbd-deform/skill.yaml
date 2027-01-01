@@ -1,0 +1,10 @@
+name: dev_anim_lumen_pbd_deform
+title: Local dev anim lumen pbd deform
+description: 'Deform generated meshes in lumen with lumen-pbd, the deterministic fixed-step position-based-dynamics solver: ribbon and rectangle mesh generation, the six landed constraint classes (Distance, Fix, Volume, AngleLimit, AngleMotor, Joint), Sphere/Capsule/Box primitive colliders with push-out, generate'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

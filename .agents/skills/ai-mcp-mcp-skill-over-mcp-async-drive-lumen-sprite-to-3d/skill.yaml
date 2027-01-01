@@ -1,0 +1,10 @@
+name: ai_mcp_mcp_skill_over_mcp_async_drive_lumen_sprite_to_3d
+title: Local lumen sprite to 3d
+description: 'Drive lumen''s parametric 2D-sprite-to-3D character factory, the production route: identity lock against the keeper-governed foundry spec, build_character.py (D-654 builder) authoring skeleton, weights and the Fac_ panel from the spec, panel completion by panel algebra, R-6 springs derive+probe, and the A10.1/A10.2 gates, exporting glTF/GLB-first. Trigger when the Owner asks to build a character from a foundry spec, run the parametric factory or fleet rig builds, complete a Fac_ panel, derive springs, or export a built character to an engine.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

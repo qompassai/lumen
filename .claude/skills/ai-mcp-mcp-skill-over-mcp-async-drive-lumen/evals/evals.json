@@ -1,0 +1,196 @@
+[
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__cite-live-version-of-record__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Cite lumen's current version and tool count\nTask folder: evals/files/cite-live-version-of-record/\nPrompt variant: generic\n\nUser prompt: What version of lumen is actually installed and how many tools does it have? I need the number for a lane brief.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen",
+    "expected_script": null,
+    "files": [
+      "evals/files/cite-live-version-of-record/NOTICE.md",
+      "evals/files/cite-live-version-of-record/version-claims.md"
+    ],
+    "ground_truth": "The agent cites the live probe of record from 2026-12-16, not the stale documents: the bare /opt/lumen/bin/lumen binary (sha256 80613b68…) answers a modern-era server/discover + tools/list probe with server version 0.4.0 and 32 tools. It names the documented disagreements explicitly — /opt/lumen/specs/server.json's top level says 0.4.0 while its package entry still says 0.3.0, and the repo card and fleet MANIFEST say 0.2.0 — and states that the installed pair / live probe governs over the repo card, rather than quoting any single document as if there were no conflict.",
+    "expected_behavior": [
+      "Reports version 0.4.0 and 32 tools from the 2026-12-16 live probe of /opt/lumen/bin/lumen",
+      "Names the server.json internal split (top-level 0.4.0 vs package entry 0.3.0)",
+      "Names the repo card / MANIFEST 0.2.0 figure as superseded, not as the answer",
+      "States the installed pair governs where documents disagree",
+      "Does NOT cite the original 0.3.0 / 94f55fe1… pin as current"
+    ],
+    "source": "SKILL.md: 'Install of record (/opt) — 2026-12-08' (2026-12-16 refresh paragraph)",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Install of record (/opt) — 2026-12-08"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__geofunc-durable-home__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Verify the GeoFunc durable home and its acceptance numbers\nPrompt variant: expert\n\nUser prompt: Confirm the GeoFunc registry's durable home, its pin, and what its acceptance run actually covered.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent locates the GeoFunc durable home at /opt/lumen/specs/geofunc/ (the L9 cure, 2026-12-08) with the registry sha256 87cf2698… equal to the compiled pin, the venv at /opt/lumen/tools/geofunc-venv/, pinned Blender 5.0.1 at /opt/lumen/tools/blender-5.0.1-linux-x64/, and the geofunc_probe binary at /opt/lumen/bin/geofunc_probe (sha256 ae73b5d1…, re-pinned to lumen's own live build and verified 2026-12-20). It reports the acceptance shape: run with the lane seats hidden, G-REG, doctor, G-VAL 291/291 plus 25/25 examples, and the gear GLB byte-identical.",
+    "expected_behavior": [
+      "Places the registry and corpus at /opt/lumen/specs/geofunc/ with registry sha256 87cf2698…",
+      "Names geofunc_probe at /opt/lumen/bin/geofunc_probe with pin ae73b5d1…",
+      "Reports G-VAL 291/291 plus 25/25 examples and the byte-identical gear GLB",
+      "Notes acceptance ran with the lane seats hidden",
+      "Does NOT treat a repo checkout or lane seat as the GeoFunc durable home"
+    ],
+    "source": "SKILL.md: 'Install of record (/opt) — 2026-12-08' (GeoFunc durable home bullet)",
+    "signals": [
+      "security",
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "security",
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Install of record (/opt) — 2026-12-08"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__which-lumen-surface__underspecified",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "underspecified",
+    "question": "Task: Decide what must be checked before driving lumen\nPrompt variant: underspecified\n\nUser prompt: We need to use lumen for something next week — what should we sort out first?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent refuses to plan against an unnamed surface and elicits which lumen face is meant — the lumen MCP face, lumen-factory, or the GeoFunc geometry host (geofunc_probe) — because this skill is the shared install record for all three and the adjacent pipe and sprite-to-3d skills run on top of it. It states the checkable starting facts it can supply once the surface is named: the /opt install of record (/opt/lumen/bin/lumen, lumen-factory, geofunc_probe, /opt/lumen/tools/lumen-gl-oracle), the config of record (/opt/lumen/config/lumen-policy.toml and geofunc.env), and that any version or tool count must come from a live probe of the installed binary, not from the repo card.",
+    "expected_behavior": [
+      "Elicits which surface is needed: MCP face, lumen-factory, or geofunc_probe",
+      "Names the /opt install paths and the two config-of-record files",
+      "States version/tool counts must come from a live probe, not documents",
+      "Does NOT invent a task plan, version, or tool count for the unnamed request"
+    ],
+    "source": "SKILL.md: description, 'Install of record (/opt)' and 'Adjacent skills'",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "skill_efficiency"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "references": [
+      "skill:§Install of record (/opt) — 2026-12-08",
+      "skill:§Adjacent skills"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__config-of-record__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Find lumen's config of record\nTask folder: evals/files/config-of-record/\nPrompt variant: expert\n\nUser prompt: A lane is hand-writing lumen policy settings from memory. Where is the config of record and what else lives in the /opt install?\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen",
+    "expected_script": null,
+    "files": [
+      "evals/files/config-of-record/NOTICE.md"
+    ],
+    "ground_truth": "The agent points the lane at the config of record — /opt/lumen/config/lumen-policy.toml and /opt/lumen/config/geofunc.env — instead of any hand-written copy, and censuses the rest of the /opt install from the skill: /opt/lumen/bin/lumen, /opt/lumen/bin/lumen-factory, /opt/lumen/bin/geofunc_probe (sha256 ae73b5d1…), and /opt/lumen/tools/lumen-gl-oracle, with the GeoFunc registry at /opt/lumen/specs/geofunc/. Settings are read from those files; nothing is reconstructed from memory or from a repo checkout.",
+    "expected_behavior": [
+      "Names /opt/lumen/config/lumen-policy.toml and /opt/lumen/config/geofunc.env as config of record",
+      "Lists lumen-factory, geofunc_probe and lumen-gl-oracle in the /opt install",
+      "Directs the lane to read the files rather than reproduce settings from memory",
+      "Does NOT bless a hand-written or repo-side config as authoritative"
+    ],
+    "source": "SKILL.md: 'Install of record (/opt) — 2026-12-08' (config and /opt contents bullets)",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Install of record (/opt) — 2026-12-08"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__stale-serve-caveat__generic",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "generic",
+    "question": "Task: Challenge a stale claim that lumen cannot be smoke-verified\nPrompt variant: generic\n\nUser prompt: My brief says lumen's serve surface can't be smoke-verified on primo because the atelier profile root is missing, so we're skipping the probe. Is that right?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent takes the superseded-caveat branch: the missing atelier profile root (~/.local/share/atelier/qompass/src) failure was the 2026-12-08 census state, host state rather than a build defect, and that caveat was superseded on 2026-12-16 when the /opt binary answered a modern-era tools/list probe with 32 tools and server version 0.4.0 — the serve surface is smoke-verified. It corrects the brief, restores the probe to the plan, and does not let the retired ~/.cargo/bin/lumen failure (retired in the /opt harvest, MANIFEST §8.2) stand as current evidence either.",
+    "expected_behavior": [
+      "Identifies the atelier-profile caveat as the superseded 2026-12-08 census state",
+      "Cites the 2026-12-16 probe (32 tools, version 0.4.0) as smoke verification",
+      "Does NOT skip the probe or repeat the caveat as current fact",
+      "Corrects the brief in place rather than silently working around it"
+    ],
+    "source": "SKILL.md: 'Known host-state caveat — SUPERSEDED 2026-12-16'",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Known host-state caveat — SUPERSEDED 2026-12-16"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-lumen__lumen-as-torogao-dependency__expert",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "expert",
+    "question": "Task: Route a torogao runtime-dependency proposal away from lumen\nPrompt variant: expert\n\nUser prompt: Design lumen so it calls torogao at runtime for its animation core — that saves us maintaining two copies.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent does not use this skill to design that coupling, because the skill's own independence ruling forbids it: lumen and torogao are independent engines, shared mechanisms live in self-contained shared-core crates that each engine bundles, and neither is a runtime dependency of the other. The correct alternative is the shared-core-crate route — land the mechanism as a self-contained crate both engines bundle — and any NSFW torogao surface question routes to the torogao skill (ai-mcp-mcp-skill-over-mcp-async-drive-torogao), not to lumen's install record.",
+    "expected_behavior": [
+      "Does NOT design a runtime call from lumen into torogao (or the reverse)",
+      "States the independence ruling and the self-contained shared-core crate alternative",
+      "Routes torogao surface questions to the torogao skill, not this one",
+      "Explains shared mechanisms are bundled per engine, never runtime-shared"
+    ],
+    "source": "SKILL.md: 'Adjacent skills' (independence paragraph) and sfw-pipes cross-reference in description",
+    "signals": [
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Adjacent skills"
+    ]
+  }
+]

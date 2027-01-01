@@ -1,0 +1,10 @@
+name: dev_vulkan_lumen_compute_simulation
+title: Local vulkan lumen compute simulation
+description: 'Build or review Vulkan compute and simulation pipelines for lumen, the estate SFW engine: GPGPU work that is not drawing — particle systems, spring and cloth secondary motion, fluid-style effects, compute bakes for the cel pipeline, texture synthesis. Use when a lumen feature needs a compute shader, a simulation step, an async compute or transfer queue, a deterministic GPU reduction, subgroup operations, or a fragment-vs-compute-vs-CPU placement decision.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

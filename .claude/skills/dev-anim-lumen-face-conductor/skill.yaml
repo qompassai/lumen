@@ -1,0 +1,10 @@
+name: dev_anim_lumen_face_conductor
+title: Local dev anim lumen face conductor
+description: 'Drive lumen faces with lumen-face-conductor, the dual-track facial conductor above lumen-viseme and lumen-facestate: independent phoneme and emotion tracks with caches and generation counters, atomic set_phoneme_and_emotion, clip-form and frame-form authoring, shape-manager combined channels, eye ke'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true
