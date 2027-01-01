@@ -343,7 +343,9 @@ pub struct CompactSpan {
     pub y: u32,
     /// Region id (0 = none) after segmentation.
     pub reg: u32,
-    /// Distance-field value in cells (0 at an erosion border).
+    /// Chamfer distance to the nearest erosion border, in
+    /// half-cells (cardinal step 2, diagonal step 3), matching the
+    /// upstream distance-field metric. 0 at a border span.
     pub dist: u32,
     /// Area id.
     pub area: u8,
@@ -431,44 +433,88 @@ pub fn build_compact(hf: &Heightfield, cfg: &Config) -> CompactHeightfield {
             }
         }
     }
-    // Distance field: multi-source BFS over the connection graph
-    // from every border span (a span missing any connection).
+    // Distance field: chamfer distance to the nearest border span
+    // (a span missing any connection), in half-cells — cardinal
+    // steps cost 2, diagonal steps cost 3 — computed with a
+    // Dijkstra pass over cardinal connections plus diagonal moves
+    // whose two corner columns both hold a span within climb.
+    // This is the upstream erosion metric (D1): diagonal clearance
+    // is enforced at the same radius as cardinal clearance.
     let offsets = span_offsets(&spans);
     let total = *offsets.last().unwrap_or(&0);
     let mut dist = vec![u32::MAX; total];
-    let mut queue: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+    // (distance, flat index) min-heap via reversed ordering.
+    let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u32, usize)>> =
+        std::collections::BinaryHeap::new();
     for (ci, col) in spans.iter().enumerate() {
-        for (si, s) in col.iter().enumerate() {
-            if s.con.iter().any(|&c| c < 0) {
+        for (si, sp) in col.iter().enumerate() {
+            if sp.con.iter().any(|&c| c < 0) {
                 let f = offsets[ci] + si;
                 dist[f] = 0;
-                queue.push_back(f);
+                heap.push(std::cmp::Reverse((0, f)));
             }
         }
     }
-    while let Some(f) = queue.pop_front() {
+    // Diagonal moves follow the upstream chain rule: a diagonal
+    // step from a span goes through a cardinal neighbour's own
+    // connection — span -> cardinal span A (via A's connection in
+    // a perpendicular direction) -> diagonal span B. Both corner
+    // chains are admitted; a diagonal is never taken through a
+    // corner that no connected span rounds.
+    while let Some(std::cmp::Reverse((d, f))) = heap.pop() {
+        if d != dist[f] {
+            continue;
+        }
         let (ci, si) = locate(&offsets, f);
         let (x, z) = (ci % w, ci / w);
         let con = spans[ci][si].con;
-        for (d, (dx, dz)) in DIRS.iter().enumerate() {
-            if con[d] < 0 {
+        let y = spans[ci][si].y;
+        for (dir, (dx, dz)) in DIRS.iter().enumerate() {
+            if con[dir] < 0 {
                 continue;
             }
             let nci = (x as i64 + dx) as usize + (z as i64 + dz) as usize * w;
-            let nf = offsets[nci] + con[d] as usize;
-            if dist[nf] == u32::MAX {
-                dist[nf] = dist[f] + 1;
-                queue.push_back(nf);
+            let nf = offsets[nci] + con[dir] as usize;
+            if dist[nf] > d + 2 {
+                dist[nf] = d + 2;
+                heap.push(std::cmp::Reverse((d + 2, nf)));
+            }
+        }
+        let _ = y;
+        for d1 in 0..4usize {
+            if con[d1] < 0 {
+                continue;
+            }
+            let (dx1, dz1) = DIRS[d1];
+            let aci = (x as i64 + dx1) as usize + (z as i64 + dz1) as usize * w;
+            let af = offsets[aci] + con[d1] as usize;
+            let (aci2, asi2) = locate(&offsets, af);
+            let acon = spans[aci2][asi2].con;
+            for d2 in 0..4usize {
+                if d2 == d1 || d2 == (d1 + 2) % 4 {
+                    continue; // perpendicular only
+                }
+                if acon[d2] < 0 {
+                    continue;
+                }
+                let (dx2, dz2) = DIRS[d2];
+                let bci = (x as i64 + dx1 + dx2) as usize + (z as i64 + dz1 + dz2) as usize * w;
+                let nf = offsets[bci] + acon[d2] as usize;
+                if dist[nf] > d + 3 {
+                    dist[nf] = d + 3;
+                    heap.push(std::cmp::Reverse((d + 3, nf)));
+                }
             }
         }
     }
-    // Erode by agent radius.
+    // Erode by agent radius: upstream threshold is the diameter in
+    // half-cells (2 * radius-in-cells) against the chamfer field.
     let radius = cfg.radius_cells();
     for (ci, col) in spans.iter_mut().enumerate() {
-        for (si, s) in col.iter_mut().enumerate() {
-            s.dist = dist[offsets[ci] + si];
-            if s.dist < radius {
-                s.area = AREA_NULL;
+        for (si, sp) in col.iter_mut().enumerate() {
+            sp.dist = dist[offsets[ci] + si];
+            if sp.dist < radius * 2 {
+                sp.area = AREA_NULL;
             }
         }
     }
@@ -531,62 +577,137 @@ pub fn segment_regions(chf: &mut CompactHeightfield, cfg: &Config, method: Regio
     };
     match method {
         RegionMethod::Monotone => {
-            // Scanline union-find: union each span with its west and
-            // north connected neighbours, then label by root in
-            // first-seen order.
-            let mut parent: Vec<u32> = (0..total as u32).collect();
-            fn find(parent: &mut [u32], mut a: u32) -> u32 {
-                while parent[a as usize] != a {
-                    let p = parent[a as usize];
-                    parent[a as usize] = parent[p as usize];
-                    a = parent[a as usize];
-                }
-                a
-            }
-            for f in 0..total {
-                if !walkable(chf, f) {
-                    continue;
-                }
-                let (ci, si) = locate(&offsets, f);
-                let (x, z) = (ci % w, ci / w);
-                for (d, dx, dz) in [(2usize, -1i64, 0i64), (3, 0, -1)] {
-                    let c = chf.spans[ci][si].con[d];
-                    if c >= 0 {
-                        let nci = (x as i64 + dx) as usize + (z as i64 + dz) as usize * w;
-                        let nf = offsets[nci] + c as usize;
-                        if walkable(chf, nf) {
-                            let (ra, rb) =
-                                (find(&mut parent, f as u32), find(&mut parent, nf as u32));
-                            if ra != rb {
-                                parent[ra.max(rb) as usize] = ra.min(rb);
-                            }
+            // Monotone region growing (D6), the upstream sweep
+            // semantics: walk rows in +z; each row's walkable spans
+            // form runs of east/west-connected spans; a run joins
+            // the region of a connected run in the previous row
+            // (longest x-overlap wins; ties to the lowest id), or
+            // starts a new region. Regions are therefore monotone
+            // in z — every row meets a region in one connected
+            // run-set — unlike the scanline connected-components
+            // labelling this arm used before, which produced the
+            // whole connected component as one region and made the
+            // two arms differ only by the watershed's distance
+            // seeding.
+            let h = chf.height;
+            // runs per row: Vec of (x_start, x_end, Vec<flat>).
+            let mut prev_runs: Vec<(usize, usize, u32)> = Vec::new();
+            for z in 0..h {
+                // Collect this row's spans sorted by x, grouped into
+                // runs by east/west connections.
+                let mut row_spans: Vec<usize> = Vec::new();
+                for x in 0..w {
+                    let ci = x + z * w;
+                    for si in 0..chf.spans[ci].len() {
+                        let f = offsets[ci] + si;
+                        if walkable(chf, f) {
+                            row_spans.push(f);
                         }
                     }
                 }
-            }
-            let mut remap: BTreeMap<u32, u32> = BTreeMap::new();
-            for (f, slot) in reg.iter_mut().enumerate() {
-                if walkable(chf, f) {
-                    let root = find(&mut parent, f as u32);
-                    let id = *remap.entry(root).or_insert_with(|| {
-                        let v = next_id;
-                        next_id += 1;
-                        v
-                    });
-                    *slot = id;
+                // Union spans in this row linked east/west.
+                let mut run_of: std::collections::BTreeMap<usize, usize> =
+                    std::collections::BTreeMap::new();
+                let mut runs: Vec<Vec<usize>> = Vec::new();
+                for &f in &row_spans {
+                    if run_of.contains_key(&f) {
+                        continue;
+                    }
+                    let rid = runs.len();
+                    let mut stack = vec![f];
+                    run_of.insert(f, rid);
+                    let mut members = Vec::new();
+                    while let Some(cur) = stack.pop() {
+                        members.push(cur);
+                        let (ci, si) = locate(&offsets, cur);
+                        for d in [0usize, 2usize] {
+                            let c = chf.spans[ci][si].con[d];
+                            if c >= 0 {
+                                let (dx, dz) = DIRS[d];
+                                let nci = (ci % w) as i64 + dx;
+                                let nz = (ci / w) as i64 + dz;
+                                if nz as usize == z && nci >= 0 && (nci as usize) < w {
+                                    let nf = offsets[nci as usize + nz as usize * w] + c as usize;
+                                    if walkable(chf, nf) && !run_of.contains_key(&nf) {
+                                        run_of.insert(nf, rid);
+                                        stack.push(nf);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    runs.push(members);
                 }
+                // Assign regions: for each run, the connected
+                // previous-row runs' regions, scored by x-overlap.
+                let mut cur_runs: Vec<(usize, usize, u32)> = Vec::new();
+                for members in &runs {
+                    let (mut x0, mut x1) = (usize::MAX, 0usize);
+                    for &f in members {
+                        let (ci, _) = locate(&offsets, f);
+                        x0 = x0.min(ci % w);
+                        x1 = x1.max(ci % w);
+                    }
+                    // Previous-row region via north connections.
+                    let mut scores: std::collections::BTreeMap<u32, usize> =
+                        std::collections::BTreeMap::new();
+                    for &f in members {
+                        let (ci, si) = locate(&offsets, f);
+                        let c = chf.spans[ci][si].con[3];
+                        if c >= 0 && z > 0 {
+                            let nci = ci - w;
+                            let nf = offsets[nci] + c as usize;
+                            if reg[nf] != 0 {
+                                *scores.entry(reg[nf]).or_default() += 1;
+                            }
+                        }
+                    }
+                    let chosen = scores
+                        .iter()
+                        .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
+                        .map(|(r, _)| *r);
+                    let id = match chosen {
+                        Some(r) if !cur_runs.iter().any(|&(_, _, cr)| cr == r) => r,
+                        _ => {
+                            let v = next_id;
+                            next_id += 1;
+                            v
+                        }
+                    };
+                    for &f in members {
+                        reg[f] = id;
+                    }
+                    cur_runs.push((x0, x1, id));
+                }
+                prev_runs = cur_runs;
             }
+            let _ = prev_runs;
         }
         RegionMethod::Watershed => {
+            // The watershed runs on a box-blurred copy of the
+            // chamfer field (the upstream split: the raw field
+            // erodes, the blurred field seeds regions — D1). Blur =
+            // mean of a span's own distance and its connected
+            // cardinal neighbours' distances.
+            let src: Vec<u32> = (0..total)
+                .map(|f| {
+                    let mut sum =
+                        chf.spans[locate(&offsets, f).0][locate(&offsets, f).1].dist as u64;
+                    let mut n = 1u64;
+                    for nf in neighbours(chf, f) {
+                        let (nci, nsi) = locate(&offsets, nf);
+                        sum += chf.spans[nci][nsi].dist as u64;
+                        n += 1;
+                    }
+                    (sum / n) as u32
+                })
+                .collect();
             // Seeds: connected components of the max distance level;
             // then expand level by level from high distance to low,
             // adopting the lowest neighbouring region id.
             let max_dist = (0..total)
                 .filter(|&f| walkable(chf, f))
-                .map(|f| {
-                    let (ci, si) = locate(&offsets, f);
-                    chf.spans[ci][si].dist
-                })
+                .map(|f| src[f])
                 .max()
                 .unwrap_or(0);
             let mut level = max_dist as i64;
@@ -598,8 +719,7 @@ pub fn segment_regions(chf: &mut CompactHeightfield, cfg: &Config, method: Regio
                         if !walkable(chf, f) || reg[f] != 0 {
                             continue;
                         }
-                        let (ci, si) = locate(&offsets, f);
-                        if chf.spans[ci][si].dist as i64 != level {
+                        if src[f] as i64 != level {
                             continue;
                         }
                         let mut adopt = 0u32;
@@ -623,8 +743,7 @@ pub fn segment_regions(chf: &mut CompactHeightfield, cfg: &Config, method: Regio
                     if !walkable(chf, f) || reg[f] != 0 {
                         continue;
                     }
-                    let (ci, si) = locate(&offsets, f);
-                    if chf.spans[ci][si].dist as i64 != level {
+                    if src[f] as i64 != level {
                         continue;
                     }
                     let id = next_id;
@@ -636,7 +755,7 @@ pub fn segment_regions(chf: &mut CompactHeightfield, cfg: &Config, method: Regio
                             let (nci, nsi) = locate(&offsets, nf);
                             if reg[nf] == 0
                                 && chf.spans[nci][nsi].area != AREA_NULL
-                                && chf.spans[nci][nsi].dist as i64 == level
+                                && src[nf] as i64 == level
                             {
                                 reg[nf] = id;
                                 stack.push(nf);
@@ -940,10 +1059,28 @@ pub fn build_contours(chf: &CompactHeightfield, cfg: &Config) -> Vec<Contour> {
     // Shared-border stitching: a corner where two regions meet may be
     // simplified away by one side and kept by the other, which would
     // leave the two borders with different vertex sets and no shared
-    // edge. Insert every shared corner that lies within the error
-    // bound of a contour edge back into that contour, so neighbouring
-    // contours carry identical border vertices.
+    // edge. Insert a shared corner back into a contour only when it
+    // lies within the error bound of one of the contour's edges.
+    // The first form inserted every raw shared corner within that
+    // bound, which re-inserted nearly every staircase corner and
+    // undid the simplification (oracle parity D3: 9,316 of 10,073
+    // verts).
     let tol = cfg.max_simplification_error + chf.cs * 0.5;
+    // Candidate corners are restricted to vertices that survived
+    // simplification in at least one contour: stitching then
+    // converges both sides of a shared border to the union of the
+    // two simplified chains (identical vertex sets, identical
+    // sub-edges), instead of re-inserting every raw grid corner.
+    let simp_points: std::collections::BTreeSet<(i64, i64)> = contours
+        .iter()
+        .flat_map(|c| c.verts.iter())
+        .map(|v| {
+            (
+                ((v[0] - chf.bmin[0]) / chf.cs).round() as i64,
+                ((v[2] - chf.bmin[2]) / chf.cs).round() as i64,
+            )
+        })
+        .collect();
     let mut shared: Vec<(i64, i64)> = corner_regions
         .iter()
         .filter(|(_, rs)| rs.len() >= 2)
@@ -956,6 +1093,7 @@ pub fn build_contours(chf: &CompactHeightfield, cfg: &Config) -> Vec<Contour> {
         .flat_map(|(_, l)| l.iter().copied())
         .collect();
     shared.retain(|p| raw_points.contains(p));
+    shared.retain(|pt| simp_points.contains(pt));
     for contour in &mut contours {
         let r = contour.region;
         let mut insertions: Vec<(usize, f32, (i64, i64))> = Vec::new();
@@ -1180,7 +1318,10 @@ pub fn build_poly_mesh(contours: &[Contour], source: &TriMesh, cfg: &Config) -> 
         id
     };
     let mut polys: Vec<Poly> = Vec::new();
+    // Poly index range per contour, for the convex-merge pass.
+    let mut contour_ranges: Vec<(usize, usize)> = Vec::new();
     for contour in contours {
+        let range_start = polys.len();
         let tris = triangulate(&contour.verts);
         for tri in tris {
             if polys.len() >= limits::POLYS_MAX {
@@ -1200,6 +1341,84 @@ pub fn build_poly_mesh(contours: &[Contour], source: &TriMesh, cfg: &Config) -> 
                 area: contour.area,
             });
         }
+        contour_ranges.push((range_start, polys.len()));
+    }
+    // Convex merge (D3): greedily fuse same-contour triangle pairs
+    // that share an edge into convex polygons of at most
+    // `max_verts_per_poly` vertices, as upstream's poly-mesh build
+    // does. Larger convex polys are what keep the A* centroid proxy
+    // (D4) and the raycast seam behaviour (D5) close to the oracle.
+    let max_v = (cfg.max_verts_per_poly as usize).max(3);
+    for &(start, end) in &contour_ranges {
+        merge_convex(&mut polys, start, end, &verts, max_v);
+    }
+    polys.retain(|p| !p.verts.is_empty());
+    // T-junction repair: a merged polygon's long edge can span
+    // several edges of the polygon across the border. Insert every
+    // foreign vertex that lies exactly on a polygon edge (in x/z,
+    // height within one cell height of the edge's interpolated
+    // height) into that edge, so shared borders again consist of
+    // identical vertex-to-vertex edges on both sides and the
+    // exact-edge neighbour wiring below connects them.
+    {
+        let positions: Vec<V3> = verts.clone();
+        let snapshot: Vec<Vec<u32>> = polys.iter().map(|p| p.verts.clone()).collect();
+        for (i, poly) in polys.iter_mut().enumerate() {
+            if poly.verts.is_empty() {
+                continue;
+            }
+            let mut out: Vec<u32> = Vec::with_capacity(poly.verts.len() + 4);
+            let n = poly.verts.len();
+            for e in 0..n {
+                let ia = poly.verts[e];
+                let ib = poly.verts[(e + 1) % n];
+                out.push(ia);
+                let a = positions[ia as usize];
+                let b = positions[ib as usize];
+                let mut on: Vec<(f32, u32)> = Vec::new();
+                for (j, other) in snapshot.iter().enumerate() {
+                    if j == i {
+                        continue;
+                    }
+                    for &iv in other {
+                        if iv == ia || iv == ib || poly.verts.contains(&iv) {
+                            continue;
+                        }
+                        let v = positions[iv as usize];
+                        let abx = b[0] - a[0];
+                        let abz = b[2] - a[2];
+                        let denom = abx * abx + abz * abz;
+                        if denom <= 1e-12 {
+                            continue;
+                        }
+                        let t =
+                            (((v[0] - a[0]) * abx + (v[2] - a[2]) * abz) / denom).clamp(0.0, 1.0);
+                        if !(0.001..=0.999).contains(&t) {
+                            continue;
+                        }
+                        let qx = a[0] + abx * t;
+                        let qz = a[2] + abz * t;
+                        let d = ((v[0] - qx).powi(2) + (v[2] - qz).powi(2)).sqrt();
+                        let y_edge = a[1] + (b[1] - a[1]) * t;
+                        if d <= 1e-4 && (v[1] - y_edge).abs() <= cfg.cell_height {
+                            on.push((t, iv));
+                        }
+                    }
+                }
+                on.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                on.dedup_by_key(|&mut (_, iv)| iv);
+                for (_, iv) in on {
+                    if out.last() != Some(&iv) {
+                        out.push(iv);
+                    }
+                }
+            }
+            poly.verts = out;
+        }
+    }
+    // Neighbour slots sized to each (possibly merged) polygon.
+    for poly in &mut polys {
+        poly.neighbors = vec![None; poly.verts.len()];
     }
     // Neighbours via shared undirected edges.
     let mut edge_owner: BTreeMap<(u32, u32), (u32, usize)> = BTreeMap::new();
@@ -1220,17 +1439,69 @@ pub fn build_poly_mesh(contours: &[Contour], source: &TriMesh, cfg: &Config) -> 
         polys[pi].neighbors[e] = Some(other);
         polys[other as usize].neighbors[oe] = Some(pi as u32);
     }
+    // Fallback for edges the exact pass left unwired: link the
+    // largest-overlap collinear opposite edge across the border.
+    // Independent simplification can leave two sides of one border
+    // as different chords of the same staircase (no identical
+    // sub-edge), which the exact pass cannot pair; without this
+    // link the corridor detours around a phantom wall (D4/D5
+    // seam class).
+    for i in 0..polys.len() {
+        for e in 0..polys[i].verts.len() {
+            if polys[i].neighbors[e].is_some() {
+                continue;
+            }
+            let a = verts[polys[i].verts[e] as usize];
+            let b = verts[polys[i].verts[(e + 1) % polys[i].verts.len()] as usize];
+            let ab = (b[0] - a[0], b[2] - a[2]);
+            let len2 = ab.0 * ab.0 + ab.1 * ab.1;
+            if len2 <= 1e-12 {
+                continue;
+            }
+            let mut best: Option<(f32, u32)> = None;
+            for j in 0..polys.len() {
+                if j == i {
+                    continue;
+                }
+                for f in 0..polys[j].verts.len() {
+                    let c = verts[polys[j].verts[f] as usize];
+                    let d = verts[polys[j].verts[(f + 1) % polys[j].verts.len()] as usize];
+                    let dc = (c[0] - d[0], c[2] - d[2]);
+                    if dc.0 * ab.0 + dc.1 * ab.1 <= 0.0 {
+                        continue;
+                    }
+                    let dist_line = |p: V3| -> f32 {
+                        let ap = (p[0] - a[0], p[2] - a[2]);
+                        (ab.0 * ap.1 - ab.1 * ap.0).abs() / len2.sqrt()
+                    };
+                    if dist_line(c) > 0.05 || dist_line(d) > 0.05 {
+                        continue;
+                    }
+                    let tc = ((c[0] - a[0]) * ab.0 + (c[2] - a[2]) * ab.1) / len2;
+                    let td = ((d[0] - a[0]) * ab.0 + (d[2] - a[2]) * ab.1) / len2;
+                    let overlap = (tc.max(td).min(1.0) - tc.min(td).max(0.0)) * len2.sqrt();
+                    if overlap > 0.05 && best.is_none_or(|(bo, _)| overlap > bo) {
+                        best = Some((overlap, j as u32));
+                    }
+                }
+            }
+            if let Some((_, j)) = best {
+                polys[i].neighbors[e] = Some(j);
+            }
+        }
+    }
     // Detail mesh: sample source heights at each poly's vertices.
     let mut detail_tris = Vec::with_capacity(polys.len());
     for poly in &polys {
+        // One representative detail triangle per polygon (its first
+        // fan triangle), heights sampled from the source mesh.
         let mut tri = [V3::default(); 3];
-        for (k, &vi) in poly.verts.iter().enumerate() {
+        for (k, &vi) in poly.verts.iter().take(3).enumerate() {
             let v = verts[vi as usize];
             tri[k] = sample_height(source, v).unwrap_or(v);
         }
         detail_tris.push(tri);
     }
-    let _ = cfg;
     Ok(PolyMesh {
         verts,
         polys,
@@ -1264,6 +1535,95 @@ pub fn sample_height(source: &TriMesh, p: V3) -> Option<V3> {
         }
     }
     best.map(|(_, v)| v)
+}
+
+/// Greedy convex merge over `polys[start..end]` (one contour's
+/// triangles): repeatedly fuse a pair sharing an edge whose union
+/// is XZ-convex with at most `max_v` distinct vertices. Fused-away
+/// polygons are emptied and removed by the caller.
+fn merge_convex(polys: &mut [Poly], start: usize, end: usize, verts: &[V3], max_v: usize) {
+    fn union_loop(a: &[u32], b: &[u32]) -> Option<Vec<u32>> {
+        // Shared edge x->y in `a`, y->x in `b`.
+        for i in 0..a.len() {
+            let (x, y) = (a[i], a[(i + 1) % a.len()]);
+            for j in 0..b.len() {
+                if b[j] == y && b[(j + 1) % b.len()] == x {
+                    let mut out: Vec<u32> = Vec::with_capacity(a.len() + b.len() - 2);
+                    // a from y back around to x (inclusive).
+                    let mut k = (i + 1) % a.len();
+                    loop {
+                        out.push(a[k]);
+                        if a[k] == x {
+                            break;
+                        }
+                        k = (k + 1) % a.len();
+                    }
+                    // b from just after x back around to just
+                    // before y (both endpoints already contributed
+                    // by a's chain).
+                    let mut k = (j + 2) % b.len();
+                    while b[k] != y {
+                        out.push(b[k]);
+                        k = (k + 1) % b.len();
+                    }
+                    return Some(out);
+                }
+            }
+        }
+        None
+    }
+    fn convex_xz(loop_: &[u32], verts: &[V3]) -> bool {
+        let n = loop_.len();
+        if n < 3 {
+            return false;
+        }
+        let mut sign = 0.0f32;
+        for i in 0..n {
+            let a = verts[loop_[i] as usize];
+            let b = verts[loop_[(i + 1) % n] as usize];
+            let c = verts[loop_[(i + 2) % n] as usize];
+            let cr = cross2(b[0] - a[0], b[2] - a[2], c[0] - b[0], c[2] - b[2]);
+            if cr.abs() <= 1e-9 {
+                continue;
+            }
+            if sign == 0.0 {
+                sign = cr;
+            } else if (cr > 0.0) != (sign > 0.0) {
+                return false;
+            }
+        }
+        sign != 0.0
+    }
+    loop {
+        let mut merged = false;
+        'outer: for i in start..end {
+            if polys[i].verts.is_empty() {
+                continue;
+            }
+            for j in start..end {
+                if j == i || polys[j].verts.is_empty() {
+                    continue;
+                }
+                if polys[i].verts.len() + polys[j].verts.len() - 2 > max_v {
+                    continue;
+                }
+                if let Some(u) = union_loop(&polys[i].verts, &polys[j].verts) {
+                    let mut sorted = u.clone();
+                    sorted.sort_unstable();
+                    sorted.dedup();
+                    if sorted.len() == u.len() && convex_xz(&u, verts) {
+                        polys[i].verts = u;
+                        polys[j].verts = Vec::new();
+                        merged = true;
+                        break 'outer;
+                    }
+                }
+            }
+        }
+        if !merged {
+            break;
+        }
+    }
 }
 
 /// Ear-clipping triangulation of a simple polygon (either winding).

@@ -365,7 +365,19 @@ fn tiles_links_and_offmesh() {
         tile_size: 2.0,
         ..small_cfg()
     };
-    let nav = build_from_mesh(&ground(9.0, 6), &cfg, RegionMethod::Watershed).expect("builds");
+    // An L-shaped floor: two convex arms. (A single rectangular
+    // floor is one convex polygon since the D3 convex merge, so it
+    // cannot split across tiles by centroid; the L gives two
+    // polygons in different tiles with a cross-tile link.)
+    let mut verts = Vec::new();
+    let mut indices = Vec::new();
+    for (x0, z0, x1, z1) in [(0.0f32, 0.0f32, 9.0f32, 3.0f32), (0.0, 3.0, 3.0, 6.0)] {
+        let base = verts.len() as u32;
+        verts.extend_from_slice(&[[x0, 0.0, z0], [x1, 0.0, z0], [x1, 0.0, z1], [x0, 0.0, z1]]);
+        indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+    }
+    let nav =
+        build_from_mesh(&mesh(verts, indices), &cfg, RegionMethod::Watershed).expect("builds");
     assert!(
         nav.tiles.len() > 1,
         "tiled build splits: {}",
@@ -373,7 +385,7 @@ fn tiles_links_and_offmesh() {
     );
     assert!(!nav.links.is_empty(), "cross-tile links exist");
     // Path still crosses tiles.
-    assert!(nav.find_path([0.5, 0.0, 0.5], [8.5, 0.0, 5.5]).is_some());
+    assert!(nav.find_path([8.5, 0.0, 0.5], [0.5, 0.0, 5.5]).is_some());
 
     // Off-mesh connection across the gap in the split-floor mesh.
     let mut verts = Vec::new();

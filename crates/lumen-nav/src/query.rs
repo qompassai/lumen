@@ -337,6 +337,7 @@ impl NavMesh {
         // the snapped edge, and the walk must see that crossing.
         let mut from_point = start;
         let mut steps = 0usize;
+        let mut jumps = 0usize;
         loop {
             steps += 1;
             if steps > limits::TRAVERSAL_STEPS_MAX {
@@ -392,11 +393,56 @@ impl NavMesh {
                     from_point = q;
                 }
                 _ => {
-                    return Some(RaycastHit {
-                        t: overall_t,
-                        point: q,
-                        visited,
-                    });
+                    // Height-aware seam jump (D5): the exit edge may
+                    // border a polygon whose triangulation shares no
+                    // exact edge with this one (a within-climb
+                    // height step between independently triangulated
+                    // regions). Probe just past the crossing along
+                    // the ray; if a polygon stands there whose
+                    // surface height at the probe is within one
+                    // climb step of this polygon's height at the
+                    // crossing, continue the walk across the seam —
+                    // the Detour behaviour on a merged polymesh,
+                    // where no seam exists.
+                    let jumped = if jumps < 8 {
+                        let dxz = dist_xz(start, end);
+                        let (ux, uz) = if dxz > 1e-9 {
+                            ((end[0] - start[0]) / dxz, (end[2] - start[2]) / dxz)
+                        } else {
+                            (0.0, 0.0)
+                        };
+                        let probe = [q[0] + ux * 0.15, q[1], q[2] + uz * 0.15];
+                        self.find_nearest_poly(probe, [0.4, 2.0, 0.4])
+                            .and_then(|(np, _)| {
+                                if np == cur || visited.contains(&np) {
+                                    return None;
+                                }
+                                let h_here = self.height_at(cur, q)?;
+                                let h_there = self.height_at(np, probe)?;
+                                if (h_there - h_here).abs() <= 0.5 {
+                                    Some(np)
+                                } else {
+                                    None
+                                }
+                            })
+                    } else {
+                        None
+                    };
+                    match jumped {
+                        Some(np) => {
+                            jumps += 1;
+                            cur = np;
+                            visited.push(cur);
+                            from_point = q;
+                        }
+                        None => {
+                            return Some(RaycastHit {
+                                t: overall_t,
+                                point: q,
+                                visited,
+                            });
+                        }
+                    }
                 }
             }
         }
