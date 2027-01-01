@@ -399,7 +399,7 @@ fn silhouette_hole_fails() {
 fn visible_outside_silhouette_fails() {
     let dir = tempfile::tempdir().unwrap();
     let (sil, mut map) = build_masks(Plant::None);
-    let idx = (0 * W + 0) as usize; // outside the silhouette rect
+    let idx = 0; // origin pixel (0, 0), outside the silhouette rect
     map.get_mut("accessory").unwrap().visible[idx] = true;
     map.get_mut("accessory").unwrap().completed[idx] = true;
     write_set(dir.path(), &sil, &map);
