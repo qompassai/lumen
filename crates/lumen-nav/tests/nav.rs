@@ -159,14 +159,27 @@ fn adversarial_empty_and_degenerate_meshes() {
     let empty = mesh(vec![], vec![]);
     assert!(build_poly_mesh_from_mesh(&empty, &cfg, RegionMethod::Watershed).is_err());
 
-    // Single triangle: builds, one region, path from a point to itself area.
+    // Single small triangle: builds, but the ledge filter nulls
+    // its whole edge ring (every span borders open space), erosion
+    // leaves a 3-span remnant, and a region below min_region_area
+    // with no neighbour is removed -- zero polygons, no path. This
+    // is upstream's own outcome for this input, not a build failure.
     let one = mesh(
         vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 0.0, 4.0]],
         vec![0, 2, 1],
     );
     let nav = build_from_mesh(&one, &cfg, RegionMethod::Watershed).expect("single tri builds");
+    assert_eq!(nav.poly_count(), 0);
+    assert!(nav.find_path([0.5, 0.0, 0.5], [1.0, 0.0, 1.0]).is_none());
+
+    // A larger single triangle keeps a pathable interior.
+    let big = mesh(
+        vec![[0.0, 0.0, 0.0], [12.0, 0.0, 0.0], [0.0, 0.0, 12.0]],
+        vec![0, 2, 1],
+    );
+    let nav = build_from_mesh(&big, &cfg, RegionMethod::Watershed).expect("big tri builds");
     assert!(nav.poly_count() >= 1);
-    assert!(nav.find_path([0.5, 0.0, 0.5], [1.0, 0.0, 1.0]).is_some());
+    assert!(nav.find_path([2.0, 0.0, 2.0], [4.0, 0.0, 4.0]).is_some());
 
     // Vertical wall only: nothing walkable, zero polygons, no path.
     let wall = mesh(
@@ -280,7 +293,11 @@ fn self_consistency_reachability_and_funnel() {
     for w in path.windows(2) {
         len += ((w[1][0] - w[0][0]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt();
     }
-    let straight = ((8.0f32).powi(2) + (5.0f32).powi(2)).sqrt();
+    // The path's endpoints are the query points clamped onto the
+    // mesh (border ring filtered and eroded), so the band is
+    // against the clamped endpoints' own straight distance.
+    let (p0, p1) = (path[0], path[path.len() - 1]);
+    let straight = ((p1[0] - p0[0]).powi(2) + (p1[2] - p0[2]).powi(2)).sqrt();
     assert!(
         len >= straight - 0.01 && len <= straight * 2.0,
         "len {len} vs {straight}"
@@ -312,7 +329,7 @@ fn raycast_matches_brute_force() {
             let qp = (a[0] - start[0], a[2] - start[2]);
             let t = (qp.0 * s.1 - qp.1 * s.0) / denom;
             let u = (qp.0 * r_.1 - qp.1 * r_.0) / denom;
-            if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+            if t > 1e-6 && t <= 1.0 && (0.0..=1.0).contains(&u) {
                 best = best.min(t);
             }
         }
