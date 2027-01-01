@@ -19,3 +19,13 @@ pub const FACESTATE_ANCHORS_PER_LINE_MAX: usize = 4096;
 pub const FACESTATE_KEYS_PER_LINE_MAX: usize = 36_000;
 /// Maximum channels on one baked lip-sync line.
 pub const FACESTATE_LINE_CHANNELS_MAX: usize = 512;
+
+// DFEC mechanism bounds (gesture matrix / affected mask,
+// 2026-12-19): the mask's work bounds — every loop in the
+// rasterizer is bounded by one of these caps.
+/// Maximum vertices in a DFEC mask input.
+pub const DFEC_VERTICES_MAX: usize = 1_048_576;
+/// Maximum triangles in a DFEC mask input.
+pub const DFEC_TRIANGLES_MAX: usize = 2_097_152;
+/// Maximum thumbnail pixels a DFEC mask may cover.
+pub const DFEC_PIXELS_MAX: usize = 67_108_864;

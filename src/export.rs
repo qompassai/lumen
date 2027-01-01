@@ -1220,3 +1220,180 @@ pub async fn export_sheet_paperzd(
     write_json_sidecar(&meta_path, &meta)?;
     Ok(saved)
 }
+
+// ---------------------------------------------------------------------------
+// Sprite-forge adaptation (2026-12-30, Qompass leg): M33
+// Godot 4 SpriteFrames export (Sprite3D excluded by the
+// grill: no named consumer).
+// ---------------------------------------------------------------------------
+
+/// The M33 export request.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ExportGodotSpriteFramesRequest {
+    /// Project-relative sprite document (`.lumen.json`).
+    pub doc: String,
+    /// Project-relative output `.tres` path.
+    pub output: String,
+    /// Godot resource path of the frame-strip texture (the
+    /// document's frames composited left-to-right, one canvas
+    /// per frame — the same strip `export_sprite` writes).
+    pub texture: String,
+}
+
+/// Format a Godot float the way `.tres` files write it:
+/// shortest round-trip decimal, always with a fraction.
+fn godot_float(v: f64) -> String {
+    if v == v.trunc() && v.abs() < 1e15 {
+        format!("{v:.1}")
+    } else {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
+    }
+}
+
+/// M33 — render a sprite document as a Godot 4 `SpriteFrames`
+/// text resource. One animation per document tag (frames in
+/// tag order, durations exact: animation speed is fixed at
+/// 100 fps and each frame's duration is duration_ms / 10, so
+/// duration / speed reproduces duration_ms / 1000 seconds
+/// exactly); an untagged document exports one `default`
+/// animation holding every frame. Frame textures are
+/// AtlasTextures over the frame strip.
+pub fn godot_spriteframes_text(doc: &SpriteDoc, texture_path: &str) -> String {
+    let mut out = String::new();
+    out.push_str(
+        "[gd_resource type=\"SpriteFrames\" format=3 uid=\"uid://lumen_spriteframes\"]\n\n",
+    );
+    out.push_str(&format!(
+        "[ext_resource type=\"Texture2D\" uid=\"uid://lumen_strip\" path=\"{texture_path}\" id=\"1\"]\n\n"
+    ));
+    let frame_count = doc.frames.len();
+    for i in 0..frame_count {
+        out.push_str(&format!(
+            "[sub_resource type=\"AtlasTexture\" id=\"Atlas_{i}\"]\n"
+        ));
+        out.push_str("atlas = ExtResource(\"1\")\n");
+        out.push_str(&format!(
+            "region = Rect2({}, 0, {}, {})\n\n",
+            i * doc.width as usize,
+            doc.width,
+            doc.height
+        ));
+    }
+    // Animations: tags, or one default animation.
+    let mut animations: Vec<(String, Vec<usize>)> = Vec::new();
+    if doc.tags.is_empty() {
+        animations.push(("default".to_string(), (0..frame_count).collect()));
+    } else {
+        for tag in &doc.tags {
+            let range = (tag.from_frame as usize)..=(tag.to_frame as usize);
+            animations.push((tag.name.clone(), range.collect()));
+        }
+    }
+    out.push_str("[resource]\nanimations = [");
+    let mut first_anim = true;
+    for (name, frames) in &animations {
+        if !first_anim {
+            out.push_str(", ");
+        }
+        first_anim = false;
+        out.push_str("{\n\"frames\": [");
+        let mut first_frame = true;
+        for &fi in frames {
+            if !first_frame {
+                out.push_str(", ");
+            }
+            first_frame = false;
+            let duration = f64::from(doc.frames[fi].duration_ms) / 10.0;
+            out.push_str(&format!(
+                "{{\"duration\": {}, \"texture\": SubResource(\"Atlas_{fi}\")}}",
+                godot_float(duration)
+            ));
+        }
+        out.push_str(&format!(
+            "],\n\"loop\": true,\n\"name\": &\"{name}\",\n\"speed\": 100.0\n}}"
+        ));
+    }
+    out.push_str("]\n");
+    out
+}
+
+/// M33 — the file-writing face over
+/// [`godot_spriteframes_text`]: loads the document, writes
+/// the `.tres` atomically beside it (temp + rename, the
+/// module's usual discipline).
+pub fn write_godot_spriteframes(
+    root: &Path,
+    req: &ExportGodotSpriteFramesRequest,
+) -> Result<DocSaved, LumenError> {
+    let doc = load_doc(root, &req.doc)?;
+    let text = godot_spriteframes_text(&doc, &req.texture);
+    let path = crate::resolve_write_path(&req.output, root, &["tres"])?;
+    let tmp = path.with_extension(format!("tres.tmp-{}", std::process::id()));
+    let write = (|| -> Result<(), LumenError> {
+        std::fs::write(&tmp, text.as_bytes()).map_err(LumenError::from)?;
+        std::fs::rename(&tmp, &path).map_err(LumenError::from)?;
+        Ok(())
+    })();
+    if let Err(e) = write {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(DocSaved {
+        path: path.display().to_string(),
+        width: doc.width,
+        height: doc.height,
+        layers: doc.layers.len(),
+        frames: doc.frames.len(),
+    })
+}
+
+#[cfg(test)]
+mod forge_export_tests {
+    use super::*;
+    use crate::doc::{Frame, Layer, Tag, new_doc};
+
+    #[test]
+    fn spriteframes_text_carries_frames_and_durations_exactly() {
+        let mut doc = new_doc(8, 8).expect("doc");
+        doc.layers.push(Layer {
+            name: "base".to_string(),
+            visible: true,
+            opacity: 1.0,
+            blend: crate::doc::BlendMode::Normal,
+            image: RgbaImage::new(8, 8),
+        });
+        doc.frames = vec![
+            Frame {
+                duration_ms: 200,
+                layer_mods: vec![crate::doc::identity_mod()],
+            },
+            Frame {
+                duration_ms: 150,
+                layer_mods: vec![crate::doc::identity_mod()],
+            },
+            Frame {
+                duration_ms: 300,
+                layer_mods: vec![crate::doc::identity_mod()],
+            },
+        ];
+        doc.tags = vec![Tag {
+            name: "walk".to_string(),
+            from_frame: 0,
+            to_frame: 2,
+        }];
+        let text = godot_spriteframes_text(&doc, "res://hero_strip.png");
+        assert!(text.contains("type=\"SpriteFrames\""));
+        assert!(text.contains("\"name\": &\"walk\""));
+        // Durations: 200ms -> 20.0 at speed 100 (= 0.2 s).
+        assert!(text.contains("\"duration\": 20.0"));
+        assert!(text.contains("\"duration\": 15.0"));
+        assert!(text.contains("\"duration\": 30.0"));
+        // Frame order is strip order.
+        let a0 = text.find("Atlas_0").unwrap();
+        let a1 = text.find("Atlas_1").unwrap();
+        let a2 = text.find("Atlas_2").unwrap();
+        assert!(a0 < a1 && a1 < a2);
+        assert!(text.contains("region = Rect2(16, 0, 8, 8)"));
+    }
+}

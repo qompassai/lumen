@@ -97,6 +97,16 @@ fn mcp_to_cli(verb: &str) -> Option<&'static str> {
         "lumen_img2img" => "gen img2-img",
         "bevy_discover" => "discover",
         "engine_session_replay" => "engine replay",
+        "sprite_matte" => "forge matte",
+        "sprite_grid_recover" => "forge grid-recover",
+        "sprite_hibit_finish" => "forge hibit-finish",
+        "palette_convert" => "forge palette-convert",
+        "palette_lock_to_master" => "forge palette-lock",
+        "sprite_register_clip" => "forge register-clip",
+        "sprite_loop_select" => "forge loop-select",
+        "qa_sheet_generation" => "forge sheet-qc",
+        "qa_edit_locality" => "forge edit-locality",
+        "export_godot_spriteframes" => "forge spriteframes",
         "sprite_info" => "sprite info",
         "sprite_motion_run" => "sprite-motion run",
         "validate_atlas" => "atlas validate",
@@ -216,7 +226,8 @@ fn render() -> String {
         }
     }
 
-    let containers: [(&str, &str, &str); 9] = [
+    let containers: [(&str, &str, &str); 10] = [
+        ("Forge", "ForgeAction", "forge"),
         ("Policy", "PolicyAction", "policy"),
         ("Canon", "CanonAction", "canon"),
         ("Cel", "CelAction", "cel"),

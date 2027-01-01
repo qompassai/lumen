@@ -113,7 +113,7 @@ face takes file paths and reads them.
 
 <!-- BEGIN GENERATED SURFACE TABLES (scripts/surface_map.py; do not hand-edit) -->
 
-Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 121.
+Counts: MCP tools 57; CLI leaf faces of the `lumen` binary 42; standalone CLI verbs 9; A2A skills 58; distinct verbs in this map 131.
 
 | Verb | MCP | CLI | A2A | Posture -- reason |
 |---|---|---|---|---|
@@ -160,6 +160,7 @@ Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI ve
 | `engine_session_replay` | yes | `engine replay` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `engine_session_status` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
 | `engine_step` | yes | -- | -- | ruled single-face (stateful): a session id names state inside one server process; a CLI invocation is a fresh process per command (LUMEN-PARITY-RECORD) |
+| `export_godot_spriteframes` | yes | `forge spriteframes` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `export_sheet` | -- | -- | yes | A2A-only export verb: no MCP counterpart -- ruled by this map (T4) |
 | `export_sheet_paperzd` | -- | -- | yes | A2A-only export verb: no MCP counterpart -- ruled by this map (T4) |
 | `export_sprite` | -- | -- | yes | A2A-only export verb: no MCP counterpart -- ruled by this map (T4) |
@@ -197,7 +198,9 @@ Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI ve
 | `new_sprite` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `pack` | -- | `pack` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `palette_apply` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `palette_convert` | yes | `forge palette-convert` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `palette_extract` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
+| `palette_lock_to_master` | yes | `forge palette-lock` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `palette_presets` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `palette_ramp` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `phase1_call` | yes | -- | -- | ruled single-face (stateful command-stack fold-in, 2026-12-25): the Phase 1/2/3 command stacks' state lives inside one server process; the stacks' by-hand faces are their own CLI/TUI/GUI binaries in their crates (LUMEN-PARITY-RECORD) |
@@ -205,6 +208,8 @@ Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI ve
 | `pmx_convert` | -- | `pmx_convert` | -- | standalone CLI binary in `crates/lumen-factory` (own workspace); no MCP or A2A face -- CLI-only by construction |
 | `policy check` | -- | `policy check` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `policy replay` | -- | `policy replay` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `qa_edit_locality` | yes | `forge edit-locality` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `qa_sheet_generation` | yes | `forge sheet-qc` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `quantize` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `rename_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
 | `reorder_layer` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |
@@ -224,8 +229,13 @@ Counts: MCP tools 47; CLI leaf faces of the `lumen` binary 32; standalone CLI ve
 | `split-tags` | -- | `split-tags` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `sprite` | -- | `sprite` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
 | `sprite-motion` | -- | `sprite-motion` | -- | CLI-pipeline legacy: pre-parity CLI-first command; no MCP face; sprite-op cousins live on A2A -- ruled by this map (T4) |
+| `sprite_grid_recover` | yes | `forge grid-recover` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `sprite_hibit_finish` | yes | `forge hibit-finish` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `sprite_info` | yes | `sprite info` | yes | triple-face: ruled dual-face (rewrite #5, shared face function); also A2A-registered |
+| `sprite_loop_select` | yes | `forge loop-select` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `sprite_matte` | yes | `forge matte` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `sprite_motion_run` | yes | `sprite-motion run` | -- | ruled dual-face (rewrite #5, shared face function) |
+| `sprite_register_clip` | yes | `forge register-clip` | -- | ruled dual-face (rewrite #5, shared face function) |
 | `style_apply` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `style_list` | yes | -- | yes | ruled A2A-dual (2026-10-18 decision); no CLI face |
 | `text_measure` | -- | -- | yes | A2A-only sprite-op verb: no MCP counterpart -- ruled by this map (T4) |

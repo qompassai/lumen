@@ -92,6 +92,24 @@
   character-method-census-20261206/F4-HOOKUP.md.
   Branch `pax/facestate-hookup-20261207`; not yet landed.
 
+- **DFEC mechanisms, lumen equivalent** — lumen-facestate
+  gains lumen's own implementations of the two DFEC
+  mechanisms (gesture-matrix generation and the
+  affected-vertex thumbnail mask) from the DFEC lane's
+  spec of record (Owner ruling D14, 2026-12-19), under
+  the engine separation doctrine (2026-12-19):
+  equivalent tooling in both engines, each org's tree
+  self-contained, no dependency on any NTRanch tree.
+  Gates in `crates/lumen-facestate/tests/dfec_*`: the
+  23-test battery equivalents (13 gesture-matrix, 9
+  affected-mask, 1 oracle cross-check), the mask oracle
+  gate bit-exact (max |diff| 0.0, zero composite byte
+  mismatches) on the 441-vertex/800-triangle fixture of
+  record, and the matrix canonical-text freeze hash
+  `34c3fe68fdde1529`, identical to the torogao-side
+  build's twin-run hash. Branch
+  `pax/dfec-lumen-equivalent-20261219`.
+
 ## 2.0.2 — 2026-11-15
 
 - **Regional img2img + device-preserving face/eye unify (L7).**

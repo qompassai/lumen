@@ -151,7 +151,7 @@ fn foldin_tools_list_carries_each_stack_census() {
         .as_array()
         .expect("tools array")
         .clone();
-    assert_eq!(tools.len(), 41, "tools/list serves 41 tools: {tools:?}");
+    assert_eq!(tools.len(), 57, "tools/list serves 57 tools: {tools:?}");
     for (tool, census) in [
         ("phase1_call", lumen_phase1::CAPABILITIES.as_slice()),
         ("editor_call", lumen_phase2::CAPABILITIES.as_slice()),

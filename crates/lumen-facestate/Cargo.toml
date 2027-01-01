@@ -9,7 +9,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
-description = "lumen-facestate: the facestate shared core — fac-panel-census/1 panel censuses, facestate-recipes/1 expression recipes with apply protocol and blink suppression, facestate-lipsync/1 baked lip-sync assets with their deterministic player. Lifted from torogao-format (NTRanch) 2026-12-07 with the surface unchanged; a self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency."
+description = "lumen-facestate: the facestate shared core — fac-panel-census/1 panel censuses, facestate-recipes/1 expression recipes with apply protocol and blink suppression, facestate-lipsync/1 baked lip-sync assets with their deterministic player. Lifted from torogao-format (NTRanch) 2026-12-07 with the surface unchanged; a self-contained shared-core crate: lumen and torogao each bundle it independently; neither engine is a dependency. Also carries lumen's own DFEC mechanisms (gesture-matrix generation; affected-vertex thumbnail mask), implemented from the shared DFEC spec under the engine separation doctrine (2026-12-19)."
 
 [lib]
 name = "lumen_facestate"

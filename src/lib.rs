@@ -23,6 +23,7 @@ pub mod dream;
 pub mod engine_record;
 pub mod estate_rig;
 pub mod export;
+pub mod forge;
 pub mod generation;
 pub mod guard;
 pub mod hf_upload;
