@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::compile::{compile, load_manifest, validate_spec_full, verify_package};
 use crate::completion::{ingest_completion, plan_completion, run_local_qwen};
 use crate::export::export_lumen;
-use crate::import::import_layersplit;
+use crate::import::{import_layersplit, import_seethrough};
 #[allow(unused_imports)]
 use crate::spec::LayerClass as LC;
 use crate::spec::{Completion, LayerClass, LayerSpec, MeshSpec, Op, Shape, SourceSpec, Spec};
@@ -27,7 +27,8 @@ usage:
   lumen-layerdecomp ingest-completion <pkg> <source.png> <layer> <return.png>
   lumen-layerdecomp verify <pkg> <source.png>
   lumen-layerdecomp export <pkg> <out-dir> [--ppu N]
-  lumen-layerdecomp import-layersplit <dir> <out-dir>";
+  lumen-layerdecomp import-layersplit <dir> <out-dir>
+  lumen-layerdecomp import-seethrough <dir> <out-dir>";
 
 fn usage_err(out: &mut dyn Write) -> u8 {
     let _ = writeln!(out, "{USAGE}");
@@ -57,6 +58,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> u8 {
         "verify" => cmd_verify(rest, out),
         "export" => cmd_export(rest, out),
         "import-layersplit" => cmd_import(rest, out),
+        "import-seethrough" => cmd_import_seethrough(rest, out),
         _ => usage_err(out),
     }
 }
@@ -416,6 +418,19 @@ fn cmd_import(rest: &[String], out: &mut dyn Write) -> u8 {
         return 2;
     };
     match import_layersplit(Path::new(&a[0]), Path::new(&a[1])) {
+        Ok(spec_path) => {
+            let _ = writeln!(out, "IMPORT PASS draft_spec={}", spec_path.display());
+            0
+        }
+        Err(e) => refused(out, &e),
+    }
+}
+
+fn cmd_import_seethrough(rest: &[String], out: &mut dyn Write) -> u8 {
+    let Some(a) = need(rest, 2, out) else {
+        return 2;
+    };
+    match import_seethrough(Path::new(&a[0]), Path::new(&a[1])) {
         Ok(spec_path) => {
             let _ = writeln!(out, "IMPORT PASS draft_spec={}", spec_path.display());
             0
