@@ -14,7 +14,10 @@ resolver = "2"
 # DECISION-RULED boneguide-repo-home): it keeps its own toolchain pin
 # (nightly-2026-10-30) and lockfile, and is deliberately NOT a workspace
 # member, so lumen and torogao can each bundle it standalone.
-exclude = ["crates/lumen-partfit", "crates/boneguide", "crates/lumen-combat-data", "crates/lumen-text-table"]
+# lumen-avatar-transfer is a standalone-gated crate on the same
+# precedent (landed 2027-01-01, branch-walk singles): it keeps its
+# own [workspace] and lockfile and is excluded here explicitly.
+exclude = ["crates/lumen-partfit", "crates/boneguide", "crates/lumen-combat-data", "crates/lumen-text-table", "crates/lumen-avatar-transfer"]
 
 [package]
 name = "lumen-mcp"
