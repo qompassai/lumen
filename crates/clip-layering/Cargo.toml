@@ -1,0 +1,29 @@
+[package]
+name = "clip-layering"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "The layering surface for extracted clips: applies motion-scene-core's chain3d secondary-motion layer onto a census clip's own principal scalar channels and writes the layered clip back in the census .npz format, as a frozen hashable artefact. Engine-neutral shared-core tooling: lumen and torogao each bundle it independently; neither engine is a dependency."
+
+[lib]
+name = "clip_layering"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clip-layer"
+path = "src/bin/clip-layer.rs"
+
+[dependencies]
+motion-scene-core = { version = "0.1.0", path = "../motion-scene-core" }
+# float_roundtrip: correctly rounded float parsing, the freeze-hash
+# discipline the rest of the workspace holds (see the root manifest).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+# DEFLATE for reading census .npz members (numpy savez_compressed);
+# the writer emits stored members, so no compression is needed on
+# the write path. Pure-Rust backend: no system zlib.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[lints.rust]
+unsafe_code = "forbid"
