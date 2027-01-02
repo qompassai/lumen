@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use lumen_ingest::mapping::{reference_rig, reference_rig_value, registered_mapping};
 use lumen_ingest::motion::{JointChannel, JointKey, RotationKey, SourceMotion};
 use lumen_ingest::profile::registered_profile;
-use lumen_ingest::retarget::{ingest, DeviationBounds, IngestRequest};
+use lumen_ingest::retarget::{ingest, DeviationBounds, IngestRequest, RotationMode};
 
 pub fn to_motion_clip(scene: &fbx_rs::Scene, profile_name: &str, clip_name: &str) -> Value {
     let profile = match registered_profile(profile_name) {
@@ -119,6 +119,13 @@ pub fn to_motion_clip(scene: &fbx_rs::Scene, profile_name: &str, clip_name: &str
         rate_num: 30,
         rate_den: 1,
         bounds: DeviationBounds::default(),
+        // Port cure (2027-01-01 landing): IngestRequest gained these
+        // two fields on main after this crate's branch forked. The
+        // values are main's own baseline at every call site of record
+        // (WorldDelta; contact lock opt-in, default off), which is
+        // the behaviour this crate had before the fields existed.
+        rotation_mode: RotationMode::WorldDelta,
+        contact_lock: false,
     };
     match ingest(&profile, &mapping, &rig, &rig_doc, &motion, &request) {
         Ok(out) => json!({
