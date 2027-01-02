@@ -3561,6 +3561,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-scene-script"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-shell"
 version = "0.1.0"
 dependencies = [
