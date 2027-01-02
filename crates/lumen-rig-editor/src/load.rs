@@ -295,6 +295,7 @@ fn convert_part(part: MirrorPart) -> Part {
         id: part.id,
         parent: part.parent,
         opacity: part.opacity.unwrap_or(1.0),
+        translation_keyforms: None,
     }
 }
 
