@@ -19,6 +19,12 @@ serde = { version = "1.0", features = ["derive"] }
 # be correctly rounded too, or freeze hashes over reparsed
 # documents are parser-luck (PHASE0-RECORD finding 1).
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
+# image + png: RENDER-1's texture decode and frame encode.
+# PNG only — the format's textures are PNG files, and the
+# encoder is driven with fixed settings so a frame's bytes
+# are a pure function of its pixels.
+image = { version = "0.25", default-features = false, features = ["png"] }
+png = "0.17"
 
 [features]
 # oracle: read-only evaluated-state accessor for the D-870 GL
@@ -28,8 +34,8 @@ oracle = []
 
 [dev-dependencies]
 # image: texture decode + PNG evidence frames for the proof and
-# twobody scene examples and integration tests only; the library
-# itself stays serde/serde_json-only. Matches the root
+# twobody scene examples and integration tests; the library itself
+# uses only the png-only surface declared above. Matches the root
 # workspace's image 0.25 pin.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tga", "gif"] }
 # sha2: the re-homed R2 consumption gate verifies the
