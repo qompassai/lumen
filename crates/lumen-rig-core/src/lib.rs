@@ -86,7 +86,10 @@ pub use motion::{
     FathomPhase, Interpolation, Keyframe, Motion, PhaseProvenance, ProvenanceKind,
 };
 pub use physics::PhysicsSim;
-pub use pose::{EvaluatedMesh, ParameterValues, evaluate_pose};
+// pose::EvaluatedMesh is not re-exported at the root: that name
+// belongs to twobody::EvaluatedMesh. Reach the pose evaluator's
+// mesh type as pose::EvaluatedMesh.
+pub use pose::{ParameterValues, evaluate_pose};
 pub use puppet::{
     PuppetBinding, PuppetBindingKind, PuppetBindingValues, PuppetBlendMode, PuppetDrawable,
     PuppetError, PuppetInterpolate, PuppetMapMode, PuppetMask, PuppetMaskMode, PuppetMesh,
