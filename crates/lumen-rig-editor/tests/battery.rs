@@ -88,6 +88,7 @@ fn hand_edits_match_the_same_edits_authored_as_data() {
                 id: "extra".to_string(),
                 parent: Some("root".to_string()),
                 opacity: 0.5,
+                translation_keyforms: None,
             },
         },
     );

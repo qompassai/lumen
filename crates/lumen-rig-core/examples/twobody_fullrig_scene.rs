@@ -104,6 +104,7 @@ fn bridge_model(stage: &PuppetStage, id: &str) -> Model {
             id: node.id.clone(),
             parent: None,
             opacity: 1.0,
+            translation_keyforms: None,
         });
         meshes.push(Mesh {
             id: node.id.clone(),
