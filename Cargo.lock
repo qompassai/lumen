@@ -3374,6 +3374,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-live2d-autorig"
+version = "0.1.0"
+dependencies = [
+ "lumen-live2d",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-loadout"
 version = "0.1.0"
 

@@ -1,0 +1,25 @@
+[package]
+name = "lumen-live2d-autorig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Clean-room auto-rig front end for lumen-live2d: named RGBA layer stack -> measured anchors, strands, outlines and alpha-aware meshes, emitted as lumen-live2d's flat-rig spec form. Mechanism rebuilt from the estate grill record (Anime2.5DRig, GRILL 2026-12-29 sections 1.5 a-f, 2 items 1-6); no third-party code, assets or formats."
+
+[lib]
+name = "lumen_live2d_autorig"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-live2d-autorig"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+png = "0.17"
+lumen-live2d = { version = "0.1.0", path = "../lumen-live2d" }
+
+[lints.rust]
+unsafe_code = "forbid"
