@@ -1,0 +1,24 @@
+[package]
+name = "lumen-paint"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "lumen paint: the frozen-spec op-log host for natural-media strokes (lumen-paint/1) — stroke op = path pieces + brush record + pressure model + seed; replay is a byte-identical re-render. Clean-room rebuild of the p5.brush stroke mechanism per the 2026-12-29 grill (GRILL.md SS2 keep items 1-6); spectral Kubelka-Munk compositing and watercolour fill are REFERENCE-ONLY and not built here."
+
+[lib]
+name = "lumen_paint"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lumen-paint"
+path = "src/bin/lumen-paint.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+png = "0.17"
+
+[lints.rust]
+unsafe_code = "forbid"

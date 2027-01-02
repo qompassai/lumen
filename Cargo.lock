@@ -3471,6 +3471,16 @@ name = "lumen-openseeface"
 version = "0.1.0"
 
 [[package]]
+name = "lumen-paint"
+version = "0.1.0"
+dependencies = [
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumen-parallax"
 version = "0.1.0"
 dependencies = [
